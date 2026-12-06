@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b2-notes-live.css":
+    "Live editing in the Notes (src/notes/live/): the CodeMirror editor styled " +
+    "like the reading view, the Markdown dimmed on the caret's line, and the " +
+    "Live | Source switch.",
   "b1-slash-menu.css":
     "The / menu in the Notes editor (src/notes/slash-menu.js): the [[ picker's " +
     "box with an icon, a name and the Markdown each row writes, grouped while " +

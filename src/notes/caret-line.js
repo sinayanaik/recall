@@ -41,6 +41,7 @@
 // and turned into a screen position on scroll with arithmetic alone.
 
 import { el } from "../core/dom.js?v=__BUILD__";
+import { isLiveNotesEditing } from "./notes-editor.js?v=__BUILD__";
 import { refreshHighlightBackdrop } from "../editor/highlight-mirror.js?v=__BUILD__";
 import { backdropForTextarea, exactLineTopForOffset, isCaretProbeRunning, lineIndexAtOffset, measuredCaretTop, scrollTextareaToOffset, textareaLineHeight } from "./caret.js?v=__BUILD__";
 
@@ -137,7 +138,9 @@ export function repositionNotesCaretLine() {
 // the band and the viewport from disagreeing.
 export function refreshNotesCaretLine({ flash = false, measured = null } = {}) {
   const textarea = el.notesEdit;
-  if (!textarea || textarea.hidden) {
+  // Live editing draws its own caret line; the text box behind it is out of
+  // sight, and measuring it on every keystroke would be work for nothing.
+  if (!textarea || textarea.hidden || isLiveNotesEditing()) {
     if (caretLineEl) caretLineEl.hidden = true;
     return;
   }
@@ -242,7 +245,7 @@ export function hideNotesCaretLine() {
 // whatever the reflow moved.
 export function revealNotesCaretAt(pos, { flash = false } = {}) {
   const textarea = el.notesEdit;
-  if (!textarea || textarea.hidden) return;
+  if (!textarea || textarea.hidden || isLiveNotesEditing()) return;
   revealInFlight = true;
   const width = textarea.clientWidth;
   const measured = measuredCaretTop(textarea, pos);

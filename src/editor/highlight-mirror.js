@@ -61,6 +61,11 @@ export function enableSyntaxHighlighting(textarea) {
   let plainMode = false;
 
   function sync() {
+    // The Notes text box while Live editing stands in for it on screen
+    // (src/notes/live/live-editor.js): nobody can see this copy, so it is not
+    // kept. syncedText is left behind, so the first sync after Live editing
+    // closes repaints the lot.
+    if (wrapper.classList.contains("is-live-twin")) return;
     const text = textarea.value;
     if (text === syncedText) return;
     syncedText = text;

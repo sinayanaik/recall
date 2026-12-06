@@ -304,6 +304,27 @@ lines (`notesOutline*` keys; `src/notes/section-lines.js`, drawn by
 `styles/a5-section-lines.css`). Clicking a line folds its section. Say "section
 lines", not "outline", "thread lines" or "indent guides".
 
+## Writing in the Notes
+
+The Notes are edited in one of two editors, and read in a third view:
+
+| Say | Meaning | Code |
+|---|---|---|
+| **reading** | The Notes drawn as a page (✎ not pressed) | `#notesView`, `.notes-rendered`; `src/render/` |
+| **Live editing** | The editor that shows the page as it reads and the Markdown only on the line the caret is on — the default for ✎ | CodeMirror, vendored in `vendor/codemirror/`; `#notesLive`, `src/notes/live/` (`live-editor.js` the editor and its bridge to the text box, `live-specs.js` what is hidden or drawn, `live-language.js` the grammar, `live-switch.js` opening it and the switch) |
+| **Source** | The Markdown as written, in the plain text box | `#notesEdit`; view mode stays `notes` |
+| **the `/` menu** | What opens on typing `/` in either editor, to insert a block, a callout, a table, a date… or turn the line into one | `#slashMenu`; `src/notes/slash-menu.js` (the popup), `src/notes/slash-commands.js` (the commands, pure) |
+| **Callout** | A Notes quote that starts `> [!type]`, drawn as a coloured box with an icon and a title; `[!type]-` starts folded | `src/render/callout-types.js`, `src/render/callouts.js`; `blockquote.callout[data-callout]` |
+| **Callout shape** | The Canvas's speech-bubble outline, "Callout" in the Shapes menu — not a Callout | shape type `callout`; `src/render/annot-shapes.js`, `src/documents/pdf-shapes.js` |
+
+Say "Live editing" and "Source", not "WYSIWYG", "rich text", "raw mode" or
+"preview" — the text box is still the model under both (`isNotesEditing()` is
+true in either), and the Markdown is never converted. Which one ✎ opens is
+`recall:notes-editor-v1` (`live` | `source`), and the `/` menu's recent
+commands are `recall:slash-recent-v1`; both are this device's and go into a
+backup's settings. Say "a callout" for the Notes box and "the Callout shape"
+for the Canvas one, so the two are never confused.
+
 ## Backups
 
 | Say | Meaning | Data | Code |

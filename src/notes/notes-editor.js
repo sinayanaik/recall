@@ -22,7 +22,10 @@
 let liveEditorHooks = null;
 
 // live-editor.js registers itself while it is open:
-//   { caretRect(offset) → {left, top, bottom} | null, focus(), view }
+//   { caretRect(offset) → {left, top, bottom} | null,
+//     selectionRect(from, to) → {left, top, right, bottom, width, height} | null,
+//     surface   the element the reader sees and scrolls (#notesLive),
+//     focus(), view }
 export function setLiveNotesEditor(hooks) {
   liveEditorHooks = hooks || null;
 }
@@ -44,6 +47,34 @@ export function liveCaretRect(offset) {
   } catch {
     return null;
   }
+}
+
+// Where a selection made in Live editing is on screen, for the floating
+// formatting pill (src/notes/selection.js), which otherwise measures the text box.
+export function liveSelectionRect(from, to) {
+  if (!liveEditorHooks || typeof liveEditorHooks.selectionRect !== "function") return null;
+  try {
+    return liveEditorHooks.selectionRect(from, to) || null;
+  } catch {
+    return null;
+  }
+}
+
+// The offset at Live editing's reading line (`gap` px below the top of what
+// is on screen) — what a scroll position means as a place in the text, for the
+// hand-offs that ask the text box (src/notes/caret.js textareaOffsetFromScroll).
+export function liveReadingOffset(gap) {
+  if (!liveEditorHooks || typeof liveEditorHooks.readingOffset !== "function") return null;
+  try {
+    return liveEditorHooks.readingOffset(gap);
+  } catch {
+    return null;
+  }
+}
+
+// The element standing in for the text box on screen while Live editing is open.
+export function liveNotesSurface() {
+  return liveEditorHooks?.surface || null;
 }
 
 // ── Which editor ✎ opens ──────────────────────────────────────────────────

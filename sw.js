@@ -401,6 +401,7 @@ const APP_SHELL = [
   `./styles/a9-canvas-pages-panel.css?v=${STAMP}`,
   `./styles/b0-callouts.css?v=${STAMP}`,
   `./styles/b1-slash-menu.css?v=${STAMP}`,
+  `./styles/b2-notes-live.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
   // cache-first handler below serve them without revalidating and still never
@@ -708,6 +709,12 @@ const APP_SHELL = [
   `./src/notes/notes-editor.js?v=${STAMP}`,
   `./src/notes/slash-commands.js?v=${STAMP}`,
   `./src/notes/slash-menu.js?v=${STAMP}`,
+  `./src/notes/live/live-language.js?v=${STAMP}`,
+  `./src/notes/live/live-specs.js?v=${STAMP}`,
+  `./src/notes/live/live-markup.js?v=${STAMP}`,
+  `./src/notes/live/live-decorations.js?v=${STAMP}`,
+  `./src/notes/live/live-editor.js?v=${STAMP}`,
+  `./src/notes/live/live-switch.js?v=${STAMP}`,
   `./src/render/cloze-markup.js?v=${STAMP}`,
   `./src/render/code-language.js?v=${STAMP}`,
   `./src/render/code-marks.js?v=${STAMP}`,

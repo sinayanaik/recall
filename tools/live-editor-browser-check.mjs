@@ -212,9 +212,38 @@ try {
       await settle(200);
       api.enterNotesEditing(text.length);
       await settle(200);
-      return { textarea: !document.getElementById("notesEdit").hidden };
+      // Live editing loads CodeMirror the first time it opens.
+      for (let i = 0; mode === "live" && i < 60 && !document.querySelector("#notesLive .cm-content"); i += 1) await settle(50);
+      await settle(100);
+      return {
+        textarea: !document.getElementById("notesEdit").hidden,
+        live: Boolean(document.querySelector("#notesLive:not([hidden]) .cm-content")),
+        twin: Boolean(document.querySelector(".highlight-textarea-wrapper.is-live-twin"))
+      };
     }`, mode, text);
   }
+  const liveState = () => page.evaluate(`() => {
+    const content = document.querySelector("#notesLive .cm-content");
+    if (!content) return null;
+    const lines = [...content.querySelectorAll(".cm-line")].map((line) => ({ cls: line.className, text: line.textContent }));
+    return {
+      lines,
+      focused: content.contains(document.activeElement) || document.activeElement === content,
+      blocks: [...content.querySelectorAll(".cm-live-block")].map((b) => b.className),
+      tables: content.querySelectorAll(".cm-live-block table").length,
+      checkboxes: [...content.querySelectorAll(".cm-live-checkbox")].map((b) => b.getAttribute("aria-checked")),
+      callouts: [...content.querySelectorAll(".cm-live-callout-marker")].map((m) => m.textContent),
+      maths: content.querySelectorAll(".cm-live-math .katex").length,
+      notelinks: [...content.querySelectorAll(".cm-live-notelink")].map((a) => a.textContent),
+      bullets: content.querySelectorAll(".cm-live-bullet").length
+    };
+  }`);
+  // Put the caret at an offset through the text box, as the rest of the app does.
+  const caretTo = (offset) => page.evaluate(`(offset) => {
+    const ta = document.getElementById("notesEdit");
+    ta.focus();
+    ta.setSelectionRange(offset, offset);
+  }`, offset);
   const editorText = () => page.evaluate(`() => document.getElementById("notesEdit").value`);
   const menuState = () => page.evaluate(`() => {
     const menu = document.getElementById("slashMenu");
@@ -280,7 +309,130 @@ try {
 
   await slashCases("source");
 
-  // __MORE_CASES__
+  // ── Live editing ─────────────────────────────────────────────────────────
+  const SAMPLE = [
+    "## A heading",
+    "Some **bold** and $x^2$ and [[Elsewhere]].",
+    "",
+    "> [!tip]- Remember",
+    "> The body.",
+    "",
+    "- [ ] milk",
+    "- bread",
+    "",
+    "| a | b |",
+    "|---|---|",
+    "| 1 | 2 |",
+    "",
+    "The end."
+  ].join("\n");
+  let opened = await openEditor("live", SAMPLE);
+  check("✎ opens Live editing over the text box", opened.live && opened.textarea && opened.twin, JSON.stringify(opened));
+  let live = await liveState();
+  check("...with the caret in it", live?.focused, JSON.stringify(live?.focused));
+  check("off the caret's line a heading has no ##", live?.lines[0].text === "A heading" && /cm-live-h2/.test(live.lines[0].cls), JSON.stringify(live?.lines[0]));
+  check("**bold** shows as bold, without its stars", live?.lines[1].text.startsWith("Some bold and"), JSON.stringify(live?.lines[1]));
+  check("$x^2$ is drawn by KaTeX", live?.maths === 1);
+  check("a [[link]] shows its title", live?.notelinks[0] === "Elsewhere", JSON.stringify(live?.notelinks));
+  check("a callout shows its icon, not [!tip]-", live?.callouts.length === 1 && !live.lines.some((l) => l.text.includes("[!tip]")), JSON.stringify(live?.callouts));
+  check("a to-do is a checkbox and a bullet a dot", live?.checkboxes.join() === "false" && live.bullets === 1, JSON.stringify(live?.checkboxes));
+  check("a table is drawn as a table", live?.tables === 1, JSON.stringify(live?.blocks));
+  await shot("live-reading");
+
+  await caretTo(3);
+  live = await liveState();
+  check("on the caret's line the ## shows again", live?.lines[0].text === "## A heading", JSON.stringify(live?.lines[0]));
+  await caretTo(SAMPLE.indexOf("| 1 |") + 2);
+  live = await liveState();
+  check("the caret in the table shows its Markdown", live?.tables === 0 && live.lines.some((l) => l.text === "| 1 | 2 |"), JSON.stringify(live?.blocks));
+  await shot("live-table-source");
+
+  await caretTo(SAMPLE.length);
+  await page.evaluate(`() => {
+    const box = document.querySelector("#notesLive .cm-live-checkbox");
+    box.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true, button: 0 }));
+  }`);
+  await settle(200);
+  let text = await editorText();
+  check("pressing a to-do's box ticks it in the text", text.includes("- [x] milk"), JSON.stringify(text.split("\n")[6]));
+  const saved = await page.evaluate(`() => window.__recall.api.state.notes`);
+  check("...and the Notes have it", saved.includes("- [x] milk"));
+  await page.evaluate(`() => document.querySelector("#notesLive .cm-content").focus()`);
+  await key("z", { ctrl: true });
+  text = await editorText();
+  check("Ctrl+Z unticks it", text.includes("- [ ] milk"), JSON.stringify(text.split("\n")[6]));
+
+  await openEditor("live", "- a");
+  await type("");
+  await key("Enter");
+  await type("b");
+  await key("Enter");
+  await key("Enter");
+  await type("done");
+  text = await editorText();
+  check("Enter carries a list on, and an empty item ends it", text === "- a\n- b\ndone", JSON.stringify(text));
+
+  await openEditor("live", "# Title");
+  await page.evaluate(`() => document.getElementById("notesEditorSwitch").click()`);
+  await settle(200);
+  let after = await page.evaluate(`() => ({
+    live: Boolean(document.querySelector("#notesLive:not([hidden]) .cm-content")),
+    twin: Boolean(document.querySelector(".highlight-textarea-wrapper.is-live-twin")),
+    value: document.getElementById("notesEdit").value,
+    focused: document.activeElement === document.getElementById("notesEdit"),
+    pref: localStorage.getItem("recall:notes-editor-v1")
+  })`);
+  check("Live → Source shows the text box, same text, remembered", !after.live && !after.twin && after.value === "# Title" && after.focused && after.pref === "source", JSON.stringify(after));
+  await page.evaluate(`() => document.getElementById("notesEditorSwitch").click()`);
+  for (let i = 0; i < 30 && !(await liveState()); i += 1) await settle(50);
+  after = await page.evaluate(`() => ({
+    live: Boolean(document.querySelector("#notesLive:not([hidden]) .cm-content")),
+    pref: localStorage.getItem("recall:notes-editor-v1")
+  })`);
+  check("Source → Live comes back", after.live && after.pref === "live", JSON.stringify(after));
+  await type(" more");
+  const closed = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.commitNotesEditIfActive();
+    await settle(300);
+    return {
+      notes: api.state.notes,
+      live: Boolean(document.querySelector("#notesLive:not([hidden])")),
+      editing: api.isNotesEditing(),
+      heading: document.querySelector("#notesView h1")?.textContent || ""
+    };
+  }`);
+  check("leaving editing keeps what was typed in Live editing", closed.notes === "# Title more" && !closed.live && !closed.editing && closed.heading.includes("Title more"), JSON.stringify(closed));
+
+  await slashCases("live");
+
+  // ── When CodeMirror cannot load ──────────────────────────────────────────
+  // A fresh page with the vendored editor blocked: ✎ still opens an editor —
+  // the text box — and says why.
+  const blocked = await openPage(client);
+  await blocked.call("Network.setBypassServiceWorker", { bypass: true });
+  await blocked.call("Network.setBlockedURLs", { urls: ["*vendor/codemirror/*"] });
+  await blocked.call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false });
+  await blocked.goto(`${server.base}/index.html`);
+  await settle(1200);
+  await blocked.evaluate(SETUP_SRC, API_SRC, "live");
+  const fallback = await blocked.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.state.notes = "# Still editable";
+    await api.renderNotesView();
+    await settle(200);
+    api.enterNotesEditing(0);
+    await settle(1500);
+    const wrapper = document.querySelector(".highlight-textarea-wrapper");
+    return {
+      editing: api.isNotesEditing(),
+      live: Boolean(document.querySelector("#notesLive .cm-content")),
+      hiddenBox: wrapper.classList.contains("is-live-pending") || wrapper.classList.contains("is-live-twin"),
+      value: document.getElementById("notesEdit").value,
+      toast: [...document.querySelectorAll(".toast, [role=status], [role=alert]")].map((n) => n.textContent).join(" | ")
+    };
+  }`);
+  check("CodeMirror blocked: ✎ opens the text box instead, and says so", fallback.editing && !fallback.live && !fallback.hiddenBox && fallback.value === "# Still editable" && /Live editing could not load/.test(fallback.toast), JSON.stringify(fallback));
 } finally {
   await client.close?.();
   await launched.close();

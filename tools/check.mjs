@@ -432,6 +432,11 @@ const checks = [
   // tables and fences on lines of their own, dates, the line moved or deleted
   // at the document's edges. No browser.
   ["slash-commands", ["node", ["tools/slash-commands-check.mjs"], ROOT]],
+  // Live editing (src/notes/live/): the Markdown grammar, what is hidden off
+  // the caret's line and shown on it, the blocks the reading renderer draws,
+  // and Enter/Tab on lists — against the vendored CodeMirror and lezer,
+  // resolved through index.html's import map.
+  ["live-rules    ", ["node", ["tools/live-editor-check.mjs"], ROOT]],
   // The fixes made to pdf.js's own source as the app loads it
   // (src/core/pdfjs-patches.js): each applies once to the pinned build, and the
   // patched code does what it says. pdf.js from disk, no browser.

@@ -5,6 +5,7 @@
 // everything. Hence the mirror backdrop, and the rationing here.
 
 import { el } from "../core/dom.js?v=__BUILD__";
+import { isLiveNotesEditing, liveNotesSurface, liveReadingOffset } from "./notes-editor.js?v=__BUILD__";
 import { caretFromPoint } from "./raw-offset.js?v=__BUILD__";
 import { notesReadingLineOffset } from "./scroll-anchor.js?v=__BUILD__";
 
@@ -323,7 +324,8 @@ export const NOTES_CARET_TAIL_LINES = 3;
 
 export function keepNotesCaretVisible() {
   const textarea = el.notesEdit;
-  if (!textarea || textarea.hidden) return;
+  // Live editing keeps its own caret in view.
+  if (!textarea || textarea.hidden || isLiveNotesEditing()) return;
   // A range selection isn't a typing caret; leave it where the user put it.
   if (textarea.selectionStart !== textarea.selectionEnd) return;
   // Anything of substance below the caret means there is context to read down
@@ -380,6 +382,12 @@ export function scheduleNotesCaretCheck() {
 // exactly as visualLineTopForOffset asks it where a character is painted, and
 // only falls back to the line-height arithmetic when there is no mirror.
 export function textareaOffsetFromScroll(textarea) {
+  // Live editing scrolls itself; the text box behind it never moves.
+  if (textarea === el.notesEdit && isLiveNotesEditing()) {
+    const surface = liveNotesSurface();
+    const live = liveReadingOffset(notesReadingLineOffset(surface?.clientHeight || textarea.clientHeight));
+    if (live != null) return live;
+  }
   const lineHeight = textareaLineHeight(textarea);
   const gap = textarea === el.notesEdit
     ? notesReadingLineOffset(textarea.clientHeight)
