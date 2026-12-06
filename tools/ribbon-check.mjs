@@ -320,6 +320,10 @@ async function attempt(base, errors) {
       const full = path.join(ROOT, lib);
       if (existsSync(full)) await page.evaluateOnNewDocument(readFileSync(full, "utf8"));
     }
+    // The band is the Markdown text box's (Source). Live editing, the default
+    // for ✎, draws its own editor over the text box and turns this band off
+    // (src/notes/caret-line.js), so the check asks for Source.
+    await page.evaluateOnNewDocument(`try { localStorage.setItem("recall:notes-editor-v1", "source"); } catch {}`);
     await page.goto(`${base}/index.html`, { waitUntil: "domcontentloaded", timeout: 90000 });
     // No .catch() here. A page that never boots is the loudest failure this
     // check can find, and swallowing the rejection turned it into the quietest:
