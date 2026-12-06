@@ -35,6 +35,9 @@ function serveOn(dir) {
 const API_SRC = `async () => {
   const paths = [
     "/src/notes/notes-view.js?v=__BUILD__",
+    "/src/notes/notes-editor.js?v=__BUILD__",
+    "/src/notes/slash-menu.js?v=__BUILD__",
+    "/src/notes/notes-history.js?v=__BUILD__",
     "/src/ui/view-mode.js?v=__BUILD__",
     "/src/ui/chrome.js?v=__BUILD__",
     "/src/ui/boot-screens.js?v=__BUILD__",
@@ -192,6 +195,90 @@ try {
   check("a quote with [!note] in the middle stays a quote", callouts.plainQuote.some((t) => t.startsWith("Just a quote")));
   check("a callout inside a callout is drawn too", callouts.nestedInner);
   await shot("callouts");
+
+
+  // ── The / menu, in Source ────────────────────────────────────────────────
+  // Source first: the text box is the / menu's model in both editors, so what
+  // passes here is what Live editing is checked against further down.
+  async function openEditor(mode, text) {
+    return page.evaluate(`async (mode, text) => {
+      const { api, settle } = window.__recall;
+      api.commitNotesEditIfActive();
+      await settle(200);
+      api.setPreferredNotesEditor(mode);
+      api.state.notes = text;
+      api.setNotesScrolledSource(null);
+      await api.renderNotesView();
+      await settle(200);
+      api.enterNotesEditing(text.length);
+      await settle(200);
+      return { textarea: !document.getElementById("notesEdit").hidden };
+    }`, mode, text);
+  }
+  const editorText = () => page.evaluate(`() => document.getElementById("notesEdit").value`);
+  const menuState = () => page.evaluate(`() => {
+    const menu = document.getElementById("slashMenu");
+    return {
+      open: Boolean(menu && !menu.hidden),
+      rows: menu ? [...menu.querySelectorAll(".slash-menu-row .note-link-picker-title")].map((n) => n.textContent) : [],
+      active: menu?.querySelector(".slash-menu-row.is-active .note-link-picker-title")?.textContent || "",
+      groups: menu ? [...menu.querySelectorAll(".slash-menu-group")].map((n) => n.textContent) : []
+    };
+  }`);
+
+  async function slashCases(mode) {
+    const tag = mode === "live" ? "Live" : "Source";
+    await openEditor(mode, "");
+    await type("/");
+    let menu = await menuState();
+    check(`${tag}: "/" opens the menu, grouped`, menu.open && menu.groups.includes("Text") && menu.groups.includes("Callouts") && menu.rows.length > 40, JSON.stringify({ open: menu.open, groups: menu.groups, n: menu.rows.length }));
+    await shot(`slash-${mode}-open`);
+    await type("tab");
+    menu = await menuState();
+    check(`${tag}: typing narrows it to Table`, menu.active === "Table", JSON.stringify(menu.rows));
+    await key("Enter");
+    let text = await editorText();
+    check(`${tag}: Enter writes the table`, text.startsWith("| Column 1 | Column 2 | Column 3 |") && !text.includes("/tab"), JSON.stringify(text));
+    check(`${tag}: ...and the menu closes`, !(await menuState()).open);
+    await key("z", { ctrl: true });
+    text = await editorText();
+    check(`${tag}: Ctrl+Z takes the whole command back`, text === "/tab", JSON.stringify(text));
+
+    await openEditor(mode, "Groceries");
+    await type(" /todo");
+    await key("Enter");
+    text = await editorText();
+    check(`${tag}: "Groceries /todo" becomes a to-do`, text === "- [ ] Groceries", JSON.stringify(text));
+
+    await openEditor(mode, "");
+    await type("/warn Mind the gap");
+    menu = await menuState();
+    check(`${tag}: arguments show on the row`, menu.active.startsWith("Warning callout") && menu.active.includes("Mind the gap"), JSON.stringify(menu.active));
+    await key("Enter");
+    await type("Body");
+    text = await editorText();
+    check(`${tag}: a titled callout, caret in its body`, text === "> [!warning] Mind the gap\n> Body", JSON.stringify(text));
+
+    await openEditor(mode, "and");
+    await type("/or");
+    check(`${tag}: and/or never opens it`, !(await menuState()).open);
+
+    await openEditor(mode, "");
+    await type("/h");
+    await key("Escape");
+    check(`${tag}: Escape closes it and keeps the "/"`, !(await menuState()).open && (await editorText()) === "/h");
+    await type("2");
+    check(`${tag}: ...and it stays shut for that "/"`, !(await menuState()).open);
+
+    await openEditor(mode, "");
+    await type("/h2");
+    await key("ArrowDown");
+    menu = await menuState();
+    check(`${tag}: ↓ moves down the rows`, menu.active && menu.active !== "Heading 2", menu.active);
+    await key("Escape");
+  }
+
+  await slashCases("source");
 
   // __MORE_CASES__
 } finally {

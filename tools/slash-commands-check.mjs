@@ -1,0 +1,174 @@
+// The / menu's rules (src/notes/slash-commands.js), pure, in Node: when a "/"
+// opens it, what a query finds, and the text each kind of command writes —
+// turning a line into a block, putting a table or fence on lines of its own,
+// arguments, dates, and the line actions at the document's edges.
+//
+//   node tools/slash-commands-check.mjs
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const m = await import(pathToFileURL(path.join(ROOT, "src/notes/slash-commands.js")).href);
+
+let ran = 0;
+let failed = 0;
+function must(label, ok, detail = "") {
+  ran += 1;
+  if (!ok) failed += 1;
+  console.log(`  ${ok ? "ok  " : "FAIL"}  ${label}${ok || !detail ? "" : `  ${detail}`}`);
+}
+const show = (value) => JSON.stringify(value);
+
+const catalog = m.buildSlashCatalog({
+  textColors: [{ name: "Red", value: "#ef4444" }, { name: "Blue", value: "#3b82f6" }],
+  highlightColors: [{ name: "Yellow", value: "yellow", swatch: "#e0b400" }]
+});
+const NOW = new Date(2026, 11, 6, 9, 5);
+
+// Type `value` with the caret at its end (or at `caret`), take the top row.
+function top(value, caret = value.length, recent = []) {
+  const ctx = m.slashContext(value, caret);
+  if (!ctx) return null;
+  const rows = m.rankSlashCommands(catalog, ctx.query, recent);
+  return rows.length ? { ctx, row: rows[0], rows } : { ctx, row: null, rows };
+}
+function run(value, caret = value.length) {
+  const found = top(value, caret);
+  if (!found?.row) return null;
+  const result = m.runSlashCommand(found.row.command, value, found.ctx, found.row.rest, { now: NOW });
+  return { id: found.row.command.id, ...result, selected: result.value.slice(result.selStart, result.selEnd) };
+}
+
+// ── When it opens ────────────────────────────────────────────────────────
+must("at the start of a line", Boolean(m.slashContext("/", 1)));
+must("after a space", Boolean(m.slashContext("Groceries /to", 13)));
+must("after an indent", m.slashContext("  /h", 4)?.query === "h");
+must("on a later line", m.slashContext("one\n/two", 8)?.lineStart === 4);
+must("not in and/or", !m.slashContext("and/or", 6));
+must("not in a fraction", !m.slashContext("1/2", 3));
+must("not in a web address", !m.slashContext("see https://x", 13));
+must("not straight after a space: \"/ \" is a slash", !m.slashContext("/ x", 3));
+must("not across two spaces", !m.slashContext("/table  3", 9));
+must("arguments may follow one space", m.slashContext("/table 3x4", 10)?.query === "table 3x4");
+must("not inside `inline code`", !m.slashContext("`a /b", 5) && Boolean(m.slashContext("`a` /b", 6)));
+must("not where the caller says is code", !m.slashContext("/x", 2, () => true));
+must("not once the caret has left it", !m.slashContext("/x\nmore", 7));
+must("not past the longest query", !m.slashContext(`/${"a".repeat(m.SLASH_QUERY_MAX + 1)}`, m.SLASH_QUERY_MAX + 2));
+
+// ── What it finds ────────────────────────────────────────────────────────
+must("/h2 is Heading 2", top("/h2")?.row.command.id === "h2");
+must("/warn is the Warning callout", top("/warn")?.row.command.id === "callout-warning");
+must("/quote is the Quote, not the Quote callout", top("/quote")?.row.command.id === "quote");
+must("/tbl is a Table", top("/tbl")?.row.command.id === "table");
+must("/todo is a To-do", top("/todo")?.row.command.id === "todo");
+must("/caution (an alias) is the Warning callout", top("/caution")?.row.command.id === "callout-warning");
+must("with arguments, only commands that take them", top("/divider x")?.rows.every((r) => r.command.takesArgs));
+must("nothing typed lists every command", top("/")?.rows.length === catalog.length);
+const withRecent = top("/", 1, ["table", "nope", "h3"]);
+must("nothing typed puts what was used last first", withRecent.rows[0].group === "Recent" && withRecent.rows[0].command.id === "table" && withRecent.rows[1].command.id === "h3" && withRecent.rows.length === catalog.length + 2, show(withRecent.rows.slice(0, 3).map((r) => r.command.id)));
+must("a typed query shows a few rows", top("/e").rows.length <= m.SLASH_RESULT_LIMIT);
+must("nonsense finds nothing", top("/zzqqxx").rows.length === 0);
+must("the colours come from the palette given", top("/red")?.row.command.id === "colour-red" && top("/yellow")?.row.command.id === "highlight-yellow");
+must("every command has a group the menu draws", catalog.every((c) => m.SLASH_GROUPS.includes(c.group)));
+must("every command has its own id", new Set(catalog.map((c) => c.id)).size === catalog.length);
+
+// ── Turning a line into a block ──────────────────────────────────────────
+let r = run("Groceries /todo");
+must("text then /todo is a to-do", r?.value === "- [ ] Groceries" && r.selStart === r.value.length, show(r));
+r = run("## Old heading /h3");
+must("a heading becomes another heading, not two", r?.value === "### Old heading", show(r));
+r = run("- item /numbered");
+must("a bullet becomes a numbered item", r?.value === "1. item", show(r));
+r = run("  - [ ] nested /bullet");
+must("the indent stays, the box goes", r?.value === "  - nested", show(r));
+r = run("> quoted /todo");
+must("a to-do in a quote stays in the quote", r?.value === "> - [ ] quoted", show(r));
+r = run("> quoted /text");
+must("Text takes the quote off too", r?.value === "quoted", show(r));
+r = run("/h2 Introduction");
+must("on an empty line the arguments are the text", r?.value === "## Introduction" && r.selStart === r.value.length, show(r));
+r = run("before\n/quote\nafter", 13);
+must("only the caret's line changes", r?.value === "before\n> \nafter" && r.selStart === 9, show(r));
+
+// ── Callouts ─────────────────────────────────────────────────────────────
+r = run("/warning Mind the gap");
+must("/warning Title writes a titled callout, caret in its body", r?.value === "> [!warning] Mind the gap\n> " && r.selStart === r.value.length, show(r));
+r = run("/callout tip Remember");
+must("/callout takes a type and a title", r?.value === "> [!tip] Remember\n> ", show(r));
+r = run("/callout Just a title");
+must("/callout with no known type is a note", r?.value === "> [!note] Just a title\n> ", show(r));
+r = run("/fold");
+must("a foldable callout starts folded", r?.value === "> [!note]-\n> ", show(r));
+r = run("Watch out /danger");
+must("a line's text becomes the callout's body", r?.value === "> [!danger]\n> Watch out" && r.selStart === r.value.length, show(r));
+r = run("para\n/info");
+must("a callout under a paragraph is set off by a blank line", r?.value === "para\n\n> [!info]\n> ", show(r));
+
+// ── Lines of their own ───────────────────────────────────────────────────
+r = run("/table");
+must("a table by default: 2 rows, 3 columns, the first header selected", r?.value.split("\n").length === 4 && r.value.startsWith("| Column 1 | Column 2 | Column 3 |") && r.selected === "Column 1", show(r));
+r = run("/table 3x4");
+must("/table 3x4 is 3 rows of 4 columns", r?.value.split("\n").length === 5 && r.value.split("\n")[0].split("|").length === 6, show(r?.value));
+must("tables are capped", m.parseTableSize("99x99").rows === m.TABLE_MAX && !m.parseTableSize("3"));
+r = run("para\n/table");
+must("a table under a paragraph is set off by a blank line", r?.value.startsWith("para\n\n| Column 1"), show(r?.value));
+r = run("Some text /divider");
+must("a divider after text goes below it, apart", r?.value === "Some text\n\n---", show(r));
+r = run("/code py");
+must("/code py is a Python fence, caret inside", r?.value === "```python\n\n```" && r.selStart === 10, show(r));
+r = run("/code");
+must("/code alone has no language", r?.value === "```\n\n```", show(r));
+r = run("/math");
+must("/math is a maths block", r?.id === "math-block" && r.value === "$$\n\n$$" && r.selStart === 3, show(r));
+r = run("/mermaid");
+must("a mermaid starter, its flow selected", r?.value.startsWith("```mermaid\nflowchart LR") && r.selected === "A[Start] --> B[End]", show(r));
+r = run("x\n/code\ny", 7);
+must("a fence between two lines is set off from both", r?.value === "x\n\n```\n\n```\n\ny", show(r?.value));
+
+// ── Inline ───────────────────────────────────────────────────────────────
+r = run("The answer is /cloze");
+must("a cloze with its placeholder selected", r?.value === "The answer is {{answer}}" && r.selected === "answer", show(r));
+r = run("Press /key Ctrl+S");
+must("a key with arguments", r?.value === "Press <kbd>Ctrl+S</kbd>", show(r));
+r = run("Due /today");
+must("/today is today's date", r?.value === "Due 2026-12-06", show(r));
+r = run("Due /date +3");
+must("/date +3 is three days on", r?.value === "Due 2026-12-09", show(r));
+r = run("Was /date -7");
+must("/date -7 is a week back", r?.value === "Was 2026-11-29", show(r));
+must("/now is the time", run("At /now")?.value === "At 09:05");
+must("/tomorrow and /yesterday", run("/tomorrow")?.value === "2026-12-07" && run("/yesterday")?.value === "2026-12-05");
+r = run("See /link");
+must("Link to a file writes [[ for the picker", r?.value === "See [[" && r.selStart === 6, show(r));
+r = run("/url https://example.com");
+must("a web link with an address selects its text", r?.value === "[link text](https://example.com)" && r.selected === "link text", show(r));
+
+// ── The line ─────────────────────────────────────────────────────────────
+r = run("one\ntwo /dup\nthree", 12);
+must("Duplicate line copies the line, without the space before /", r?.value === "one\ntwo\ntwo\nthree", show(r));
+r = run("one\ntwo /up");
+must("Move line up", r?.value === "two\none", show(r));
+r = run("one /down\ntwo", 9);
+must("Move line down", r?.value === "two\none", show(r));
+r = run("one /up");
+must("the first line cannot go up", r?.value === "one", show(r));
+r = run("one\ntwo /down");
+must("the last line cannot go down", r?.value === "one\ntwo", show(r));
+r = run("one\ntwo /delete\nthree", 15);
+must("Delete line", r?.value === "one\nthree", show(r));
+r = run("one\ntwo /delete");
+must("Delete the last line", r?.value === "one", show(r));
+r = run("only /delete");
+must("Delete the only line", r?.value === "", show(r));
+
+must("Move a line with moveLine directly", m.moveLine("a\nb\nc", 2, -1)?.value === "b\na\nc" && m.moveLine("a\nb\nc", 2, 1)?.value === "a\nc\nb");
+
+// ── Actions ──────────────────────────────────────────────────────────────
+r = run("Make me red /red");
+must("a colour hands the line back to the editor to style", r?.action === "style" && r.style?.color === "#ef4444" && r.value === "Make me red" && r.lineStart === 0 && r.lineEnd === 11, show(r));
+r = run("x /image");
+must("Image hands over to the picture picker", r?.action === "image" && r.value === "x", show(r));
+
+console.log(`\nslash-commands-check: ${ran} checks · ${failed} failed`);
+process.exit(failed ? 1 : 0);

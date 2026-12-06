@@ -1,0 +1,277 @@
+// The / menu: type "/" in the Notes editor and pick what to put there. The
+// rules — when it opens, what a query finds, what each command writes — are
+// src/notes/slash-commands.js; this is the popup and the keys.
+//
+// It works on the Markdown text box (#notesEdit) in both editors: in Source
+// that is the editor itself, and in Live editing the text box is kept as the
+// editor's hidden twin (src/notes/notes-editor.js), so every keystroke there
+// reaches the `input` listener below and every edit made here reaches the
+// screen. Only the caret's on-screen place differs, and caretScreenRect
+// (src/notes/link-picker.js) asks the right editor.
+//
+// Same idiom as the [[ picker, on purpose: a listbox on document.body placed at
+// the caret, rows chosen with ↑ ↓ and Enter/Tab, Escape to leave the "/" as
+// typed, a press commits on pointerdown (the text box keeps focus and caret)
+// and a finger on pointerup only if it did not scroll the list.
+
+import { el } from "../core/dom.js?v=__BUILD__";
+import { escapeHtml } from "../core/text.js?v=__BUILD__";
+import { toolbarFormatFn } from "../editor/toolbar-actions.js?v=__BUILD__";
+import { MARK_HIGHLIGHT_COLORS } from "../format/highlight-colors.js?v=__BUILD__";
+import { RENDER_TEXT_COLORS } from "../format/render-toolbar.js?v=__BUILD__";
+import { applyFormatToTextarea } from "../format/selection-tools.js?v=__BUILD__";
+import { openImagePicker } from "../images/paste.js?v=__BUILD__";
+import { scanCodeRegions } from "../render/preprocess.js?v=__BUILD__";
+import { insertInkDrawing } from "./ink-sheet.js?v=__BUILD__";
+import { NOTE_LINK_TAP_SLOP, isNoteLinkPickerOpen, markedTitle, positionCaretPopup, updateNoteLinkPicker } from "./link-picker.js?v=__BUILD__";
+import { pushNotesUndo } from "./notes-history.js?v=__BUILD__";
+import { buildSlashCatalog, describeSlashArgs, rankSlashCommands, runSlashCommand, slashContext } from "./slash-commands.js?v=__BUILD__";
+
+// The last few commands used, newest first. This device only.
+export const SLASH_RECENT_KEY = "recall:slash-recent-v1";
+
+let slashMenuEl = null;
+let slashRows = [];
+let slashIndex = 0;
+let slashOpenContext = null;
+let slashLastQuery = null;
+let slashTap = null;
+// Escape leaves the "/" as typed, and the menu stays shut for that "/" until
+// the caret leaves it. Kept as the slash's offset in the text box.
+let slashDismissedAt = -1;
+
+let slashCatalogCache = null;
+function slashCatalog() {
+  if (!slashCatalogCache) slashCatalogCache = buildSlashCatalog({ textColors: RENDER_TEXT_COLORS, highlightColors: MARK_HIGHLIGHT_COLORS });
+  return slashCatalogCache;
+}
+
+function readSlashRecent() {
+  try {
+    const list = JSON.parse(localStorage.getItem(SLASH_RECENT_KEY) || "[]");
+    return Array.isArray(list) ? list.filter((id) => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberSlashRecent(id) {
+  try {
+    const next = [id, ...readRecent().filter((x) => x !== id)].slice(0, 8);
+    localStorage.setItem(SLASH_RECENT_KEY, JSON.stringify(next));
+  } catch {
+    // Private mode: nothing remembered, nothing broken.
+  }
+}
+
+// Whether the "/" is inside code, where it is code. Asked only once a "/" has
+// been found before the caret, which is rare, and remembered per text: a long
+// note's scan is not free.
+let slashCodeCache = { value: null, regions: [] };
+function slashIsInCode(value, offset) {
+  if (slashCodeCache.value !== value) slashCodeCache = { value, regions: scanCodeRegions(value) };
+  return slashCodeCache.regions.some((r) => offset >= r.start && offset < r.end);
+}
+
+export function isSlashMenuOpen() {
+  return Boolean(slashMenuEl && !slashMenuEl.hidden && slashOpenContext);
+}
+
+export function closeSlashMenu() {
+  slashOpenContext = null;
+  slashRows = [];
+  slashIndex = 0;
+  slashLastQuery = null;
+  slashTap = null;
+  if (slashMenuEl) slashMenuEl.hidden = true;
+}
+
+function ensureSlashMenuEl() {
+  if (slashMenuEl) return slashMenuEl;
+  slashMenuEl = document.createElement("div");
+  slashMenuEl.className = "note-link-picker slash-menu";
+  slashMenuEl.id = "slashMenu";
+  slashMenuEl.hidden = true;
+  slashMenuEl.setAttribute("role", "listbox");
+  slashMenuEl.setAttribute("aria-label", "Insert");
+  slashMenuEl.addEventListener("pointerdown", (event) => {
+    const hit = event.target.closest("[data-slash-index]");
+    if (!hit) return;
+    if (event.pointerType === "touch") {
+      slashTap = { id: event.pointerId, x: event.clientX, y: event.clientY, hit };
+      return;
+    }
+    event.preventDefault();
+    slashIndex = Number(hit.dataset.slashIndex);
+    commitSlashMenu();
+  });
+  slashMenuEl.addEventListener("pointerup", (event) => {
+    const held = slashTap;
+    slashTap = null;
+    if (!held || held.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > NOTE_LINK_TAP_SLOP) return;
+    if (!event.target.closest("[data-slash-index]")) return;
+    const textarea = el.notesEdit;
+    if (textarea && document.activeElement !== textarea) {
+      const at = textarea.selectionStart;
+      textarea.focus();
+      textarea.setSelectionRange(at, at);
+    }
+    slashIndex = Number(held.hit.dataset.slashIndex);
+    commitSlashMenu();
+  });
+  slashMenuEl.addEventListener("pointercancel", () => { slashTap = null; });
+  slashMenuEl.addEventListener("scroll", () => { slashTap = null; }, { passive: true });
+  document.body.appendChild(slashMenuEl);
+  return slashMenuEl;
+}
+
+function renderSlashRows(query) {
+  const host = ensureSlashMenuEl();
+  let html = "";
+  let group = null;
+  slashRows.forEach((row, i) => {
+    // Group labels only when browsing: a typed query is one ranked list.
+    if (!query && row.group !== group) {
+      group = row.group;
+      html += `<div class="slash-menu-group" role="presentation">${escapeHtml(group)}</div>`;
+    }
+    const command = row.command;
+    const args = describeSlashArgs(command, row.rest);
+    const swatch = command.swatch ? ` style="--slash-swatch:${escapeHtml(command.swatch)}"` : "";
+    html += `<button type="button" class="note-link-picker-row slash-menu-row${i === slashIndex ? " is-active" : ""}${command.swatch ? " has-swatch" : ""}" role="option" aria-selected="${i === slashIndex}" data-slash-index="${i}"${swatch}>`
+      + `<span class="slash-menu-icon" aria-hidden="true">${escapeHtml(command.icon || "")}</span>`
+      + `<span class="slash-menu-text"><span class="note-link-picker-title">${markedTitle(command.title, row.ranges)}${args ? ` <span class="slash-menu-args">${escapeHtml(args)}</span>` : ""}</span></span>`
+      + (command.hint ? `<code class="slash-menu-hint">${escapeHtml(command.hint)}</code>` : "")
+      + "</button>";
+  });
+  host.innerHTML = html;
+  host.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
+}
+
+export function updateSlashMenu() {
+  const textarea = el.notesEdit;
+  if (!textarea || textarea.hidden) return closeSlashMenu();
+  // One popup at a time: "[[note /x" is a link being typed, not a command.
+  if (isNoteLinkPickerOpen()) return closeSlashMenu();
+  const caret = textarea.selectionStart;
+  if (caret !== textarea.selectionEnd) return closeSlashMenu();
+  const value = textarea.value;
+  const found = slashContext(value, caret, (offset) => slashIsInCode(value, offset));
+  if (!found) {
+    slashDismissedAt = -1;
+    return closeSlashMenu();
+  }
+  if (found.start === slashDismissedAt) return closeSlashMenu();
+  slashDismissedAt = -1;
+  const ranked = rankSlashCommands(slashCatalog(), found.query, readSlashRecent());
+  if (!ranked.length) {
+    // A space with nothing found: they were writing, not choosing.
+    if (/\s$/.test(found.query)) slashDismissedAt = found.start;
+    return closeSlashMenu();
+  }
+  if (found.query !== slashLastQuery) {
+    slashLastQuery = found.query;
+    slashIndex = 0;
+  }
+  slashOpenContext = found;
+  slashRows = ranked;
+  slashIndex = Math.min(slashIndex, slashRows.length - 1);
+  renderSlashRows(found.query.trim());
+  positionCaretPopup(ensureSlashMenuEl(), textarea, found.start);
+}
+
+export function moveSlashMenu(delta) {
+  if (!slashRows.length) return;
+  slashIndex = (slashIndex + delta + slashRows.length) % slashRows.length;
+  renderSlashRows(slashLastQuery?.trim() || "");
+}
+
+// Escape: the "/" stays, as typed, and the menu stays shut for it.
+export function dismissSlashMenu() {
+  if (slashOpenContext) slashDismissedAt = slashOpenContext.start;
+  closeSlashMenu();
+}
+
+export function commitSlashMenu() {
+  const textarea = el.notesEdit;
+  const row = slashRows[slashIndex];
+  const found = slashOpenContext;
+  if (!textarea || !row || !found) return closeSlashMenu();
+  // The text may have moved on since the rows were drawn (a tap is slow).
+  const live = slashContext(textarea.value, textarea.selectionStart, (offset) => slashIsInCode(textarea.value, offset));
+  if (!live || live.start !== found.start) return closeSlashMenu();
+  closeSlashMenu();
+  const command = row.command;
+  rememberSlashRecent(command.id);
+  const result = runSlashCommand(command, textarea.value, live, row.rest, { now: new Date() });
+
+  // One undo step for the whole command, "/Table" and all.
+  pushNotesUndo(`/${command.title}`);
+  writeSlashEdit(textarea, result);
+
+  if (result.action === "image") {
+    openImagePicker(textarea, result.selStart);
+  } else if (result.action === "drawing") {
+    insertInkDrawing(textarea, result.selStart);
+  } else if (result.action === "style") {
+    styleSlashLine(textarea, result);
+  } else if (command.id === "note-link") {
+    // "[[" is the [[ picker's own trigger: open it where it was written.
+    updateNoteLinkPicker();
+  }
+}
+
+function writeSlashEdit(textarea, result) {
+  textarea.value = result.value;
+  try { textarea.setSelectionRange(result.selStart, result.selEnd); } catch { /* detached */ }
+  textarea.dispatchEvent(new Event("input", { bubbles: true }));
+  textarea.focus();
+}
+
+// Colour or highlight the line's text — not its "## " or "- " — with the same
+// transform the formatting buttons use, so the line comes out exactly as if it
+// had been selected and the swatch pressed.
+function styleSlashLine(textarea, result) {
+  const line = result.value.slice(result.lineStart, result.lineEnd);
+  const lead = (/^[ \t]*(?:>[ \t]?)*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/.exec(line) || [""])[0].length;
+  const start = result.lineStart + lead;
+  const end = result.lineEnd;
+  if (end <= start) return;
+  const formatFn = toolbarFormatFn(result.style || {});
+  if (!formatFn) return;
+  textarea.setSelectionRange(start, end);
+  applyFormatToTextarea(textarea, formatFn);
+}
+
+// ── Wiring ────────────────────────────────────────────────────────────────
+//
+// On the text box, next to the [[ picker's (src/main.js). Its keydown listener
+// is in the capture phase so the keys a popup owns never reach the text: Enter
+// picks rather than breaking the line.
+export function installSlashMenu(textarea = el.notesEdit) {
+  if (!textarea || textarea.dataset.slashMenu) return;
+  textarea.dataset.slashMenu = "1";
+  textarea.addEventListener("input", () => updateSlashMenu());
+  textarea.addEventListener("keyup", (event) => {
+    if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") updateSlashMenu();
+  });
+  textarea.addEventListener("click", () => updateSlashMenu());
+  textarea.addEventListener("keydown", (event) => {
+    if (!isSlashMenuOpen()) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); moveSlashMenu(1); return; }
+    if (event.key === "ArrowUp") { event.preventDefault(); moveSlashMenu(-1); return; }
+    if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); commitSlashMenu(); return; }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      // The overlay Escape at the document would otherwise close the editor too.
+      event.stopPropagation();
+      dismissSlashMenu();
+    }
+  }, true);
+  textarea.addEventListener("blur", () => {
+    setTimeout(() => {
+      if (document.activeElement !== textarea && !slashMenuEl?.contains(document.activeElement)) closeSlashMenu();
+    }, 150);
+  });
+}

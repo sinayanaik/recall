@@ -67,6 +67,7 @@ import { closeHighlightNoteEditor, isHighlightNoteEditorOpen, openHighlightNoteE
 import { goToBookmark } from "./notes/bookmark.js?v=__BUILD__";
 import { initNotesCaretLine } from "./notes/caret-line.js?v=__BUILD__";
 import { scheduleNotesCaretCheck } from "./notes/caret.js?v=__BUILD__";
+import { installSlashMenu } from "./notes/slash-menu.js?v=__BUILD__";
 import { closeNoteLinkPicker, commitNoteLinkPicker, isNoteLinkBrowsing, isNoteLinkPickerOpen, moveNoteLinkPicker, noteLinkBrowseUp, noteLinkPickerRowIsFolder, toggleNoteLinkPickerSort, updateNoteLinkPicker } from "./notes/link-picker.js?v=__BUILD__";
 import { isInkSheetOpen, redoInkSheet, repaintInkSheet, undoInkSheet } from "./notes/ink-sheet.js?v=__BUILD__";
 import { followNoteLink, revealNoteHeading } from "./notes/note-links.js?v=__BUILD__";
@@ -500,6 +501,11 @@ el.notesEdit?.addEventListener("keyup", (event) => {
 // the editor either — see scheduleNotesCaretCheck.)
 el.notesEdit?.addEventListener("click", () => updateNoteLinkPicker());
 el.notesEdit?.addEventListener("focus", () => scheduleNotesCaretCheck());
+
+// The / menu (src/notes/slash-menu.js): listens on the same text box, after the
+// [[ picker's input listener above, so the picker is the one that decides
+// first and the two never open together.
+installSlashMenu(el.notesEdit);
 
 el.viewModeToggle?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-view-mode]");

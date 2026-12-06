@@ -426,6 +426,12 @@ const checks = [
   // writes for one, and Notes as PDF drawing one as a titled, coloured quote.
   // Vendored marked, no browser.
   ["callouts      ", ["node", ["tools/callouts-check.mjs"], ROOT]],
+  // The / menu (src/notes/slash-commands.js): when a "/" opens it (not in
+  // and/or, a web address or code), what a query finds (other names, recents,
+  // arguments), and the text each command writes — a line turned into a block,
+  // tables and fences on lines of their own, dates, the line moved or deleted
+  // at the document's edges. No browser.
+  ["slash-commands", ["node", ["tools/slash-commands-check.mjs"], ROOT]],
   // The fixes made to pdf.js's own source as the app loads it
   // (src/core/pdfjs-patches.js): each applies once to the pinned build, and the
   // patched code does what it says. pdf.js from disk, no browser.

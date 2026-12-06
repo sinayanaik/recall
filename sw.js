@@ -400,6 +400,7 @@ const APP_SHELL = [
   `./styles/a8-canvas-feed.css?v=${STAMP}`,
   `./styles/a9-canvas-pages-panel.css?v=${STAMP}`,
   `./styles/b0-callouts.css?v=${STAMP}`,
+  `./styles/b1-slash-menu.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
   // cache-first handler below serve them without revalidating and still never
@@ -704,6 +705,9 @@ const APP_SHELL = [
   `./src/render/block-cache.js?v=${STAMP}`,
   `./src/render/callout-types.js?v=${STAMP}`,
   `./src/render/callouts.js?v=${STAMP}`,
+  `./src/notes/notes-editor.js?v=${STAMP}`,
+  `./src/notes/slash-commands.js?v=${STAMP}`,
+  `./src/notes/slash-menu.js?v=${STAMP}`,
   `./src/render/cloze-markup.js?v=${STAMP}`,
   `./src/render/code-language.js?v=${STAMP}`,
   `./src/render/code-marks.js?v=${STAMP}`,

@@ -383,7 +383,9 @@ export const BACKED_UP_SETTINGS_KEYS = {
   flashcards_mydecks_view_v1: "My Decks' view (list or folders).",
   flashcards_mydecks_sort_v1: "My Decks' sort order.",
   flashcards_mydecks_display_v1: "My Decks' display density.",
-  flashcards_note_link_sort_v1: "How the note-link picker sorts."
+  flashcards_note_link_sort_v1: "How the note-link picker sorts.",
+  "recall:notes-editor-v1": "Which editor ✎ opens the Notes in: Live editing or Source.",
+  "recall:slash-recent-v1": "The / menu's recently used commands, which it lists first."
 };
 
 export const NOT_BACKED_UP_SETTINGS_KEYS = {

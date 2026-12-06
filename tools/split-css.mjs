@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b1-slash-menu.css":
+    "The / menu in the Notes editor (src/notes/slash-menu.js): the [[ picker's " +
+    "box with an icon, a name and the Markdown each row writes, grouped while " +
+    "nothing is typed.",
   "b0-callouts.css":
     "Callouts in the Notes and on Cards (src/render/callouts.js): `> [!type]` " +
     "quotes drawn as coloured boxes with a title, foldable with [!type]- or +.",
