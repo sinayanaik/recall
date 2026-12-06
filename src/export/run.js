@@ -21,6 +21,7 @@ import { prepareExportImages } from "./images.js?v=__BUILD__";
 import { exportTheme, loadExportTheme } from "./themes.js?v=__BUILD__";
 import { prepareExportHtml, wrapStandaloneHtmlDocument } from "./html.js?v=__BUILD__";
 import { exportBaseName, slugifyFileName } from "./markdown.js?v=__BUILD__";
+import { exportMarkdownBundle } from "./markdown-assets.js?v=__BUILD__";
 import { buildCornellFlatDocument, buildCornellPrintDocument, buildHighlightsExportBody, buildHighlightsExportMarkdown, buildHighlightsPrintDocument, buildNotesExportBody, highlightExportRegionSize, buildNotesPrintDocument, cardsForScope, closePrintPreview, exportJson, exportMarkdown, pdfPrintStyleId, printableCardCount, scopeTitle, setPrintTitleBeforeExport } from "./pdf.js?v=__BUILD__";
 import { collectDeckHighlightsForExport } from "../panels/highlights-panel.js?v=__BUILD__";
 import { preloadRegionImages } from "../documents/pdf-region-embed.js?v=__BUILD__";
@@ -120,8 +121,23 @@ export async function exportNotesFlat(format, { theme = loadExportTheme() } = {}
   const docTitle = notesExportBaseName();
 
   if (format === "markdown") {
-    downloadTextFile(`# ${title}\n\n${notes.trim()}\n`, `${docTitle}.md`, "text/markdown;charset=utf-8");
-    setStatus("Exported notes as Markdown.");
+    // A folder in a zip: the .md beside an assets/ folder holding every
+    // picture the notes show (src/export/markdown-assets.js).
+    setStatus("Preparing notes Markdown export...");
+    setExportBusy(true);
+    try {
+      const { suffix } = await exportMarkdownBundle({
+        markdown: `# ${title}\n\n${notes.trim()}\n`,
+        baseName: docTitle,
+        renderCrops: true
+      });
+      setStatus(`Exported notes as Markdown${suffix}.`);
+    } catch (error) {
+      console.error("Notes Markdown export failed", error);
+      setStatus("Could not prepare the notes export.", "error");
+    } finally {
+      setExportBusy(false);
+    }
     return;
   }
 

@@ -3,8 +3,11 @@
 
 import { fetchCloudDeckIndex } from "../cloud/deck-list.js?v=__BUILD__";
 import { isSignedIn, supabaseClient } from "../cloud/supabase-client.js?v=__BUILD__";
+import { state } from "../core/state.js?v=__BUILD__";
 import { deckPayloadSnapshot, downloadTextFile, statusByIdFromCards, touchWebDeckAccess, webDeckPayloadMarkdown } from "../cloud/web-decks.js?v=__BUILD__";
 import { buildDocxBytes } from "./docx.js?v=__BUILD__";
+import { exportMarkdownBundle } from "./markdown-assets.js?v=__BUILD__";
+import { MARKDOWN_PDFREF_SCHEME } from "./markdown-assets-core.js?v=__BUILD__";
 import { prepareExportHtml, wrapStandaloneHtmlDocument } from "./html.js?v=__BUILD__";
 import { normalizeCardStatus, slugifyFileName } from "./markdown.js?v=__BUILD__";
 import { buildCornellFlatDocument, buildNotesFlatDocument, exportNotesFlatPdf } from "./pdf.js?v=__BUILD__";
@@ -17,6 +20,23 @@ import { myDeckPayload } from "../library/my-decks-selection.js?v=__BUILD__";
 import { isDeckTombstoned } from "../library/tombstones.js?v=__BUILD__";
 import { setStatus, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { chooseExportContent } from "../ui/pickers.js?v=__BUILD__";
+
+// Whether the export may draw its crops of PDF and Canvas pages (`pdfref:`
+// pictures) for the Markdown folder. A crop is drawn from the papers of the
+// file that is OPEN — that is where src/documents/pdf-region-embed.js looks
+// them up — so it is drawn only when every file in the export that has one is
+// the open file. Otherwise a ref in another file would be drawn from the wrong
+// paper; it is left as it is written instead.
+function isOpenFile(payload) {
+  const id = String(payload?.deck?.id || "");
+  return Boolean(id) && (id === String(state.deckId || "") || id === String(state.localDeckId || ""));
+}
+
+function cropsDrawable(payloads) {
+  const hasCrop = (payload) => [payload.deck?.notes, ...(payload.cards || []).flatMap((card) => [card.question, card.answer])]
+    .some((text) => String(text || "").includes(MARKDOWN_PDFREF_SCHEME));
+  return payloads.every((payload) => isOpenFile(payload) || !hasCrop(payload));
+}
 
 // Shared writer for every My Decks export path. `payloads` come from
 // myDeckPayload; a single payload exports as that deck, several export as one
@@ -65,15 +85,13 @@ export async function exportDeckPayloads(payloads, format, { fileBaseName, title
       // Markdown document with headings, and importing it used to chop it into
       // one flashcard per heading. The sentinels are HTML comments, so the file
       // still reads normally in any other Markdown tool.
-      downloadTextFile(
-        payloads.map((payload) => {
-          const body = String(payload.deck.notes || "").trim();
-          return `# ${payload.deck.title}\n\n${body ? notesExportBlock(body) : "*No notes for this file.*"}`;
-        }).join("\n\n---\n\n"),
-        `${fileBaseName}.md`,
-        "text/markdown;charset=utf-8"
-      );
-      setStatus("Exported notes as Markdown.");
+      const markdown = payloads.map((payload) => {
+        const body = String(payload.deck.notes || "").trim();
+        return `# ${payload.deck.title}\n\n${body ? notesExportBlock(body) : "*No notes for this file.*"}`;
+      }).join("\n\n---\n\n");
+      setStatus("Preparing notes Markdown export...");
+      const { suffix } = await exportMarkdownBundle({ markdown, baseName: fileBaseName, renderCrops: cropsDrawable(payloads) });
+      setStatus(`Exported notes as Markdown${suffix}.`);
       return;
     }
     // sql / json: keep the deck row itself, but strip cards down to none.
@@ -149,12 +167,13 @@ export async function exportDeckPayloads(payloads, format, { fileBaseName, title
   }
 
   if (format === "markdown") {
-    downloadTextFile(
-      payloads.map(webDeckPayloadMarkdown).join("\n\n---\n\n"),
-      `${fileBaseName}.md`,
-      "text/markdown;charset=utf-8"
-    );
-    setStatus("Exported as Markdown.");
+    setStatus("Preparing Markdown export...");
+    const { suffix } = await exportMarkdownBundle({
+      markdown: payloads.map(webDeckPayloadMarkdown).join("\n\n---\n\n"),
+      baseName: fileBaseName,
+      renderCrops: cropsDrawable(payloads)
+    });
+    setStatus(`Exported as Markdown${suffix}.`);
     return;
   }
 

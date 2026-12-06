@@ -781,12 +781,32 @@ function showFallback(wrapper, parsed) {
   if (parsed) attachRegionTools(wrapper, parsed, { zoom: false });
 }
 
-// Replaces `img` in place with a live-rendered crop of the PDF location it
-// points at. Fire-and-forget: called from enhanceRenderedMarkdown for every
-// `img[src^="pdfref:"]` a render pass finds. `resizable` is true only on the
-// interactive card surfaces enhanceRenderedMarkdown allows it for (Study,
-// All Cards) — see the allow-list there — and adds a drag-corner handle that
-// persists a new width back into the card via pdf-region-resize.js.
+// The record a ref is pictured by — a region of the paper (or the Canvas) it
+// names, keyed by the ref itself so the picture is memoised per ref.
+export function pdfRefRegionRecord(src, parsed = parsePdfRef(src)) {
+  if (!parsed) return null;
+  return {
+    id: `ref:${src}`,
+    kind: "area",
+    page: parsed.page,
+    pdfId: isCanvasRef(parsed) ? null : (parsed.pdfId || null),
+    ...(isCanvasRef(parsed) ? { doc: DOC_SLOT_NOTEBOOK } : {}),
+    quads: [{ page: parsed.page, rect: parsed.rect }]
+  };
+}
+
+// A ref as a still picture (a data: URL) at twice the width it is shown, so it
+// is sharp on paper and on a high-density screen; null when its paper is not
+// on this device. Shared by the export renders (mountPdfRegionPicture below)
+// and the Markdown export, which saves it as a file (src/export/markdown-assets.js).
+// Only for the file that is open: the paper is looked up through it.
+export function renderPdfRefPicture(src, parsed = parsePdfRef(src)) {
+  const record = pdfRefRegionRecord(src, parsed);
+  if (!record) return Promise.resolve(null);
+  const shownWidth = Math.round(parsed.width || EMBED_TARGET_WIDTH);
+  return renderRegionImage(record, { width: shownWidth * 2 }).catch(() => null);
+}
+
 // The export's version of mountPdfRegionEmbed: the region as a plain picture.
 //
 // The live embed is a <canvas> under a text layer, and an export serialises
@@ -801,15 +821,7 @@ export async function mountPdfRegionPicture(img) {
   const parsed = parsePdfRef(img.getAttribute("src"));
   if (!parsed) return;
   const shownWidth = Math.round(parsed.width || EMBED_TARGET_WIDTH);
-  const record = {
-    id: `ref:${img.getAttribute("src")}`,
-    kind: "area",
-    page: parsed.page,
-    pdfId: isCanvasRef(parsed) ? null : (parsed.pdfId || null),
-    ...(isCanvasRef(parsed) ? { doc: DOC_SLOT_NOTEBOOK } : {}),
-    quads: [{ page: parsed.page, rect: parsed.rect }]
-  };
-  const url = await renderRegionImage(record, { width: shownWidth * 2 }).catch(() => null);
+  const url = await renderPdfRefPicture(img.getAttribute("src"), parsed);
   if (!url) {
     const label = document.createElement("span");
     label.className = "export-image-fallback";
@@ -825,6 +837,12 @@ export async function mountPdfRegionPicture(img) {
   img.replaceWith(picture);
 }
 
+// Replaces `img` in place with a live-rendered crop of the PDF location it
+// points at. Fire-and-forget: called from enhanceRenderedMarkdown for every
+// `img[src^="pdfref:"]` a render pass finds. `resizable` is true only on the
+// interactive card surfaces enhanceRenderedMarkdown allows it for (Study,
+// All Cards) — see the allow-list there — and adds a drag-corner handle that
+// persists a new width back into the card via pdf-region-resize.js.
 export async function mountPdfRegionEmbed(img, { resizable = false } = {}) {
   const parsed = parsePdfRef(img.getAttribute("src"));
   if (!parsed) return;

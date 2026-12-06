@@ -4,7 +4,7 @@
 // the orphan sweep only deletes objects no deck references — computed by
 // reading the whole library first, not inferred.
 
-import { BACKUP_IMAGE_REF_RE, decodeImageRefEntities } from "../backup/backup.js?v=__BUILD__";
+import { BACKUP_IMAGE_REF_RE, decodeImageRefEntities } from "../export/markdown-assets-core.js?v=__BUILD__";
 import { backupNudgeDue, describeLastBackup, readLastBackup } from "../backup/history.js?v=__BUILD__";
 import { getCachedSession } from "../cloud/auth.js?v=__BUILD__";
 import { CLOUD_TIMEOUT_MS, withTimeout } from "../cloud/net.js?v=__BUILD__";

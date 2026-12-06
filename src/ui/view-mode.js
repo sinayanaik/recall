@@ -806,7 +806,7 @@ const VIEW_EXPORT_MENUS = {
       ["pdf", "Cornell PDF", "The two-column study layout"],
       ["html", "Standalone HTML", ""],
       ["doc", "Word (.docx)", ""],
-      ["markdown", "Markdown", ""],
+      ["markdown", "Markdown", "A folder (.zip): the .md and its pictures"],
       ["json", "JSON", "A Recall file, re-importable"],
       ["sql", "SQL", ""]
     ]
@@ -817,7 +817,7 @@ const VIEW_EXPORT_MENUS = {
       ["notes:pdf", "PDF", ""],
       ["notes:html", "Standalone HTML", ""],
       ["notes:doc", "Word (.docx)", ""],
-      ["notes:markdown", "Markdown", "Highlight notes ride along as a section"],
+      ["notes:markdown", "Markdown", "A folder (.zip): the .md and its pictures, highlight notes as a section"],
       // ── The row the ☰ drawer used to hold ────────────────────────────────
       // "Export Highlights…" was a drawer entry, three rows deep and nowhere
       // near the thing being exported — the same complaint that put this ⇓

@@ -2068,6 +2068,25 @@ try {
       menu.closeMarkMenu();
     }
 
+    // The Markdown export saves it as a picture in assets/ and points the
+    // note at it, the way the PDF and Word exports picture it.
+    let mdCrop = { pictures: 0, failed: 0, linked: false, picture: false };
+    if (ref) {
+      const assets = await import("/src/export/markdown-assets.js?v=__BUILD__");
+      const zipLite = await import("/src/backup/zip-lite.js?v=__BUILD__");
+      const bundled = await assets.bundleMarkdownExport({ markdown: "A figure:\\n\\n" + ref + "\\n", baseName: "crop", renderCrops: true });
+      const archive = await zipLite.LiteZip.loadAsync(bundled.bytes);
+      const md = await archive.files["crop/crop.md"]?.async("string");
+      const pngName = Object.keys(archive.files).find((name) => /^crop\\/assets\\/0001-page-\\d+-crop\\.(?:jpg|png|webp)$/.test(name));
+      const png = pngName ? await archive.files[pngName].async("uint8array") : null;
+      mdCrop = {
+        pictures: bundled.pictures, failed: bundled.failed,
+        linked: Boolean(md && pngName && md.includes("](" + pngName.slice("crop/".length) + ")")),
+        // JPEG (FF D8) is what the region renderer encodes; PNG would do too.
+        picture: Boolean(png && png.length > 200 && ((png[0] === 0xff && png[1] === 0xd8) || (png[0] === 0x89 && png[1] === 0x50)))
+      };
+    }
+
     // Pasted into the note, it renders — and carries a grip.
     const originalNotes = api.state.notes || "";
     // In FRONT of what is there: this deck's note is its highlight-notes block
@@ -2135,7 +2154,7 @@ try {
     await settle(100);
 
     return {
-      ref, regionRefMatches, textRef, textRefContains, rowShown,
+      ref, regionRefMatches, textRef, textRefContains, rowShown, mdCrop,
       embedShown: Boolean(wrapper), gripShown: Boolean(handle),
       startWidth, savedWidth, renderedWidth,
       before, afterFirst, afterSecond, afterCopy
@@ -2148,6 +2167,9 @@ try {
     check("...a text highlight's location contains every quad it has",
       location.textRefContains, location.textRef || "no text highlight to test");
     check("...and the row is offered on the paper's mark menu", location.rowShown);
+    check("the Markdown export saves a region's crop as a picture in assets/ and links it",
+      location.mdCrop.pictures === 1 && location.mdCrop.failed === 0 && location.mdCrop.linked && location.mdCrop.picture,
+      JSON.stringify(location.mdCrop));
     check("a location pasted into the Notes renders with a resize grip",
       location.embedShown && location.gripShown,
       `embed=${location.embedShown} grip=${location.gripShown}`);
