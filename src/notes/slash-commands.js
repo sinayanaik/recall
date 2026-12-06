@@ -24,11 +24,12 @@
 //   { value, selStart, selEnd, action: "…" }     — an edit (the "/…" taken
 //                                                  out) and then something the
 //                                                  DOM side does: "image",
-//                                                  "drawing", "style".
+//                                                  "drawing", "style",
+//                                                  "callout-new".
 // Inside the text a command writes, CARET marks where the caret goes, or
 // SELECT_START…SELECT_END a placeholder to select.
 
-import { CALLOUT_ALIASES, CALLOUT_MENU_ORDER, CALLOUT_TYPES, calloutKind } from "../render/callout-types.js?v=__BUILD__";
+import { CALLOUT_ALIASES, CALLOUT_MENU_ORDER, CALLOUT_TYPES, calloutIdFromLabel, calloutKind, customCalloutType } from "../render/callout-types.js?v=__BUILD__";
 import { fuzzyMatch } from "./link-fuzzy.js?v=__BUILD__";
 
 export const CARET = "\u0000";
@@ -243,7 +244,45 @@ function slashCalloutCommands() {
   }));
 }
 
-export function buildSlashCatalog({ textColors = [], highlightColors = [] } = {}) {
+// The reader's own callouts (src/render/callout-types.js, customCalloutTypes),
+// after the built-in ones, then the row that makes another. `custom: true` is
+// what gives a row its ✎ (src/notes/slash-menu.js).
+const rgbCss = (rgb) => `rgb(${rgb.join(", ")})`;
+
+function slashCustomCalloutCommands(customCallouts) {
+  return customCallouts.map((entry) => ({
+    id: `callout-custom-${entry.id}`,
+    group: "Callouts",
+    title: `${entry.label} callout`,
+    aliases: [entry.id, entry.label.toLowerCase(), "custom", "my callout"],
+    hint: `> [!${entry.id}]`,
+    icon: entry.icon,
+    swatch: rgbCss(entry.color),
+    takesArgs: true,
+    kind: "callout",
+    callout: entry.id,
+    custom: true
+  }));
+}
+
+export const NEW_CALLOUT_COMMAND_ID = "callout-new";
+
+function slashNewCalloutCommand() {
+  return {
+    id: NEW_CALLOUT_COMMAND_ID,
+    group: "Callouts",
+    title: "New callout…",
+    aliases: ["new callout", "custom callout", "make callout", "create callout", "my callout", "custom"],
+    hint: "your own",
+    icon: "＋",
+    takesArgs: true,
+    kind: "action",
+    action: "callout-new",
+    describe: (rest) => { const { label } = newCalloutSeed(rest); return label ? `“${label}”` : ""; }
+  };
+}
+
+export function buildSlashCatalog({ textColors = [], highlightColors = [], customCallouts = [] } = {}) {
   const commands = [
     { id: "text", group: "Text", title: "Text", aliases: ["paragraph", "plain", "normal", "p"], hint: "plain", icon: "¶", takesArgs: true, ...slashBlockPrefix("") },
     ...slashHeadingCommands(),
@@ -256,7 +295,9 @@ export function buildSlashCatalog({ textColors = [], highlightColors = [] } = {}
 
     { id: "callout", group: "Callouts", title: "Callout", aliases: ["admonition", "ad", "box", "aside"], hint: "> [!note]", icon: "✎", takesArgs: true, kind: "callout", callout: "" },
     { id: "callout-fold", group: "Callouts", title: "Foldable callout", aliases: ["fold", "collapse", "toggle", "details", "spoiler"], hint: "> [!note]-", icon: "▸", takesArgs: true, kind: "callout", callout: "", fold: "-" },
+    ...slashCustomCalloutCommands(customCallouts),
     ...slashCalloutCommands(),
+    slashNewCalloutCommand(),
 
     { id: "table", group: "Insert", title: "Table", aliases: ["grid", "tbl"], hint: "| a | b |", icon: "▦", takesArgs: true, kind: "lines",
       body: (rest) => { const size = parseTableSize(rest) || TABLE_DEFAULT; return tableMarkdown(size.rows, size.cols); },
@@ -353,20 +394,33 @@ export function describeSlashArgs(command, rest) {
   if (typeof command.describe === "function") return command.describe(rest) || "";
   if (command.kind === "callout") {
     const { type, title } = calloutArgs(command, rest);
-    return [type !== command.callout && type ? CALLOUT_TYPES[type].label : "", title ? `“${title}”` : ""].filter(Boolean).join(" ");
+    return [type !== command.callout && type ? calloutLabel(type) : "", title ? `“${title}”` : ""].filter(Boolean).join(" ");
   }
   if (command.kind === "block") return `“${rest}”`;
   return "";
 }
 
+function calloutLabel(type) {
+  return CALLOUT_TYPES[type]?.label || customCalloutType(type)?.label || type;
+}
+
 // "/callout tip Remember this" → tip, "Remember this". A per-type command
-// ("/warning Mind the gap") takes all of `rest` as the title.
+// ("/warning Mind the gap") takes all of `rest` as the title. The reader's own
+// callouts are found by name too: "/callout recipe Pasta".
 export function calloutArgs(command, rest) {
   if (command.callout) return { type: command.callout, title: rest };
   const { head, rest: title } = parseSlashArgs(rest);
   const key = head.toLowerCase();
-  if (key && (CALLOUT_TYPES[key] || CALLOUT_ALIASES[key])) return { type: calloutKind(key), title };
+  if (key && (CALLOUT_TYPES[key] || CALLOUT_ALIASES[key] || customCalloutType(key))) return { type: calloutKind(key), title };
   return { type: "note", title: rest };
+}
+
+// What "New callout…" was given after it: "/new Recipe" or "/new callout
+// Recipe" (only the first word picks the row, so "callout" arrives as an
+// argument) → a name for the form to start from, and the id it would write.
+export function newCalloutSeed(rest) {
+  const label = String(rest || "").replace(/\s+/g, " ").trim().replace(/^callout(?:\s+|$)/i, "");
+  return { label, id: calloutIdFromLabel(label) };
 }
 
 // ── Running one ───────────────────────────────────────────────────────────

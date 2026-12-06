@@ -385,7 +385,8 @@ export const BACKED_UP_SETTINGS_KEYS = {
   flashcards_mydecks_display_v1: "My Decks' display density.",
   flashcards_note_link_sort_v1: "How the note-link picker sorts.",
   "recall:notes-editor-v1": "Which editor ✎ opens the Notes in: Live editing or Source.",
-  "recall:slash-recent-v1": "The / menu's recently used commands, which it lists first."
+  "recall:slash-recent-v1": "The / menu's recently used commands, which it lists first.",
+  "recall:callout-types-v1": "The callouts you made yourself (New callout… in the / menu): each one's name, logo and colour."
 };
 
 export const NOT_BACKED_UP_SETTINGS_KEYS = {

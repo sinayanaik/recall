@@ -57,8 +57,13 @@ export function clearLiveBlockCache() {
 // }
 export function createLiveDecorations(cm, hooks) {
   const { Decoration, EditorView, ViewPlugin, WidgetType } = cm.view;
-  const { StateField } = cm.state;
+  const { StateEffect, StateField } = cm.state;
   const { syntaxTree } = cm.language;
+  // Dispatched when what the text MEANS changed while the text did not — a
+  // custom callout's logo or colour (src/notes/callout-store.js): everything
+  // is drawn again. refreshLiveDecorations in live-editor.js sends it.
+  const redraw = StateEffect.define();
+  const wantsRedraw = (tr) => tr.effects.some((effect) => effect.is(redraw));
 
   // A press on something drawn in place of text puts the caret into that
   // text, which shows it as Markdown again.
@@ -305,7 +310,8 @@ export function createLiveDecorations(cm, hooks) {
     }
     update(update) {
       if (update.docChanged || update.viewportChanged || update.selectionSet
-          || syntaxTree(update.state) !== syntaxTree(update.startState)) {
+          || syntaxTree(update.state) !== syntaxTree(update.startState)
+          || update.transactions.some(wantsRedraw)) {
         this.decorations = buildInline(update.view);
       }
     }
@@ -324,7 +330,7 @@ export function createLiveDecorations(cm, hooks) {
   const blockField = StateField.define({
     create: buildBlocks,
     update(value, tr) {
-      if (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState)) return buildBlocks(tr.state);
+      if (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState) || wantsRedraw(tr)) return buildBlocks(tr.state);
       return value;
     },
     provide: (field) => EditorView.decorations.from(field)
@@ -345,5 +351,7 @@ export function createLiveDecorations(cm, hooks) {
     }
   });
 
-  return [inlinePlugin, blockField, linkClicks];
+  const extensions = [inlinePlugin, blockField, linkClicks];
+  extensions.redrawEffect = redraw;
+  return extensions;
 }

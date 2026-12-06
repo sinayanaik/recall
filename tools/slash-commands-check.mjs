@@ -170,5 +170,39 @@ must("a colour hands the line back to the editor to style", r?.action === "style
 r = run("x /image");
 must("Image hands over to the picture picker", r?.action === "image" && r.value === "x", show(r));
 
+// ── Your own callouts (New callout…) ─────────────────────────────────────
+// The registry the / menu's own module reads: imported as it imports it.
+const types = await import(`${pathToFileURL(path.join(ROOT, "src/render/callout-types.js")).href}?v=__BUILD__`);
+types.setCustomCalloutTypes([{ id: "recipe", label: "Recipe", icon: "🍳", color: [236, 117, 0], updatedAt: 1 }]);
+const withMine = m.buildSlashCatalog({ customCallouts: types.customCalloutTypes() });
+const mineTop = (value) => {
+  const ctx = m.slashContext(value, value.length);
+  const rows = m.rankSlashCommands(withMine, ctx.query, []);
+  return { ctx, row: rows[0], rows };
+};
+const mineRow = withMine.find((c) => c.id === "callout-custom-recipe");
+must("your callout is a row of the Callouts group", mineRow?.group === "Callouts" && mineRow.custom && mineRow.icon === "🍳" && mineRow.title === "Recipe callout" && mineRow.swatch === "rgb(236, 117, 0)", show(mineRow));
+const order = withMine.filter((c) => c.group === "Callouts").map((c) => c.id);
+must("your callouts come before the built-in ones, New callout… last", order.indexOf("callout-custom-recipe") < order.indexOf("callout-note") && order[order.length - 1] === "callout-new", show(order));
+must("New callout… is there with none made yet", catalog.some((c) => c.id === "callout-new" && c.action === "callout-new"));
+let mine = mineTop("/recipe Pasta");
+must("/recipe finds your callout", mine.row?.command.id === "callout-custom-recipe", show(mine.row?.command.id));
+r = m.runSlashCommand(mine.row.command, "/recipe Pasta", mine.ctx, mine.row.rest, { now: NOW });
+must("/recipe Pasta writes it, titled", r.value === "> [!recipe] Pasta\n> ", show(r));
+mine = mineTop("/callout recipe Soup");
+r = m.runSlashCommand(mine.row.command, "/callout recipe Soup", mine.ctx, mine.row.rest, { now: NOW });
+must("/callout recipe Soup knows your callout by name", r.value === "> [!recipe] Soup\n> ", show(r));
+must("/callout recipe Soup says so on the row", m.describeSlashArgs(mine.row.command, mine.row.rest) === "Recipe “Soup”", m.describeSlashArgs(mine.row.command, mine.row.rest));
+mine = mineTop("/new callout Book club");
+must("/new callout finds New callout…", mine.row?.command.id === "callout-new", show(mine.row?.command.id));
+must("New callout… shows the name it will start from", m.describeSlashArgs(mine.row.command, mine.row.rest) === "“Book club”");
+must("New callout… makes an id of the name", show(m.newCalloutSeed(mine.row.rest)) === show({ label: "Book club", id: "book-club" }), show(m.newCalloutSeed(mine.row.rest)));
+r = m.runSlashCommand(mine.row.command, "Groceries /new callout Book club", m.slashContext("Groceries /new callout Book club", 32), mine.row.rest, { now: NOW });
+must("New callout… takes the \"/…\" out and hands over", r.action === "callout-new" && r.value === "Groceries" && r.selStart === 9 && r.lineStart === 0 && r.lineEnd === 9, show(r));
+// What the form's Save does with the line: the callout's own edit, at the caret.
+const placed = m.runSlashCommand(mineRow, r.value, { start: r.selStart, caret: r.selStart, query: "", lineStart: r.lineStart, lineEnd: r.lineEnd }, "", { now: NOW });
+must("Save puts your callout on that line, its text the body", placed.value === "> [!recipe]\n> Groceries", show(placed));
+types.setCustomCalloutTypes([]);
+
 console.log(`\nslash-commands-check: ${ran} checks · ${failed} failed`);
 process.exit(failed ? 1 : 0);

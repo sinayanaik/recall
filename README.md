@@ -466,6 +466,37 @@ BEGIN
   END IF;
 END $$;
 
+-- ============================================================================
+-- 4e. app_callout_types — one row PER USER: the callouts they made themselves
+-- ============================================================================
+-- New callout… in the / menu makes a callout of the reader's own: a name, a
+-- logo (an emoji or symbol) and a colour, written in the Notes as
+-- `> [!recipe] Title`. The Markdown alone says only "recipe"; this row is what
+-- tells every device of the account how a recipe callout looks.
+--
+-- types is a list of { id, label, icon, color: [r, g, b], updatedAt } — and
+-- { id, deleted: true, updatedAt } for one that was deleted, so the deletion
+-- reaches the other devices. Every device merges it with its own list callout
+-- by callout, the newer updatedAt winning (src/cloud/callout-sync.js).
+CREATE TABLE IF NOT EXISTS app_callout_types (
+  user_id UUID PRIMARY KEY DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  types JSONB NOT NULL DEFAULT '[]'::jsonb,
+  created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'app_callout_types_array' AND conrelid = 'app_callout_types'::regclass
+  ) THEN
+    ALTER TABLE app_callout_types
+      ADD CONSTRAINT app_callout_types_array
+      CHECK (jsonb_typeof(types) = 'array');
+  END IF;
+END $$;
+
 
 -- ============================================================================
 -- 5. Indexes
@@ -526,6 +557,7 @@ ALTER TABLE app_style_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE app_storage_settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE reading_stats ENABLE ROW LEVEL SECURITY;
 ALTER TABLE library_folders ENABLE ROW LEVEL SECURITY;
+ALTER TABLE app_callout_types ENABLE ROW LEVEL SECURITY;
 
 -- Postgres has no CREATE POLICY IF NOT EXISTS, so each policy is dropped first
 -- — which is also what lets re-running this file repair a deployment whose
@@ -553,6 +585,7 @@ DROP POLICY IF EXISTS "Users manage own app style settings" ON app_style_setting
 DROP POLICY IF EXISTS "Users manage own storage settings" ON app_storage_settings;
 DROP POLICY IF EXISTS "Users manage own reading stats" ON reading_stats;
 DROP POLICY IF EXISTS "Users manage own folders" ON library_folders;
+DROP POLICY IF EXISTS "Users manage own callout types" ON app_callout_types;
 
 -- auth.uid() is wrapped in a scalar subquery in every policy below. Called
 -- bare, it is re-evaluated once PER ROW; as `(select auth.uid())` the planner
@@ -611,6 +644,12 @@ CREATE POLICY "Users manage own reading stats" ON reading_stats
 
 -- One's own folder list, and nobody else's.
 CREATE POLICY "Users manage own folders" ON library_folders
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+-- One's own callouts, and nobody else's.
+CREATE POLICY "Users manage own callout types" ON app_callout_types
   FOR ALL TO authenticated
   USING (user_id = (select auth.uid()))
   WITH CHECK (user_id = (select auth.uid()));
@@ -864,6 +903,7 @@ COMMENT ON TABLE app_style_settings IS 'Per-user layout/typography settings (row
 COMMENT ON TABLE app_storage_settings IS 'Per-user keys to the S3-compatible bucket that holds PDFs (row key = auth.uid()), so they are pasted once per account rather than once per device. s3_config NULL means the reader pressed Forget; updated_at is written by the client and compared, so it has no trigger.';
 COMMENT ON TABLE reading_stats IS 'Per-device reading progress and active time (row key = auth.uid() + the app''s device id). Each device writes only its own row and reads all of them; Home adds them up. updated_at is written by the client.';
 COMMENT ON TABLE library_folders IS 'Per-user list of My Files folders (row key = auth.uid()), so a folder with no files in it yet reaches every device. folders is { path: { at, deleted } }, merged path by path with the newer `at` winning; updated_at is written by the client.';
+COMMENT ON TABLE app_callout_types IS 'Per-user list of the callouts the reader made from the / menu (row key = auth.uid()): { id, label, icon, color, updatedAt }, or { id, deleted, updatedAt } for a deleted one, merged callout by callout with the newer updatedAt winning; updated_at is written by the client.';
 ```
 
 ---

@@ -70,3 +70,44 @@
   background: none;
   padding: 0;
 }
+
+/* One of your own callouts (New callout…): its logo on a tint of its colour,
+   and a ✎ to change it. The ✎ shows on the row in hand, and always on a
+   touch screen, where there is no hover to find it by. */
+.slash-menu-row.has-swatch[data-slash-custom] .slash-menu-icon {
+  background: color-mix(in srgb, var(--slash-swatch) 14%, transparent);
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.slash-menu-edit {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin: -4px -4px -4px 0;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 0.82rem;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.slash-menu-row:hover .slash-menu-edit,
+.slash-menu-row.is-active .slash-menu-edit {
+  opacity: 1;
+}
+
+.slash-menu-edit:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+@media (hover: none) {
+  .slash-menu-edit {
+    opacity: 1;
+    width: 32px;
+    height: 32px;
+  }
+}

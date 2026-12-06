@@ -47,6 +47,7 @@ const FEATURES = [
   ["The Live | Source switch", "src/notes/live/live-switch.js", ["Live | Source", "cannot load"]],
   ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo"]],
   ["Callouts", "src/render/callouts.js", ["Callouts", "[!tip]-", "Callout shape"]],
+  ["Your own callouts", "src/notes/callout-editor.js", ["Your own callouts", "New callout…", "/recipe Pasta", "logo"]],
   ["Section lines in Notes", "src/notes/section-lines.js", ["Section lines"]],
   ["The middle mouse button pans a page", "src/documents/middle-pan.js", ["middle mouse button", "drag"]],
   ["Copied Blocks, shapes and ink paste at the mouse", "src/documents/canvas-selection.js", ["where the mouse is", "lassoed ink"]],

@@ -315,6 +315,7 @@ The Notes are edited in one of two editors, and read in a third view:
 | **Source** | The Markdown as written, in the plain text box | `#notesEdit`; view mode stays `notes` |
 | **the `/` menu** | What opens on typing `/` in either editor, to insert a block, a callout, a table, a date… or turn the line into one | `#slashMenu`; `src/notes/slash-menu.js` (the popup), `src/notes/slash-commands.js` (the commands, pure) |
 | **Callout** | A Notes quote that starts `> [!type]`, drawn as a coloured box with an icon and a title; `[!type]-` starts folded | `src/render/callout-types.js`, `src/render/callouts.js`; `blockquote.callout[data-callout]` |
+| **Custom callout** / **your own callouts** | A callout the reader made — a name, a **logo** (one emoji or symbol) and a colour — from **New callout…** in the `/` menu, then a row of its Callouts like the built-in ones; the ✎ on its row changes or deletes it. Written `> [!recipe]`; where it is not known it is drawn as a note | `src/render/callout-types.js` (`setCustomCalloutTypes`, `mergeCalloutTypes`), `src/notes/callout-store.js` (`recall:callout-types-v1`), `src/notes/callout-editor.js` (`#calloutEditorModal`), `src/cloud/callout-sync.js` (table `app_callout_types`) |
 | **Callout shape** | The Canvas's speech-bubble outline, "Callout" in the Shapes menu — not a Callout | shape type `callout`; `src/render/annot-shapes.js`, `src/documents/pdf-shapes.js` |
 
 Say "Live editing" and "Source", not "WYSIWYG", "rich text", "raw mode" or
@@ -322,7 +323,9 @@ Say "Live editing" and "Source", not "WYSIWYG", "rich text", "raw mode" or
 true in either), and the Markdown is never converted. Which one ✎ opens is
 `recall:notes-editor-v1` (`live` | `source`), and the `/` menu's recent
 commands are `recall:slash-recent-v1`; both are this device's and go into a
-backup's settings. Say "a callout" for the Notes box and "the Callout shape"
+backup's settings. Your own callouts (`recall:callout-types-v1`) go into a
+backup's settings too, and also sync through the account. Say "logo" for a
+custom callout's emoji or symbol, the word the form uses. Say "a callout" for the Notes box and "the Callout shape"
 for the Canvas one, so the two are never confused.
 
 ## Backups

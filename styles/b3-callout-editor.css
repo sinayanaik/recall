@@ -1,0 +1,119 @@
+/* ── New callout… (src/notes/callout-editor.js) ────────────────────────────
+   The form one of your own callouts is made and changed in: a name, a logo,
+   a colour, and the callout drawn as it will look. The small-dialog chrome is
+   .confirm-modal's (styles/11-chrome.css); the preview is a real
+   .rendered blockquote.callout, so it is styles/b0-callouts.css that draws it. */
+
+.callout-editor-content {
+  max-width: 420px;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  gap: 14px;
+}
+
+.callout-editor-field {
+  display: grid;
+  gap: 6px;
+}
+
+.callout-editor-logo-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.callout-editor-logo-input.prompt-modal-input {
+  flex: none;
+  width: 3.2em;
+  text-align: center;
+  font-size: 1.15rem;
+  padding-left: 4px;
+  padding-right: 4px;
+}
+
+.callout-editor-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.callout-editor-logo-chip {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.callout-editor-logo-chip:hover {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+.callout-editor-swatch {
+  position: relative;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  background: var(--swatch);
+  box-shadow: inset 0 0 0 2px var(--panel);
+  cursor: pointer;
+}
+
+.callout-editor-swatch[aria-pressed="true"] {
+  border-color: var(--text);
+}
+
+/* Any colour: the system picker, under a rainbow until one is chosen. */
+.callout-editor-swatch-custom {
+  display: inline-block;
+  background: conic-gradient(#e93147, #ec7500, #caa000, #08b94e, #00bfbc, #086ddd, #7852ee, #db2777, #e93147);
+}
+
+.callout-editor-swatch-custom[aria-pressed="true"] {
+  background: var(--swatch);
+}
+
+.callout-editor-swatch-custom input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  border: 0;
+  padding: 0;
+}
+
+.callout-editor-preview.rendered blockquote.callout {
+  margin: 0;
+}
+
+.callout-editor-preview .callout-content p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.callout-editor-markdown {
+  margin: -4px 0 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.callout-editor-problem {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--danger, #e93147);
+}
+
+.callout-editor-delete {
+  margin-right: auto;
+}

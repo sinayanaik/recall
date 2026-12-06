@@ -406,6 +406,125 @@ try {
 
   await slashCases("live");
 
+  // ── Your own callouts (New callout…) ─────────────────────────────────────
+  // Made from the / menu, written on the line, drawn in Live editing and in
+  // reading, kept, changed from the ✎ on its row — and every callout of that
+  // kind already written takes the change — then deleted.
+  async function click(selector) {
+    const box = await page.evaluate(`(selector) => {
+      const node = document.querySelector(selector);
+      if (!node) return null;
+      const r = node.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+    }`, selector);
+    if (!box) return false;
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await page.call("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
+    }
+    await settle(250);
+    return true;
+  }
+  const formState = () => page.evaluate(`() => {
+    const form = document.getElementById("calloutEditorModal");
+    if (!form || form.hidden) return { open: false };
+    return {
+      open: true,
+      title: form.querySelector("#calloutEditorTitle").textContent,
+      name: form.querySelector("[data-callout-field=label]").value,
+      logo: form.querySelector("[data-callout-field=icon]").value,
+      markdown: form.querySelector("[data-callout-markdown]").textContent,
+      preview: form.querySelector(".callout-editor-preview .callout-title").textContent,
+      previewRgb: form.querySelector(".callout-editor-preview blockquote").style.getPropertyValue("--callout-rgb").replace(/\\s/g, ""),
+      problem: form.querySelector("[data-callout-problem]").hidden ? "" : form.querySelector("[data-callout-problem]").textContent,
+      deletable: !form.querySelector("[data-callout-action=delete]").hidden
+    };
+  }`);
+  const setLogo = (logo) => page.evaluate(`(logo) => {
+    const input = document.querySelector("#calloutEditorModal [data-callout-field=icon]");
+    input.value = logo;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }`, logo);
+  const stored = () => page.evaluate(`() => JSON.parse(localStorage.getItem("recall:callout-types-v1") || "[]")`);
+
+  await openEditor("live", "Groceries ");
+  await caretTo(10);
+  await type("/new Recipe");
+  let menu = await menuState();
+  check("/new offers New callout…", menu.open && menu.active.startsWith("New callout"), JSON.stringify(menu));
+  await key("Enter");
+  let form = await formState();
+  check("New callout… opens the form, named from what was typed", form.open && form.title === "New callout" && form.name === "Recipe" && form.markdown === "> [!recipe] Title" && !form.deletable, JSON.stringify(form));
+  await setLogo("🍳");
+  await click("#calloutEditorModal [data-callout-colour=\"#ec7500\"]");
+  form = await formState();
+  check("the form draws the callout as it will look", form.preview === "🍳Recipe" && form.previewRgb === "236,117,0", JSON.stringify(form));
+  await shot("callout-new-form");
+  await click("#calloutEditorModal [data-callout-action=save]");
+  form = await formState();
+  check("Save and insert closes the form", !form.open);
+  check("...and puts the callout on the line, its text the body", (await editorText()) === "> [!recipe]\n> Groceries", JSON.stringify(await editorText()));
+  const kept = await stored();
+  check("...and keeps it", kept.length === 1 && kept[0].id === "recipe" && kept[0].icon === "🍳" && kept[0].color.join() === "236,117,0", JSON.stringify(kept));
+  let mineLive = await liveState();
+  check("Live editing draws it with its logo", mineLive?.callouts.some((text) => text.includes("🍳")), JSON.stringify(mineLive?.callouts));
+
+  const rendered = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.commitNotesEditIfActive();
+    await settle(400);
+    const box = document.querySelector("#notesView blockquote.callout");
+    return box ? { type: box.dataset.callout, icon: box.querySelector(".callout-icon")?.textContent, title: box.querySelector(".callout-title-text")?.textContent, rgb: box.style.getPropertyValue("--callout-rgb").replace(/\\s/g, "") } : null;
+  }`);
+  check("reading draws it in its colour, with its logo and name", rendered?.type === "recipe" && rendered.icon === "🍳" && rendered.title === "Recipe" && rendered.rgb === "236,117,0", JSON.stringify(rendered));
+  await shot("callout-reading");
+
+  await openEditor("live", "> [!recipe] Soup\n> hot\n\n");
+  await caretTo(25);
+  await type("/reci");
+  menu = await menuState();
+  const editVisible = await page.evaluate(`() => Boolean(document.querySelector("#slashMenu .slash-menu-row.is-active [data-slash-edit]"))`);
+  check("it is a row of the / menu now, with a ✎", menu.active === "Recipe callout" && editVisible, JSON.stringify(menu));
+  await shot("callout-menu");
+  await click("#slashMenu .slash-menu-row.is-active [data-slash-edit]");
+  form = await formState();
+  check("the ✎ opens the form on it", form.open && form.name === "Recipe" && form.logo === "🍳" && form.deletable && /Recipe/.test(form.title), JSON.stringify(form));
+  check("...and leaves the \"/reci\" as typed", (await editorText()) === "> [!recipe] Soup\n> hot\n\n/reci");
+  await setLogo("🍝🥘");
+  form = await formState();
+  check("a logo is one character: the last one typed", form.logo === "🥘", JSON.stringify(form));
+  await click("#calloutEditorModal [data-callout-action=save]");
+  mineLive = await liveState();
+  check("a change redraws what is already written", mineLive?.callouts.some((text) => text.includes("🥘")) && !mineLive.callouts.some((text) => text.includes("🍳")), JSON.stringify(mineLive?.callouts));
+  menu = await menuState();
+  check("...and the menu comes back for the \"/\"", menu.open && menu.active === "Recipe callout", JSON.stringify(menu));
+  await key("Escape");
+
+  await page.evaluate(`async () => {
+    const ta = document.getElementById("notesEdit");
+    ta.value = ta.value.replace(/\\/reci$/, "");
+    ta.dispatchEvent(new Event("input", { bubbles: true }));
+  }`);
+  await type("/new Warning");
+  await key("Enter");
+  await click("#calloutEditorModal [data-callout-action=save]");
+  form = await formState();
+  check("a built-in name is refused, and said why", form.open && /built-in/.test(form.problem), JSON.stringify(form));
+  await key("Escape");
+  form = await formState();
+  check("Escape closes the form and leaves the editor open", !form.open && (await page.evaluate(`() => window.__recall.api.isNotesEditing()`)));
+
+  await type("/reci");
+  await click("#slashMenu .slash-menu-row.is-active [data-slash-edit]");
+  await click("#calloutEditorModal [data-callout-action=delete]");
+  const afterDelete = await stored();
+  check("Delete keeps a tombstone, for the other devices", afterDelete.length === 1 && afterDelete[0].deleted === true, JSON.stringify(afterDelete));
+  mineLive = await liveState();
+  check("...and what was written is drawn as a note again", mineLive?.callouts.length === 1 && mineLive.callouts[0].includes("✎") && !mineLive.callouts[0].includes("🥘"), JSON.stringify(mineLive?.callouts));
+  menu = await menuState();
+  // "/reci" is still typed, and now finds nothing to offer.
+  check("...and it is gone from the menu", !menu.open || !menu.rows.includes("Recipe callout"), JSON.stringify(menu));
+  await page.evaluate(`() => localStorage.removeItem("recall:callout-types-v1")`);
+
   // ── When CodeMirror cannot load ──────────────────────────────────────────
   // A fresh page with the vendored editor blocked: ✎ still opens an editor —
   // the text box — and says why.

@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b3-callout-editor.css":
+    "New callout… (src/notes/callout-editor.js): the form a callout of your own " +
+    "is made and changed in — name, logo, colour — with the callout drawn as " +
+    "it will look.",
   "b2-notes-live.css":
     "Live editing in the Notes (src/notes/live/): the CodeMirror editor styled " +
     "like the reading view, the Markdown dimmed on the caret's line, and the " +

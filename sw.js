@@ -402,6 +402,7 @@ const APP_SHELL = [
   `./styles/b0-callouts.css?v=${STAMP}`,
   `./styles/b1-slash-menu.css?v=${STAMP}`,
   `./styles/b2-notes-live.css?v=${STAMP}`,
+  `./styles/b3-callout-editor.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
   // cache-first handler below serve them without revalidating and still never
@@ -443,6 +444,7 @@ const APP_SHELL = [
   `./src/cloud/drive-client.js?v=${STAMP}`,
   `./src/cloud/drive-files.js?v=${STAMP}`,
   `./src/cloud/folder-sync.js?v=${STAMP}`,
+  `./src/cloud/callout-sync.js?v=${STAMP}`,
   `./src/cloud/net.js?v=${STAMP}`,
   `./src/cloud/s3-config.js?v=${STAMP}`,
   `./src/cloud/s3-config-sync.js?v=${STAMP}`,
@@ -711,6 +713,8 @@ const APP_SHELL = [
   `./src/notes/notes-editor.js?v=${STAMP}`,
   `./src/notes/slash-commands.js?v=${STAMP}`,
   `./src/notes/slash-menu.js?v=${STAMP}`,
+  `./src/notes/callout-store.js?v=${STAMP}`,
+  `./src/notes/callout-editor.js?v=${STAMP}`,
   `./src/notes/live/live-language.js?v=${STAMP}`,
   `./src/notes/live/live-specs.js?v=${STAMP}`,
   `./src/notes/live/live-markup.js?v=${STAMP}`,
