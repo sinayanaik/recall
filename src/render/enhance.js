@@ -10,6 +10,7 @@ import { isTopLevelBlockParent } from "./block-cache.js?v=__BUILD__";
 import { codeLanguageLabel, codeLanguageOrGeneric, configurePrismLanguages, declaredCodeLanguage, inferCodeLanguage, normalizeCodeLanguage } from "./code-language.js?v=__BUILD__";
 import { codeCleanText, extractCodeMarks, installCodeMarkHooks, paintCodeMarks } from "./code-marks.js?v=__BUILD__";
 import { EAGER_IMAGE_COUNT, deferrableRenderRoot, runNearViewportAndDefer, scopedQueryAll } from "./deferred-work.js?v=__BUILD__";
+import { enhanceCallouts } from "./callouts.js?v=__BUILD__";
 import { addDiagramZoomControl } from "./diagram-zoom.js?v=__BUILD__";
 import { sourceWithMermaidPalette, sourceWithNomnomlTheme } from "./diagrams.js?v=__BUILD__";
 import { diagramPaletteFor } from "../format/paper-palette.js?v=__BUILD__";
@@ -187,6 +188,10 @@ export async function enhanceRenderedMarkdown(container, roots = null) {
     link.target = "_blank";
     link.rel = "noopener noreferrer";
   });
+
+  // First, so every later pass (maths, diagrams, highlight badges) finds a
+  // callout's content already where it will stay.
+  enhanceCallouts(scope);
 
   enhanceCodeBlocks(scope);
 

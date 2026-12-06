@@ -1,0 +1,91 @@
+/* ── Callouts (src/render/callouts.js) ──────────────────────────────────────
+   `> [!warning] Title` quotes drawn as coloured boxes, as Obsidian draws them.
+   Each type's colour arrives as --callout-rgb on the box itself (an RGB triple
+   from src/render/callout-types.js), and every tint is that colour mixed over
+   transparent — the same reasoning as .rendered blockquote: an opaque fill that
+   suits one of the ten themes clashes with or vanishes into another. */
+
+.rendered blockquote.callout {
+  --callout-colour: rgb(var(--callout-rgb, 8, 109, 221));
+  margin: 1em 0;
+  padding: 0.55em 0.95em 0.6em;
+  border-left: 4px solid var(--callout-colour);
+  border-radius: 0 var(--input-radius) var(--input-radius) 0;
+  background: color-mix(in srgb, var(--callout-colour) 9%, transparent);
+  color: var(--text);
+}
+
+.rendered blockquote.callout .callout-title {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5em;
+  font-weight: 650;
+  color: color-mix(in srgb, var(--callout-colour) 78%, var(--text));
+}
+
+.rendered blockquote.callout .callout-icon {
+  flex: none;
+  width: 1.15em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.rendered blockquote.callout .callout-title-text > :first-child {
+  margin-top: 0;
+}
+
+.rendered blockquote.callout .callout-content {
+  margin-top: 0.35em;
+}
+
+.rendered blockquote.callout .callout-content.is-empty {
+  display: none;
+}
+
+.rendered blockquote.callout .callout-content > :first-child {
+  margin-top: 0;
+}
+
+.rendered blockquote.callout .callout-content > :last-child {
+  margin-bottom: 0;
+}
+
+/* Foldable: the title is the <summary>, and the twisty is drawn after it. */
+.rendered blockquote.callout summary.callout-title {
+  cursor: pointer;
+  list-style: none;
+}
+
+.rendered blockquote.callout summary.callout-title::-webkit-details-marker {
+  display: none;
+}
+
+.rendered blockquote.callout summary.callout-title::after {
+  content: "›";
+  margin-left: auto;
+  padding-left: 0.6em;
+  transition: transform 0.15s ease;
+}
+
+.rendered blockquote.callout details[open] > summary.callout-title::after {
+  transform: rotate(90deg);
+}
+
+.rendered blockquote.callout details:not([open]) > summary.callout-title {
+  margin-bottom: 0;
+}
+
+/* Printed and exported: a folded callout is printed open, since a page cannot
+   be clicked. */
+@media print {
+  .rendered blockquote.callout details:not([open]) > .callout-content {
+    display: block;
+  }
+}
+
+/* Section lines (styles/a5-section-lines.css) draw a top-level quote's bar as
+   an inset shadow in the accent colour; a callout's bar is its own colour. */
+:root.notes-outline #notesView:not(.is-paged) > blockquote.callout[data-outline-depth],
+:root.notes-outline #notesView:not(.is-paged) > .notes-chunk > blockquote.callout[data-outline-depth] {
+  box-shadow: inset 4px 0 0 var(--callout-colour);
+}

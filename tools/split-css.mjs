@@ -65,6 +65,9 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b0-callouts.css":
+    "Callouts in the Notes and on Cards (src/render/callouts.js): `> [!type]` " +
+    "quotes drawn as coloured boxes with a title, foldable with [!type]- or +.",
   "a9-canvas-pages-panel.css":
     "The Canvas's Pages panel (src/documents/canvas-pages-panel.js): every page " +
     "as a picture down the left of the Canvas, to go to, pick, drag into another " +

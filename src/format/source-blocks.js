@@ -433,7 +433,8 @@ export function renderedBlockFor(context, node) {
 // Interface the renderer adds that has no markdown behind it.
 export const RENDERED_CHROME_SELECTOR = [
   "button", "style", "script", "input", "select", "textarea", ".katex-mathml", ".hl-note-badge", ".code-copy-btn",
-  ".notes-fold-twisty", ".heading-number-mark", ".heading-number"
+  ".notes-fold-twisty", ".heading-number-mark", ".heading-number",
+  ".callout-icon", ".callout-title-default"
 ].join(", ");
 
 export const RENDERED_BLOCK_TAGS = new Set([

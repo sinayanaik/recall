@@ -33,6 +33,7 @@
 // …). The tokens are the vendored marked's lexer. Pure: no DOM; pictures and
 // glyph pictures are measured beforehand (md-pdf/assets.js) and handed in.
 
+import { parseCalloutMarker } from "../../render/callout-types.js?v=__BUILD__";
 import { codeLanguageAliases, inferCodeLanguage } from "../../render/code-language.js?v=__BUILD__";
 
 // ── Options ────────────────────────────────────────────────────────────────
@@ -305,6 +306,42 @@ function cleanStyle(s) {
 // offsets are a running sum. A nested token's raw has its parent's markers and
 // indent taken off ("> ", "  "), so it is found by its first line inside its
 // parent's own raw (`scope`: { text, base }).
+// A quote whose first line is `[!type] Title` is a callout (see
+// src/render/callout-types.js). Rewrites `blocks` in place: the marker comes
+// off, and the title becomes a bold paragraph of its own above the rest.
+// Returns what the callout is, or null for an ordinary quote.
+export function calloutFromQuoteBlocks(blocks) {
+  const first = blocks[0];
+  if (!first || first.type !== "paragraph" || !first.inline.length) return null;
+  const head = first.inline[0];
+  if (head.t !== "text") return null;
+  // The title runs to the first line break, which is a "br" piece (breaks:true)
+  // or a newline inside a text piece.
+  let cut = first.inline.findIndex((piece) => piece.t === "br" || (piece.t === "text" && piece.text.includes("\n")));
+  if (cut === -1) cut = first.inline.length;
+  let titlePieces = first.inline.slice(0, cut);
+  let restPieces = first.inline.slice(cut);
+  const breakPiece = restPieces[0];
+  if (breakPiece && breakPiece.t === "text") {
+    const at = breakPiece.text.indexOf("\n");
+    titlePieces = [...titlePieces, { ...breakPiece, text: breakPiece.text.slice(0, at) }];
+    restPieces = [{ ...breakPiece, text: breakPiece.text.slice(at + 1) }, ...restPieces.slice(1)];
+  } else if (breakPiece) {
+    restPieces = restPieces.slice(1);
+  }
+  const info = parseCalloutMarker(titlePieces.map((piece) => piece.text || "").join(""));
+  if (!info) return null;
+  const stripped = titlePieces.map((piece, index) => (index === 0
+    ? { ...piece, text: piece.text.replace(/^[ \t]{0,3}\[![A-Za-z][\w-]*\][+-]?[ \t]*/, "") }
+    : piece)).filter((piece) => piece.t !== "text" || piece.text);
+  const title = info.titleGiven ? stripped : [{ t: "text", text: info.title, s: {} }];
+  const titleBlock = { ...first, inline: title.map((piece) => (piece.t === "text" ? { ...piece, s: { ...(piece.s || {}), b: true } } : piece)) };
+  const restBlock = restPieces.some((piece) => piece.t !== "text" || piece.text.trim()) ? { ...first, inline: restPieces } : null;
+  blocks.splice(0, 1, titleBlock, ...(restBlock ? [restBlock] : []));
+  const hex = `#${info.color.map((c) => c.toString(16).padStart(2, "0")).join("")}`;
+  return { type: info.type, fold: info.fold, colour: hex };
+}
+
 export function blocksFromTokens(tokens, scope = null) {
   const blocks = [];
   let cursor = 0;
@@ -415,8 +452,11 @@ function blockFromToken(token, at = 0) {
         lineAt: rawLineStarts(src, firstLine).map((offset) => at + offset)
       };
     }
-    case "blockquote":
-      return { type: "quote", blocks: blocksFromTokens(token.tokens, { text: src, base: at }), src, at };
+    case "blockquote": {
+      const blocks = blocksFromTokens(token.tokens, { text: src, base: at });
+      const callout = calloutFromQuoteBlocks(blocks);
+      return callout ? { type: "quote", callout, blocks, src, at } : { type: "quote", blocks, src, at };
+    }
     case "list": {
       let cursor = 0;
       return {
@@ -1076,9 +1116,12 @@ export function layoutMarkdown({ blocks, fontSet, options, geometry, assets = {}
         startBlock(block, ctx, nestedCut);
         addGap(size * 0.3);
         const id = `quote${decoSeq += 1}`;
-        const bar = { id, kind: "bar", x: ctx.x, w: 2.2, colour: MD_PDF_COLOURS.quoteBar };
+        // A callout's bar is its own colour, a little wider, and its text
+        // stays the body colour: it is the point of the page, not an aside.
+        const bar = { id, kind: "bar", x: ctx.x, w: block.callout ? 3 : 2.2, colour: block.callout ? block.callout.colour : MD_PDF_COLOURS.quoteBar };
         const inner = { ...ctx, top: false, x: ctx.x + 10, width: ctx.width - 10, decos: [...(ctx.decos || []), bar], itemScore: 0, itemClean: false, quote: true };
-        layoutBlocksMuted(block.blocks, inner, depth);
+        if (block.callout) layoutBlocks(block.blocks, inner, depth);
+        else layoutBlocksMuted(block.blocks, inner, depth);
         addGap(size * 0.55);
         return;
       }
