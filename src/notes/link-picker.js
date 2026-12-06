@@ -5,6 +5,7 @@ import { state } from "../core/state.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
 import { caretRectInBackdrop } from "./caret.js?v=__BUILD__";
+import { liveCaretRect } from "./notes-editor.js?v=__BUILD__";
 import { browseRowsFor, folderCrumbs, noteLinkBrowseSort, noteLinkHomeFolder, noteLinkSortLabel, parentFolder, toggleNoteLinkBrowseSort } from "./link-browse.js?v=__BUILD__";
 import { scoreNoteEntry } from "./link-fuzzy.js?v=__BUILD__";
 import { createLinkedNoteFlow, loadNoteLinkIndex } from "./note-links.js?v=__BUILD__";
@@ -189,6 +190,12 @@ export function closeNoteLinkPicker() {
 // measure, and the popup is pinned to the bottom of the editor instead: a
 // predictable place beats a wrong one.
 export function caretScreenRect(textarea, offset) {
+  // Live editing: the text box is out of sight, and CodeMirror knows exactly
+  // where every character is (src/notes/notes-editor.js).
+  if (textarea === el.notesEdit) {
+    const live = liveCaretRect(offset);
+    if (live) return live;
+  }
   // caretRectInBackdrop does the measuring — it is shared with
   // visualLineTopForOffset, which needs the same answer in scroll coordinates
   // rather than viewport ones. Keeping one walker means the popup and the
@@ -200,7 +207,12 @@ export function caretScreenRect(textarea, offset) {
 }
 
 export function positionNoteLinkPicker(textarea, offset) {
-  const el2 = ensureNoteLinkPickerEl();
+  positionCaretPopup(ensureNoteLinkPickerEl(), textarea, offset);
+}
+
+// Any popup that opens at the caret — this picker and the / menu
+// (src/notes/slash-menu.js) — goes where this says.
+export function positionCaretPopup(el2, textarea, offset) {
   const caret = caretScreenRect(textarea, offset);
   el2.style.visibility = "hidden";
   el2.hidden = false;

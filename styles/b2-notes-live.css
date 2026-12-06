@@ -1,0 +1,376 @@
+/* ── Live editing (src/notes/live/) ───────────────────────────────────────
+   The Notes in a CodeMirror editor that reads like the reading view: the
+   same typography (Style → Notes), the same heading colours and rules, the
+   same quotes, callouts, code and highlight tints — and the Markdown shown
+   only on the caret's line, dimmed. Tables, diagrams, $$ maths and pictures
+   are drawn by the reading renderer itself (.cm-live-block.rendered), so they
+   take the reading view's own rules. */
+
+/* The Markdown text box stays open behind Live editing as its twin (see the
+   bridge in live-editor.js), so it is taken out of sight rather than [hidden]:
+   isNotesEditing() and every caller that reads it still see an open editor.
+   is-live-pending: the same, for the moment while Live editing loads, so the
+   Markdown does not flash up and vanish. */
+.notes-stage .highlight-textarea-wrapper.is-live-twin,
+.notes-stage .highlight-textarea-wrapper.is-live-pending {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  min-height: 0 !important;
+  flex: none !important;
+  margin: 0 !important;
+  overflow: hidden !important;
+  clip-path: inset(50%);
+  opacity: 0;
+  pointer-events: none;
+}
+
+.notes-live {
+  --live-pad-x: calc(var(--notes-padding) + var(--notes-stage-pad));
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  /* The same bleed as .notes-rendered: the scrolling box reaches the panel's
+     edges, so the margins scroll the note too. */
+  margin: calc(-1 * var(--notes-stage-gap)) calc(-1 * var(--notes-stage-pad)) calc(-1 * var(--notes-stage-pad));
+}
+
+.notes-live[hidden] {
+  display: none;
+}
+
+.notes-live .cm-editor {
+  flex: 1 1 auto;
+  min-height: 0;
+  height: 100%;
+  background: transparent;
+  color: var(--text);
+}
+
+.notes-live .cm-editor.cm-focused {
+  outline: none;
+}
+
+.notes-live .cm-scroller {
+  font-family: var(--notes-font-family);
+  font-size: var(--notes-font-size);
+  line-height: var(--notes-line-height);
+  font-weight: var(--notes-font-weight);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+}
+
+.notes-live .cm-content {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: calc(var(--notes-max-width) + 2 * var(--live-pad-x));
+  margin-inline: auto;
+  padding: calc(var(--notes-padding) + var(--notes-stage-gap)) var(--live-pad-x) max(24vh, 40px);
+  caret-color: var(--accent-strong);
+  font-family: inherit;
+}
+
+.notes-live .cm-line {
+  padding: 0;
+}
+
+.notes-live .cm-content ::selection,
+.notes-live .cm-content::selection {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* The contents drawer pushes the editor across, as it does the text box. */
+@media (min-width: 900px) {
+  .notes-stage.is-toc-open > .notes-live {
+    margin-left: calc(var(--toc-width) - var(--notes-stage-pad));
+  }
+}
+
+/* ── Markdown's own marks, on the caret's line ─────────────────────────── */
+.notes-live .cm-live-syntax {
+  color: var(--muted);
+  opacity: 0.7;
+  font-weight: 400;
+  font-style: normal;
+  text-decoration: none;
+}
+
+/* ── Headings: the reading view's colours and rules ───────────────────── */
+.notes-live .cm-live-heading {
+  padding-top: 0.5em;
+  padding-bottom: 0.15em;
+  margin-bottom: 0.25em;
+  background-repeat: no-repeat;
+  background-position: left bottom;
+}
+.notes-live .cm-live-h1 {
+  font-weight: 800;
+  color: var(--accent-strong);
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: 100% 2px;
+}
+.notes-live .cm-live-h2 {
+  font-weight: 800;
+  color: var(--text);
+  background-image: linear-gradient(var(--accent), var(--accent));
+  background-size: min(60%, 20em) 2px;
+}
+.notes-live .cm-live-h3 {
+  font-weight: 700;
+  color: var(--accent-strong);
+  background-image: linear-gradient(currentColor, currentColor);
+  background-size: min(40%, 14em) 1.5px;
+}
+.notes-live .cm-live-h4 {
+  font-weight: 700;
+  color: var(--text);
+}
+.notes-live .cm-live-h5,
+.notes-live .cm-live-h6 {
+  font-weight: 600;
+  color: var(--muted);
+}
+.notes-live .cm-live-collapsed {
+  font-size: 0.4em;
+  line-height: 0.4;
+}
+
+/* ── Inline ───────────────────────────────────────────────────────────── */
+.notes-live .cm-live-strong { font-weight: 800; }
+.notes-live .cm-live-em { font-style: italic; }
+.notes-live .cm-live-strike { text-decoration: line-through; }
+.notes-live .cm-live-underline { text-decoration: underline; }
+.notes-live .cm-live-sub { vertical-align: sub; font-size: 0.8em; }
+.notes-live .cm-live-sup { vertical-align: super; font-size: 0.8em; }
+.notes-live .cm-live-small { font-size: 0.85em; }
+
+.notes-live .cm-live-code {
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--panel-2) 82%, var(--accent));
+  color: color-mix(in srgb, var(--review) 68%, var(--text));
+  padding: 0.12em 0.2em;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+}
+
+.notes-live .cm-live-kbd {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.85em;
+  padding: 0.05em 0.4em;
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 5px;
+  background: var(--panel-2);
+}
+
+.notes-live .cm-live-link {
+  color: var(--accent-strong);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  text-underline-offset: 2px;
+}
+.notes-live .cm-live-url {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.notes-live .cm-live-notelink {
+  color: var(--accent-strong);
+  cursor: pointer;
+  border-bottom: 1px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+  text-decoration: none;
+}
+.notes-live .cm-live-notelink-src {
+  color: var(--accent-strong);
+}
+
+/* A cloze in the editor is one you are writing, so its answer shows — tinted
+   and outlined the way a blank is in reading. */
+.notes-live .cm-live-cloze {
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--accent) 45%, transparent);
+  padding: 0 0.15em;
+}
+
+.notes-live .cm-live-math-src {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.9em;
+  color: color-mix(in srgb, var(--review) 68%, var(--text));
+}
+.notes-live .cm-live-math {
+  cursor: text;
+}
+
+/* <mark data-color> — the reading view's tints. */
+.notes-live .cm-live-mark { border-radius: 3px; background: color-mix(in srgb, #e0b400 35%, transparent); }
+.notes-live .cm-live-mark[data-color="green"] { background: color-mix(in srgb, #22c55e 33%, transparent); }
+.notes-live .cm-live-mark[data-color="blue"] { background: color-mix(in srgb, #3b82f6 32%, transparent); }
+.notes-live .cm-live-mark[data-color="pink"] { background: color-mix(in srgb, #ec4899 30%, transparent); }
+.notes-live .cm-live-mark[data-color="orange"] { background: color-mix(in srgb, #f97316 33%, transparent); }
+.notes-live .cm-live-mark[data-color="purple"] { background: color-mix(in srgb, #8b5cf6 30%, transparent); }
+
+/* ── Lists and to-dos ─────────────────────────────────────────────────── */
+.notes-live .cm-live-list-mark {
+  color: var(--accent-strong);
+  font-weight: 700;
+}
+.notes-live .cm-live-bullet {
+  display: inline-block;
+  min-width: 0.9em;
+  color: var(--accent-strong);
+  font-weight: 800;
+}
+.notes-live .cm-live-checkbox {
+  display: inline-block;
+  box-sizing: border-box;
+  width: 1em;
+  height: 1em;
+  margin: 0 0.35em 0 0.05em;
+  vertical-align: -0.15em;
+  border: 2px solid color-mix(in srgb, var(--accent) 70%, var(--line));
+  border-radius: 4px;
+  background: var(--panel);
+  cursor: pointer;
+  position: relative;
+}
+.notes-live .cm-live-checkbox.is-checked {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+.notes-live .cm-live-checkbox.is-checked::after {
+  content: "";
+  position: absolute;
+  left: 0.26em;
+  top: 0.06em;
+  width: 0.22em;
+  height: 0.5em;
+  border: solid var(--accent-contrast, #fff);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.notes-live .cm-live-task-done {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+/* ── Quotes and callouts ──────────────────────────────────────────────── */
+.notes-live .cm-live-quote {
+  border-left: 4px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+  color: var(--muted);
+  padding-left: 0.8em;
+}
+.notes-live .cm-live-quote[data-quote-depth="2"] { border-left-width: 8px; }
+.notes-live .cm-live-quote[data-quote-depth="3"] { border-left-width: 12px; }
+
+.notes-live .cm-live-callout {
+  --callout-colour: rgb(var(--callout-rgb));
+  border-left-color: var(--callout-colour);
+  background: color-mix(in srgb, var(--callout-colour) 9%, transparent);
+  color: var(--text);
+}
+.notes-live .cm-live-callout-head {
+  padding-top: 0.3em;
+  font-weight: 700;
+  color: var(--callout-colour);
+}
+.notes-live .cm-live-callout-marker {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.4em;
+  margin-right: 0.35em;
+  color: var(--callout-colour);
+}
+.notes-live .cm-live-callout-icon {
+  font-weight: 400;
+}
+.notes-live .cm-live-callout-title {
+  color: var(--callout-colour);
+}
+
+/* ── Rules and code ───────────────────────────────────────────────────── */
+.notes-live .cm-live-hr {
+  background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat;
+}
+
+.notes-live .cm-live-codeblock {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+  background: color-mix(in srgb, var(--panel-2) 88%, var(--accent));
+  padding-inline: 0.8em;
+}
+.notes-live .cm-live-codeblock-first {
+  border-top-left-radius: 8px;
+  border-top-right-radius: 8px;
+  padding-top: 0.2em;
+}
+.notes-live .cm-live-codeblock-last {
+  border-bottom-left-radius: 8px;
+  border-bottom-right-radius: 8px;
+  padding-bottom: 0.2em;
+}
+.notes-live .cm-live-table-src,
+.notes-live .cm-live-math-src-block {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.88em;
+}
+
+/* ── Blocks drawn by the reading renderer ─────────────────────────────── */
+.notes-live .cm-live-block {
+  margin: 0.4em 0;
+  cursor: text;
+  border-radius: 6px;
+  white-space: normal;
+}
+.notes-live .cm-live-block:hover {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+.notes-live .cm-live-block > :first-child { margin-top: 0; }
+.notes-live .cm-live-block > :last-child { margin-bottom: 0; }
+.notes-live .cm-live-image img {
+  max-width: 100%;
+  vertical-align: middle;
+}
+
+/* ── Search (Ctrl+F) ──────────────────────────────────────────────────── */
+.notes-live .cm-panels {
+  background: var(--panel-2);
+  color: var(--text);
+  border-color: var(--line);
+}
+.notes-live .cm-panels input,
+.notes-live .cm-panels button {
+  font: inherit;
+  font-size: 0.85rem;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+.notes-live .cm-searchMatch {
+  background: color-mix(in srgb, #e0b400 35%, transparent);
+}
+.notes-live .cm-searchMatch-selected {
+  background: color-mix(in srgb, #f97316 45%, transparent);
+}
+
+/* ── The Live | Source switch in the editing toolbar ──────────────────── */
+.edit-toolbar button.notes-editor-switch {
+  gap: 0;
+  padding: 0 2px !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 999px !important;
+}
+.notes-editor-switch-seg {
+  padding: 0 0.6em;
+  border-radius: 999px;
+  line-height: 18px;
+  color: var(--muted);
+}
+.notes-editor-switch[data-kind="live"] .notes-editor-switch-seg[data-kind="live"],
+.notes-editor-switch[data-kind="source"] .notes-editor-switch-seg[data-kind="source"] {
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+}

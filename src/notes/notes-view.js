@@ -25,6 +25,7 @@ import { refreshHighlightBadges } from "./highlight-badges.js?v=__BUILD__";
 // notes-history.js imports renderNotesViewPinned from here — a cycle whose only
 // crossing bindings are hoisted function declarations. See the note there.
 import { clearNotesHistory, syncNotesHistoryBaseline } from "./notes-history.js?v=__BUILD__";
+import { closeLiveNotesEditing, openPreferredNotesEditor } from "./live/live-switch.js?v=__BUILD__";
 import { textareaOffsetFromScroll } from "./caret.js?v=__BUILD__";
 import { applyNotesPagedLayout, firstVisibleNotesBlock, isNotesPaged, notesPageCount, revealInPagedNotes } from "./paged-view.js?v=__BUILD__";
 import { notesBlockForRawOffset } from "./raw-offset.js?v=__BUILD__";
@@ -674,6 +675,9 @@ export async function settleNotesPin(view, anchors, measuredAt = performance.now
 // well and must call discardNotesEditingForDeckSwap instead.
 export function resetNotesEditingUI() {
   if (!isNotesEditing()) return;
+  // Live editing first, so the text box is an ordinary one again (and holds
+  // the same text and selection) before it is hidden. See live/live-switch.js.
+  closeLiveNotesEditing();
   el.notesEdit.hidden = true;
   el.notesView.hidden = false;
   el.notesEditToolbar.hidden = true;
@@ -884,4 +888,7 @@ export function enterNotesEditing(cursorOffset = null) {
   // jump land where I was reading?" is the first question, and a 1px blinking
   // bar in a wall of markdown is not an answer you can find quickly.
   revealNotesCaretAt(pos, { flash: true });
+  // Live editing over the text box, when that is the reader's choice (the
+  // default) — at the same offset. See live/live-switch.js.
+  openPreferredNotesEditor(pos);
 }

@@ -373,5 +373,70 @@
     "url": "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.112.2",
     "sha256": "a57ec93710be704fd5e0e45b72352a41971f2acb31a7a03a4cd90675a653420e",
     "bytes": 211704
+  },
+  "vendor/codemirror/codemirror-state-6.7.6/index.js": {
+    "url": "npm:@codemirror/state@6.7.6/dist/index.js",
+    "sha256": "cf4ffe7d177bf2c7c5da66c49be0811cc79a29e12cb658238876bbdcef12939c",
+    "bytes": 147400
+  },
+  "vendor/codemirror/codemirror-view-6.44.2/index.js": {
+    "url": "npm:@codemirror/view@6.44.2/dist/index.js",
+    "sha256": "c606db066ccc14a787928cd4c3885f952960b0bf9cca6e54d70bc5cfad973b93",
+    "bytes": 501302
+  },
+  "vendor/codemirror/codemirror-commands-6.11.2/index.js": {
+    "url": "npm:@codemirror/commands@6.11.2/dist/index.js",
+    "sha256": "5e3befa29104aed0434a918528d1b8b1a62dc352343c0abfcddd0fa47ef9cc6c",
+    "bytes": 84642
+  },
+  "vendor/codemirror/codemirror-language-6.13.1/index.js": {
+    "url": "npm:@codemirror/language@6.13.1/dist/index.js",
+    "sha256": "3ee82597686d97904b1c0df409661c2e6386e206b9122ac309622e225a0075ff",
+    "bytes": 97134
+  },
+  "vendor/codemirror/codemirror-streamparser-6.0.0/index.js": {
+    "url": "npm:@codemirror/streamparser@6.0.0/dist/index.js",
+    "sha256": "03b1109bc091c1f70e34abbd6161cd1675280a10ac5d26fffdede446076e4bb6",
+    "bytes": 5120
+  },
+  "vendor/codemirror/codemirror-search-6.7.3/index.js": {
+    "url": "npm:@codemirror/search@6.7.3/dist/index.js",
+    "sha256": "cd3706b0cfb397e84294930e95e589aeb27627cca8b908d33ac6ba0a5f5739cd",
+    "bytes": 48961
+  },
+  "vendor/codemirror/lezer-common-1.5.7/index.js": {
+    "url": "npm:@lezer/common@1.5.7/dist/index.js",
+    "sha256": "4abb5d4d85574df1b4f8c2e509c5d67fee4aa7b0ff4666b641481e7a5fe0f40f",
+    "bytes": 86161
+  },
+  "vendor/codemirror/lezer-highlight-1.2.5/index.js": {
+    "url": "npm:@lezer/highlight@1.2.5/dist/index.js",
+    "sha256": "8984bb2887a6354d3e5ac79bdd7e522948f1cee1dda16aac77d9473f10696d7c",
+    "bytes": 29921
+  },
+  "vendor/codemirror/lezer-markdown-1.8.3/index.js": {
+    "url": "npm:@lezer/markdown@1.8.3/dist/index.js",
+    "sha256": "47f79f61ba81205dcd1672fd8d48bbe5c52cb9626f976f972a84d1ffe8578189",
+    "bytes": 89586
+  },
+  "vendor/codemirror/style-mod-4.1.5/style-mod.js": {
+    "url": "npm:style-mod@4.1.5/src/style-mod.js",
+    "sha256": "9ef4f1f242d438a2bb9ba8b7d580cc4aa7ea00734223468fcedecacbd961aa3b",
+    "bytes": 7831
+  },
+  "vendor/codemirror/w3c-keyname-2.2.8/index.js": {
+    "url": "npm:w3c-keyname@2.2.8/index.js",
+    "sha256": "b649dec4f01c7c5eb05be4641b5b698c6938231ee50b38e17a2f0f822ca3df2e",
+    "bytes": 2630
+  },
+  "vendor/codemirror/crelt-1.0.7/index.js": {
+    "url": "npm:crelt@1.0.7/index.js",
+    "sha256": "924800defa2bf95a0bfd16dde589ecebbcd9e36b03635274da84968c77a3721e",
+    "bytes": 951
+  },
+  "vendor/codemirror/marijn-find-cluster-break-1.0.4/index.js": {
+    "url": "npm:@marijn/find-cluster-break@1.0.4/src/index.js",
+    "sha256": "4e9e441fac9db54e09e4e3b1cb0b0393da207ebe943f2ff9efc577821fc03751",
+    "bytes": 4270
   }
 }

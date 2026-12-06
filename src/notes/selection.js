@@ -34,6 +34,7 @@ import { codeLanguageOrGeneric, inferCodeLanguage, normalizeCodeLanguage } from 
 import { styleMobileMedia } from "../ui/style-tokens.js?v=__BUILD__";
 import { activeDocSlot, DOC_SLOT_NOTEBOOK, onDocumentSurface } from "../documents/doc-slot.js?v=__BUILD__";
 import { isCardsShown, isNotesShown } from "../ui/split-parts.js?v=__BUILD__";
+import { liveNotesSurface, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
 
 // The three faces that support "select text → make a flashcard". Active while
 // their part is on screen — focused or, side by side, beside another part
@@ -1485,6 +1486,12 @@ export function estimatedTextareaSelectionRect(textarea) {
 
 export function textareaSelectionRect(textarea) {
   const { selectionStart, selectionEnd, value } = textarea;
+  // In Live editing the text box is out of sight; the editor knows where the
+  // selection is drawn.
+  if (textarea === el.notesEdit) {
+    const live = liveSelectionRect(selectionStart, selectionEnd);
+    if (live) return live;
+  }
   if (value.length > HIGHLIGHT_MIRROR_MAX_CHARS) return estimatedTextareaSelectionRect(textarea);
   const style = getComputedStyle(textarea);
   const mirror = document.createElement("div");
@@ -1858,13 +1865,13 @@ export function positionNotesSelectionButton() {
       if (blockAvoid()) {
         return placeTouchSelectionBar(button, () => [blockAvoid()].filter(Boolean), el.documentView || null);
       }
-      return placeTouchSelectionBar(button, () => [textareaSelectionRect(edit)], edit);
+      return placeTouchSelectionBar(button, () => [textareaSelectionRect(edit)], (edit === el.notesEdit && liveNotesSurface()) || edit);
     }
     // Track the actual selection (same approach as the rendered-view branch
     // below) instead of parking in the textarea's corner regardless of where
     // the selection actually is.
     const selRect = textareaSelectionRect(editingTarget.edit);
-    const editRect = editingTarget.edit.getBoundingClientRect();
+    const editRect = ((editingTarget.edit === el.notesEdit && liveNotesSurface()) || editingTarget.edit).getBoundingClientRect();
     const btnRect = button.getBoundingClientRect();
     const margin = 8;
     const avoid = blockAvoid();

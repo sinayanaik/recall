@@ -399,6 +399,9 @@ const APP_SHELL = [
   `./styles/a7-code-lines.css?v=${STAMP}`,
   `./styles/a8-canvas-feed.css?v=${STAMP}`,
   `./styles/a9-canvas-pages-panel.css?v=${STAMP}`,
+  `./styles/b0-callouts.css?v=${STAMP}`,
+  `./styles/b1-slash-menu.css?v=${STAMP}`,
+  `./styles/b2-notes-live.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
   // cache-first handler below serve them without revalidating and still never
@@ -701,6 +704,17 @@ const APP_SHELL = [
   `./src/quick-notes/categories.js?v=${STAMP}`,
   `./src/quick-notes/palette.js?v=${STAMP}`,
   `./src/render/block-cache.js?v=${STAMP}`,
+  `./src/render/callout-types.js?v=${STAMP}`,
+  `./src/render/callouts.js?v=${STAMP}`,
+  `./src/notes/notes-editor.js?v=${STAMP}`,
+  `./src/notes/slash-commands.js?v=${STAMP}`,
+  `./src/notes/slash-menu.js?v=${STAMP}`,
+  `./src/notes/live/live-language.js?v=${STAMP}`,
+  `./src/notes/live/live-specs.js?v=${STAMP}`,
+  `./src/notes/live/live-markup.js?v=${STAMP}`,
+  `./src/notes/live/live-decorations.js?v=${STAMP}`,
+  `./src/notes/live/live-editor.js?v=${STAMP}`,
+  `./src/notes/live/live-switch.js?v=${STAMP}`,
   `./src/render/cloze-markup.js?v=${STAMP}`,
   `./src/render/code-language.js?v=${STAMP}`,
   `./src/render/code-marks.js?v=${STAMP}`,
@@ -805,6 +819,19 @@ const APP_SHELL = [
 // Generated from vendor/lock.json by tools/vendor-sync.mjs. Do not hand-edit.
 // vendor-assets:start
 const VENDOR_ASSETS = [
+  "./vendor/codemirror/codemirror-commands-6.11.2/index.js",
+  "./vendor/codemirror/codemirror-language-6.13.1/index.js",
+  "./vendor/codemirror/codemirror-search-6.7.3/index.js",
+  "./vendor/codemirror/codemirror-state-6.7.6/index.js",
+  "./vendor/codemirror/codemirror-streamparser-6.0.0/index.js",
+  "./vendor/codemirror/codemirror-view-6.44.2/index.js",
+  "./vendor/codemirror/crelt-1.0.7/index.js",
+  "./vendor/codemirror/lezer-common-1.5.7/index.js",
+  "./vendor/codemirror/lezer-highlight-1.2.5/index.js",
+  "./vendor/codemirror/lezer-markdown-1.8.3/index.js",
+  "./vendor/codemirror/marijn-find-cluster-break-1.0.4/index.js",
+  "./vendor/codemirror/style-mod-4.1.5/style-mod.js",
+  "./vendor/codemirror/w3c-keyname-2.2.8/index.js",
   "./vendor/dompurify-3.1.6/purify.min.js",
   "./vendor/katex-0.16.11/auto-render.min.js",
   "./vendor/katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2",

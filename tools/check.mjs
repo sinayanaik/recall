@@ -421,6 +421,22 @@ const checks = [
   // start, middle and end; and a highlight's words found again on remade
   // pages. pdf-lib, fontkit, the fonts and pdf.js from disk, no browser.
   ["md-pdf        ", ["node", ["tools/md-pdf-check.mjs"], ROOT]],
+  // Callouts (src/render/callout-types.js): what a `> [!type] Title` line
+  // says (aliases, + and - for folding, unknown types), the Markdown the / menu
+  // writes for one, and Notes as PDF drawing one as a titled, coloured quote.
+  // Vendored marked, no browser.
+  ["callouts      ", ["node", ["tools/callouts-check.mjs"], ROOT]],
+  // The / menu (src/notes/slash-commands.js): when a "/" opens it (not in
+  // and/or, a web address or code), what a query finds (other names, recents,
+  // arguments), and the text each command writes — a line turned into a block,
+  // tables and fences on lines of their own, dates, the line moved or deleted
+  // at the document's edges. No browser.
+  ["slash-commands", ["node", ["tools/slash-commands-check.mjs"], ROOT]],
+  // Live editing (src/notes/live/): the Markdown grammar, what is hidden off
+  // the caret's line and shown on it, the blocks the reading renderer draws,
+  // and Enter/Tab on lists — against the vendored CodeMirror and lezer,
+  // resolved through index.html's import map.
+  ["live-rules    ", ["node", ["tools/live-editor-check.mjs"], ROOT]],
   // The fixes made to pdf.js's own source as the app loads it
   // (src/core/pdfjs-patches.js): each applies once to the pinned build, and the
   // patched code does what it says. pdf.js from disk, no browser.
@@ -673,6 +689,10 @@ const checks = [
     // over eight alphabetical rows, which is the arrangement that made it worth
     // replacing — see the file's header.
     ["note-link-brws", ["node", ["tools/note-link-browser-check.mjs"], ROOT]],
+    // ...and the rest of writing Notes: callouts drawn in the rendered Notes,
+    // the / menu, and Live editing (rendered everywhere but the line being
+    // written) — see the file's header.
+    ["live-editor   ", ["node", ["tools/live-editor-browser-check.mjs"], ROOT]],
     // ...and finding a file in the library. Searching used to filter the files
     // and then draw the survivors as the folders they were in (Folder view, the
     // default), so a search for a file showed a folder. This drives every view.

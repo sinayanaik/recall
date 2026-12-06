@@ -52,10 +52,8 @@ export function toolbarFormatFn({ action, font, color, highlight } = {}) {
   } else if (action === "clear-all") {
     formatFn = (val, s, e) => clearFormatting(val.slice(s, e));
   } else if (font) {
-    const font = font;
     formatFn = (val, s, e) => applyInlineStyleProperty(val.slice(s, e), "font-family", font);
   } else if (color) {
-    const color = color;
     // Same choice, same shared default. Without this the raw editor and the
     // rendered view kept two different opinions about "the current colour":
     // pick Green here and the floating pill's swatch (and its one-tap apply)
@@ -67,7 +65,6 @@ export function toolbarFormatFn({ action, font, color, highlight } = {}) {
       formatFn = (val, s, e) => applyInlineStyleProperty(val.slice(s, e), "color", color);
     }
   } else if (highlight) {
-    const highlight = highlight;
     setRenderDefault("highlight", highlight);
     // Knows about code blocks: inside one, a line starting `# ` or `- ` is code,
     // not a heading or a list item, and gets one mark rather than being split.

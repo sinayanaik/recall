@@ -43,6 +43,10 @@ const help = start >= 0 && end > start
 
 // [what, module that does it, phrases the guide must hold (all of them)]
 const FEATURES = [
+  ["Live editing in the Notes", "src/notes/live/live-editor.js", ["Live editing", "Only the line the caret is on shows its Markdown"]],
+  ["The Live | Source switch", "src/notes/live/live-switch.js", ["Live | Source", "cannot load"]],
+  ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo"]],
+  ["Callouts", "src/render/callouts.js", ["Callouts", "[!tip]-", "Callout shape"]],
   ["Section lines in Notes", "src/notes/section-lines.js", ["Section lines"]],
   ["The middle mouse button pans a page", "src/documents/middle-pan.js", ["middle mouse button", "drag"]],
   ["Copied Blocks, shapes and ink paste at the mouse", "src/documents/canvas-selection.js", ["where the mouse is", "lassoed ink"]],

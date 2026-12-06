@@ -1,0 +1,72 @@
+/* ── The / menu (src/notes/slash-menu.js) ──────────────────────────────────
+   Type "/" in the Notes editor: a list of what can go there. It is the [[
+   picker's box (.note-link-picker in styles/12-notes.css) with rows of three
+   parts — an icon, the name, and the Markdown the row writes — and the
+   groups labelled while nothing is typed. */
+
+.slash-menu {
+  width: min(360px, calc(100vw - 24px));
+  max-height: min(52vh, 420px);
+}
+
+.slash-menu-group {
+  padding: 8px 9px 3px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.slash-menu-group:first-child {
+  padding-top: 4px;
+}
+
+.note-link-picker-row.slash-menu-row {
+  flex-direction: row;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 8px;
+}
+
+.slash-menu-icon {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* A colour row shows its colour. */
+.slash-menu-row.has-swatch .slash-menu-icon {
+  color: var(--slash-swatch);
+  border-color: color-mix(in srgb, var(--slash-swatch) 55%, var(--line));
+}
+
+.slash-menu-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.slash-menu-args {
+  font-weight: 500;
+  color: var(--accent-strong);
+}
+
+.slash-menu-hint {
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7rem;
+  color: var(--muted);
+  background: none;
+  padding: 0;
+}
