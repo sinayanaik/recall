@@ -31,6 +31,7 @@
 // release.
 
 import { createHash } from "node:crypto";
+import { gunzipSync } from "node:zlib";
 import { mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -62,6 +63,36 @@ const PRISM_LANGS = [
   "ini", "toml", "graphql", "regex", "diff", "powershell", "makefile",
   "nginx", "http"
 ];
+
+// CodeMirror 6 and what it imports: [package, version, file in the package].
+export const CODEMIRROR_FILES = [
+  ["@codemirror/state", "6.7.6", "dist/index.js"],
+  ["@codemirror/view", "6.44.2", "dist/index.js"],
+  ["@codemirror/commands", "6.11.2", "dist/index.js"],
+  ["@codemirror/language", "6.13.1", "dist/index.js"],
+  ["@codemirror/streamparser", "6.0.0", "dist/index.js"],
+  ["@codemirror/search", "6.7.3", "dist/index.js"],
+  ["@lezer/common", "1.5.7", "dist/index.js"],
+  ["@lezer/highlight", "1.2.5", "dist/index.js"],
+  ["@lezer/markdown", "1.8.3", "dist/index.js"],
+  ["style-mod", "4.1.5", "src/style-mod.js"],
+  ["w3c-keyname", "2.2.8", "index.js"],
+  ["crelt", "1.0.7", "index.js"],
+  ["@marijn/find-cluster-break", "1.0.4", "src/index.js"]
+];
+
+// "@codemirror/state", "6.7.6", "dist/index.js" →
+// "vendor/codemirror/codemirror-state-6.7.6/index.js". One flat directory per
+// package and version, like the libraries above.
+export function codemirrorVendorPath(pkg, version, file) {
+  const name = pkg.replace(/^@/, "").replace("/", "-");
+  return `vendor/codemirror/${name}-${version}/${path.posix.basename(file)}`;
+}
+
+// The import map index.html carries for them: package name → where it is.
+export function codemirrorImportMap() {
+  return Object.fromEntries(CODEMIRROR_FILES.map(([pkg, version, file]) => [pkg, `./${codemirrorVendorPath(pkg, version, file)}`]));
+}
 
 // local path (relative to the repo root) -> URL it came from.
 //
@@ -98,7 +129,22 @@ export const VENDOR_FILES = {
   // revalidated, so an unpinned "@2" would freeze whatever jsDelivr happened to
   // resolve on the day each user's cache was populated. Bump it here and the
   // path changes with it.
-  "vendor/supabase-js-2.112.2/supabase.min.js": `${CDN}@supabase/supabase-js@2.112.2`
+  "vendor/supabase-js-2.112.2/supabase.min.js": `${CDN}@supabase/supabase-js@2.112.2`,
+
+  // CodeMirror 6, for Live editing (src/notes/live/). Not on the boot path: the
+  // editor imports it the first time Live editing opens. Plain ES modules that
+  // import each other by package name, which the import map in index.html
+  // resolves to these paths — so each keeps its package's own file name and
+  // nothing is bundled or rewritten. From the npm registry's tarballs
+  // (npm:package@version/path-in-package) rather than the CDN: the same bytes
+  // npm itself installs. @codemirror/lang-markdown is left out on purpose — it
+  // pulls in lang-html, lang-css and lang-javascript for HTML inside Markdown,
+  // and src/notes/live/live-language.js builds the Markdown language on
+  // @lezer/markdown directly.
+  ...Object.fromEntries(CODEMIRROR_FILES.map(([pkg, version, file]) => [
+    codemirrorVendorPath(pkg, version, file),
+    `npm:${pkg}@${version}/${file}`
+  ]))
 };
 
 // The eight that index.html loads up front. Split out because the deploy job
@@ -128,9 +174,35 @@ function readLock() {
 }
 
 async function download(url) {
+  if (url.startsWith("npm:")) return downloadFromNpm(url.slice(4));
   const res = await fetch(url, { redirect: "follow" });
   if (!res.ok) throw new Error(`${url} -> ${res.status}`);
   return Buffer.from(await res.arrayBuffer());
+}
+
+// "@scope/name@1.2.3/dist/index.js" → that one file out of the package's
+// tarball on the npm registry. A tarball is a gzipped tar: 512-byte headers,
+// each followed by its file's bytes padded to 512.
+async function downloadFromNpm(spec) {
+  const match = /^((?:@[^/]+\/)?[^@/]+)@([^/]+)\/(.+)$/.exec(spec);
+  if (!match) throw new Error(`npm:${spec} is not package@version/path`);
+  const [, pkg, version, file] = match;
+  const base = pkg.split("/").pop();
+  const url = `https://registry.npmjs.org/${pkg}/-/${base}-${version}.tgz`;
+  const res = await fetch(url, { redirect: "follow" });
+  if (!res.ok) throw new Error(`${url} -> ${res.status}`);
+  const tar = gunzipSync(Buffer.from(await res.arrayBuffer()));
+  const want = `package/${file}`;
+  for (let at = 0; at + 512 <= tar.length;) {
+    const header = tar.subarray(at, at + 512);
+    if (header.every((b) => b === 0)) break;
+    const field = (from, len) => header.subarray(from, from + len).toString("utf8").replace(/\0.*$/s, "");
+    const name = [field(345, 155), field(0, 100)].filter(Boolean).join("/");
+    const size = parseInt(field(124, 12).trim() || "0", 8);
+    if (name === want) return Buffer.from(tar.subarray(at + 512, at + 512 + size));
+    at += 512 + Math.ceil(size / 512) * 512;
+  }
+  throw new Error(`${url} has no ${want}`);
 }
 
 async function main() {
@@ -166,6 +238,8 @@ async function main() {
   }
 
   if (CHECK) {
+    const mapProblem = importMapProblem();
+    if (mapProblem) problems.push(mapProblem);
     // A file in vendor/ that the manifest no longer names is dead weight the
     // service worker would still be precaching.
     for (const rel of Object.keys(lock)) {
@@ -173,7 +247,7 @@ async function main() {
     }
     // Two assertions per vendored file (present-and-hashed, fetched-from-the-
     // manifest-URL) plus one per lock entry the manifest no longer names.
-    const asserted = Object.keys(VENDOR_FILES).length * 2 + Object.keys(lock).length;
+    const asserted = Object.keys(VENDOR_FILES).length * 2 + Object.keys(lock).length + 1;
     if (problems.length) {
       console.error("vendor-sync: FAIL");
       for (const p of problems) console.error(`  ${p}`);
@@ -197,8 +271,49 @@ async function main() {
   const ordered = Object.fromEntries(Object.keys(VENDOR_FILES).map((rel) => [rel, nextLock[rel]]));
   writeFileSync(LOCK, `${JSON.stringify(ordered, null, 2)}\n`);
   syncVendorAssets(Object.keys(ordered));
+  syncImportMap();
   const total = Object.values(ordered).reduce((n, e) => n + (e.bytes || 0), 0);
   console.log(`vendor-sync: ${Object.keys(ordered).length} files · ${Math.round(total / 1024)}KB · ${fetched} fetched`);
+}
+
+// index.html's import map, as codemirrorImportMap() says it should be.
+const IMPORT_MAP_START = "<!-- codemirror-importmap:start";
+const IMPORT_MAP_END = "<!-- codemirror-importmap:end -->";
+
+function importMapBlock(html) {
+  const a = html.indexOf(IMPORT_MAP_START);
+  const b = html.indexOf(IMPORT_MAP_END);
+  if (a === -1 || b === -1) return null;
+  const open = html.indexOf('<script type="importmap">', a);
+  const close = html.indexOf("</script>", open);
+  if (open === -1 || close === -1 || close > b) return null;
+  return { from: open + '<script type="importmap">'.length, to: close };
+}
+
+export function importMapText() {
+  return `\n${JSON.stringify({ imports: codemirrorImportMap() }, null, 2)}\n    `;
+}
+
+function syncImportMap() {
+  const htmlPath = path.join(ROOT, "index.html");
+  const html = readFileSync(htmlPath, "utf8");
+  const block = importMapBlock(html);
+  if (!block) {
+    console.error("  ! index.html has no codemirror-importmap block");
+    return;
+  }
+  const next = html.slice(0, block.from) + importMapText() + html.slice(block.to);
+  if (next !== html) writeFileSync(htmlPath, next);
+}
+
+function importMapProblem() {
+  const html = readFileSync(path.join(ROOT, "index.html"), "utf8");
+  const block = importMapBlock(html);
+  if (!block) return "index.html has no codemirror-importmap block";
+  if (html.slice(block.from, block.to) !== importMapText()) return "index.html's import map is not what CODEMIRROR_FILES says — run: node tools/vendor-sync.mjs";
+  if (html.indexOf('type="module"') !== -1 && html.indexOf('type="module"') < block.from) return "a module script comes before the import map in index.html";
+  if (html.indexOf('rel="modulepreload"') !== -1 && html.indexOf('rel="modulepreload"') < block.from) return "a modulepreload comes before the import map in index.html";
+  return null;
 }
 
 // Rewrite sw.js's VENDOR_ASSETS from what is actually on disk.

@@ -812,6 +812,19 @@ const APP_SHELL = [
 // Generated from vendor/lock.json by tools/vendor-sync.mjs. Do not hand-edit.
 // vendor-assets:start
 const VENDOR_ASSETS = [
+  "./vendor/codemirror/codemirror-commands-6.11.2/index.js",
+  "./vendor/codemirror/codemirror-language-6.13.1/index.js",
+  "./vendor/codemirror/codemirror-search-6.7.3/index.js",
+  "./vendor/codemirror/codemirror-state-6.7.6/index.js",
+  "./vendor/codemirror/codemirror-streamparser-6.0.0/index.js",
+  "./vendor/codemirror/codemirror-view-6.44.2/index.js",
+  "./vendor/codemirror/crelt-1.0.7/index.js",
+  "./vendor/codemirror/lezer-common-1.5.7/index.js",
+  "./vendor/codemirror/lezer-highlight-1.2.5/index.js",
+  "./vendor/codemirror/lezer-markdown-1.8.3/index.js",
+  "./vendor/codemirror/marijn-find-cluster-break-1.0.4/index.js",
+  "./vendor/codemirror/style-mod-4.1.5/style-mod.js",
+  "./vendor/codemirror/w3c-keyname-2.2.8/index.js",
   "./vendor/dompurify-3.1.6/purify.min.js",
   "./vendor/katex-0.16.11/auto-render.min.js",
   "./vendor/katex-0.16.11/fonts/KaTeX_AMS-Regular.woff2",
