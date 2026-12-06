@@ -22,10 +22,13 @@ import { RENDER_TEXT_COLORS } from "../format/render-toolbar.js?v=__BUILD__";
 import { applyFormatToTextarea } from "../format/selection-tools.js?v=__BUILD__";
 import { openImagePicker } from "../images/paste.js?v=__BUILD__";
 import { scanCodeRegions } from "../render/preprocess.js?v=__BUILD__";
+import { customCalloutTypes } from "../render/callout-types.js?v=__BUILD__";
+import { openCalloutEditor } from "./callout-editor.js?v=__BUILD__";
+import { onCustomCalloutsChanged } from "./callout-store.js?v=__BUILD__";
 import { insertInkDrawing } from "./ink-sheet.js?v=__BUILD__";
 import { NOTE_LINK_TAP_SLOP, isNoteLinkPickerOpen, markedTitle, positionCaretPopup, updateNoteLinkPicker } from "./link-picker.js?v=__BUILD__";
 import { pushNotesUndo } from "./notes-history.js?v=__BUILD__";
-import { buildSlashCatalog, describeSlashArgs, rankSlashCommands, runSlashCommand, slashContext } from "./slash-commands.js?v=__BUILD__";
+import { buildSlashCatalog, describeSlashArgs, newCalloutSeed, rankSlashCommands, runSlashCommand, slashContext } from "./slash-commands.js?v=__BUILD__";
 
 // The last few commands used, newest first. This device only.
 export const SLASH_RECENT_KEY = "recall:slash-recent-v1";
@@ -42,9 +45,14 @@ let slashDismissedAt = -1;
 
 let slashCatalogCache = null;
 function slashCatalog() {
-  if (!slashCatalogCache) slashCatalogCache = buildSlashCatalog({ textColors: RENDER_TEXT_COLORS, highlightColors: MARK_HIGHLIGHT_COLORS });
+  if (!slashCatalogCache) {
+    slashCatalogCache = buildSlashCatalog({ textColors: RENDER_TEXT_COLORS, highlightColors: MARK_HIGHLIGHT_COLORS, customCallouts: customCalloutTypes() });
+  }
   return slashCatalogCache;
 }
+// Your own callouts are rows of the menu: one made, changed or deleted (here,
+// in another tab, or on another device) is in the next menu opened.
+onCustomCalloutsChanged(() => { slashCatalogCache = null; });
 
 function readSlashRecent() {
   try {
@@ -57,7 +65,7 @@ function readSlashRecent() {
 
 function rememberSlashRecent(id) {
   try {
-    const next = [id, ...readRecent().filter((x) => x !== id)].slice(0, 8);
+    const next = [id, ...readSlashRecent().filter((x) => x !== id)].slice(0, 8);
     localStorage.setItem(SLASH_RECENT_KEY, JSON.stringify(next));
   } catch {
     // Private mode: nothing remembered, nothing broken.
@@ -97,13 +105,16 @@ function ensureSlashMenuEl() {
   slashMenuEl.addEventListener("pointerdown", (event) => {
     const hit = event.target.closest("[data-slash-index]");
     if (!hit) return;
+    // The ✎ on one of your callouts changes it rather than writing it.
+    const edit = Boolean(event.target.closest("[data-slash-edit]"));
     if (event.pointerType === "touch") {
-      slashTap = { id: event.pointerId, x: event.clientX, y: event.clientY, hit };
+      slashTap = { id: event.pointerId, x: event.clientX, y: event.clientY, hit, edit };
       return;
     }
     event.preventDefault();
     slashIndex = Number(hit.dataset.slashIndex);
-    commitSlashMenu();
+    if (edit) editSlashCallout();
+    else commitSlashMenu();
   });
   slashMenuEl.addEventListener("pointerup", (event) => {
     const held = slashTap;
@@ -118,7 +129,8 @@ function ensureSlashMenuEl() {
       textarea.setSelectionRange(at, at);
     }
     slashIndex = Number(held.hit.dataset.slashIndex);
-    commitSlashMenu();
+    if (held.edit) editSlashCallout();
+    else commitSlashMenu();
   });
   slashMenuEl.addEventListener("pointercancel", () => { slashTap = null; });
   slashMenuEl.addEventListener("scroll", () => { slashTap = null; }, { passive: true });
@@ -139,10 +151,11 @@ function renderSlashRows(query) {
     const command = row.command;
     const args = describeSlashArgs(command, row.rest);
     const swatch = command.swatch ? ` style="--slash-swatch:${escapeHtml(command.swatch)}"` : "";
-    html += `<button type="button" class="note-link-picker-row slash-menu-row${i === slashIndex ? " is-active" : ""}${command.swatch ? " has-swatch" : ""}" role="option" aria-selected="${i === slashIndex}" data-slash-index="${i}"${swatch}>`
+    html += `<button type="button" class="note-link-picker-row slash-menu-row${i === slashIndex ? " is-active" : ""}${command.swatch ? " has-swatch" : ""}" role="option" aria-selected="${i === slashIndex}" data-slash-index="${i}"${swatch}${command.custom ? " data-slash-custom" : ""}>`
       + `<span class="slash-menu-icon" aria-hidden="true">${escapeHtml(command.icon || "")}</span>`
       + `<span class="slash-menu-text"><span class="note-link-picker-title">${markedTitle(command.title, row.ranges)}${args ? ` <span class="slash-menu-args">${escapeHtml(args)}</span>` : ""}</span></span>`
       + (command.hint ? `<code class="slash-menu-hint">${escapeHtml(command.hint)}</code>` : "")
+      + (command.custom ? `<span class="slash-menu-edit" data-slash-edit title="Change this callout" aria-hidden="true">✎</span>` : "")
       + "</button>";
   });
   host.innerHTML = html;
@@ -203,7 +216,8 @@ export function commitSlashMenu() {
   if (!live || live.start !== found.start) return closeSlashMenu();
   closeSlashMenu();
   const command = row.command;
-  rememberSlashRecent(command.id);
+  // New callout… is not remembered: the callout it makes is, once saved.
+  if (command.action !== "callout-new") rememberSlashRecent(command.id);
   const result = runSlashCommand(command, textarea.value, live, row.rest, { now: new Date() });
 
   // One undo step for the whole command, "/Table" and all.
@@ -216,10 +230,62 @@ export function commitSlashMenu() {
     insertInkDrawing(textarea, result.selStart);
   } else if (result.action === "style") {
     styleSlashLine(textarea, result);
+  } else if (result.action === "callout-new") {
+    newSlashCallout(textarea, result, row.rest);
   } else if (command.id === "note-link") {
     // "[[" is the [[ picker's own trigger: open it where it was written.
     updateNoteLinkPicker();
   }
+}
+
+// New callout…: the "/new callout" is already out of the text; the form opens,
+// and Save puts the new callout on the line the "/" was on, exactly as its own
+// row would have. Cancel leaves the line as it now is.
+function newSlashCallout(textarea, result, rest) {
+  const at = result.selStart;
+  const lineStart = result.lineStart;
+  const lineEnd = result.lineEnd;
+  const before = textarea.value;
+  openCalloutEditor({
+    label: newCalloutSeed(rest).label,
+    onSaved: (entry) => {
+      // The text has not moved under the form (it covers the editor), but a
+      // sync could have replaced it: then the callout is not written blind.
+      if (textarea.value !== before) return;
+      const command = slashCatalog().find((c) => c.id === `callout-custom-${entry.id}`);
+      if (!command) return;
+      rememberSlashRecent(command.id);
+      const edit = runSlashCommand(command, textarea.value, { start: at, caret: at, query: "", lineStart, lineEnd }, "", { now: new Date() });
+      pushNotesUndo(`/${command.title}`);
+      writeSlashEdit(textarea, edit);
+    },
+    onClose: ({ saved }) => {
+      if (!saved) refocusSlashText(textarea, at);
+    }
+  });
+}
+
+// The ✎ on one of your callouts' rows: the form, on that callout. The "/…"
+// stays as typed, and the menu comes back when the form closes, with the
+// callout as it now is (or without it, deleted).
+function editSlashCallout() {
+  const row = slashRows[slashIndex];
+  const textarea = el.notesEdit;
+  if (!row?.command.custom || !textarea) return;
+  const caret = textarea.selectionStart;
+  closeSlashMenu();
+  openCalloutEditor({
+    editId: row.command.callout,
+    onClose: () => {
+      refocusSlashText(textarea, caret);
+      updateSlashMenu();
+    }
+  });
+}
+
+function refocusSlashText(textarea, caret) {
+  textarea.focus();
+  try { textarea.setSelectionRange(caret, caret); } catch { /* detached */ }
 }
 
 function writeSlashEdit(textarea, result) {
@@ -262,6 +328,13 @@ export function installSlashMenu(textarea = el.notesEdit) {
     if (event.key === "ArrowDown") { event.preventDefault(); moveSlashMenu(1); return; }
     if (event.key === "ArrowUp") { event.preventDefault(); moveSlashMenu(-1); return; }
     if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); commitSlashMenu(); return; }
+    // Ctrl/⌘ + E on one of your callouts: change it (the ✎ on its row).
+    if ((event.ctrlKey || event.metaKey) && (event.key === "e" || event.key === "E") && slashRows[slashIndex]?.command.custom) {
+      event.preventDefault();
+      event.stopPropagation();
+      editSlashCallout();
+      return;
+    }
     if (event.key === "Escape") {
       event.preventDefault();
       // The overlay Escape at the document would otherwise close the editor too.

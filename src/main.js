@@ -68,12 +68,15 @@ import { goToBookmark } from "./notes/bookmark.js?v=__BUILD__";
 import { initNotesCaretLine } from "./notes/caret-line.js?v=__BUILD__";
 import { scheduleNotesCaretCheck } from "./notes/caret.js?v=__BUILD__";
 import { installSlashMenu } from "./notes/slash-menu.js?v=__BUILD__";
+import { loadCustomCallouts, onCustomCalloutsChanged } from "./notes/callout-store.js?v=__BUILD__";
+import { installCalloutSync } from "./cloud/callout-sync.js?v=__BUILD__";
+import { refreshLiveDecorations } from "./notes/live/live-editor.js?v=__BUILD__";
 import { preloadLiveEditing } from "./notes/live/live-switch.js?v=__BUILD__";
 import { closeNoteLinkPicker, commitNoteLinkPicker, isNoteLinkBrowsing, isNoteLinkPickerOpen, moveNoteLinkPicker, noteLinkBrowseUp, noteLinkPickerRowIsFolder, toggleNoteLinkPickerSort, updateNoteLinkPicker } from "./notes/link-picker.js?v=__BUILD__";
 import { isInkSheetOpen, redoInkSheet, repaintInkSheet, undoInkSheet } from "./notes/ink-sheet.js?v=__BUILD__";
 import { followNoteLink, revealNoteHeading } from "./notes/note-links.js?v=__BUILD__";
 import { initNotesHeadOverflow } from "./notes/notes-head-overflow.js?v=__BUILD__";
-import { initNotesFoldTwisties } from "./render/block-cache.js?v=__BUILD__";
+import { initNotesFoldTwisties, invalidateRenderedBlockCache } from "./render/block-cache.js?v=__BUILD__";
 import { initNotesSectionLines } from "./notes/section-lines-gutter.js?v=__BUILD__";
 import { installCodeCopyCleaner } from "./render/code-marks.js?v=__BUILD__";
 import { commitNotesEditIfActive, enterNotesEditing, isNotesEditing, isProgrammaticNotesScroll, renderNotesViewPinned, setNotesScrolledSource, toggleAllNotesHeadings } from "./notes/notes-view.js?v=__BUILD__";
@@ -186,6 +189,10 @@ import { openShapeTextEditor } from "./documents/pdf-shape-text.js?v=__BUILD__";
 import { initShapeStylePopover } from "./documents/pdf-shape-style-popover.js?v=__BUILD__";
 import { buildStaticShapeText, forgetShapeTextDiagrams } from "./documents/pdf-shape-markdown.js?v=__BUILD__";
 import { INK_NUDGE_STEP, INK_NUDGE_STEP_COARSE } from "./render/ink-engine.js?v=__BUILD__";
+
+// Your own callouts (New callout… in the / menu), before anything is drawn:
+// a `[!recipe]` in the first note on screen is drawn as yours, not as a note.
+loadCustomCallouts();
 
 // ── Which of the two undo rings on this surface Ctrl+Z means ───────────────
 //
@@ -513,6 +520,16 @@ el.notesEdit?.addEventListener("focus", () => scheduleNotesCaretCheck());
 // [[ picker's input listener above, so the picker is the one that decides
 // first and the two never open together.
 installSlashMenu(el.notesEdit);
+
+// One of your callouts made, changed or deleted — here, in another tab or on
+// another device: what is on screen is drawn again with it. The rendered
+// blocks are cached by their Markdown, which has not changed, so the cache goes.
+onCustomCalloutsChanged(() => {
+  invalidateRenderedBlockCache();
+  if (isNotesShown()) renderNotesViewPinned();
+  refreshLiveDecorations();
+});
+installCalloutSync();
 
 el.viewModeToggle?.addEventListener("click", (event) => {
   const button = event.target.closest("[data-view-mode]");

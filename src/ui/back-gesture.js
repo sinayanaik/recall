@@ -129,6 +129,9 @@ export const OVERLAY_LAYERS = [
   // ⋯ → Page margins… — built on first use by src/documents/pdf-margins.js, so
   // read off the DOM rather than through `el`.
   { isOpen: () => document.getElementById("pdfMarginsModal")?.hidden === false, close: () => document.querySelector("#pdfMarginsModal [data-margin-action=\"cancel\"]")?.click() },
+  // New callout… in the / menu (src/notes/callout-editor.js), built on first
+  // use like the one above.
+  { isOpen: () => document.getElementById("calloutEditorModal")?.hidden === false, close: () => document.querySelector("#calloutEditorModal [data-callout-action=\"cancel\"]")?.click() },
   { isOpen: () => Boolean(el.qnCatModal && !el.qnCatModal.hidden), close: () => closeQnCatModal() },
   // These two are read off the DOM rather than through their `helpModal` /
   // `appInfoModal` bindings, which are top-level `const`s declared thousands of

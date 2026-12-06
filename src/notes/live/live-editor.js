@@ -297,6 +297,7 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
   host.hidden = false;
   const view = new EditorView({ state, parent: host });
   session.view = view;
+  session.redrawEffect = decorations.redrawEffect;
 
   // The twin → Live editing.
   const pushValue = () => {
@@ -384,6 +385,15 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
   view.dispatch({ effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
   view.focus();
   return view;
+}
+
+// Draw everything again, the text unchanged: a custom callout was made, changed
+// or deleted (src/notes/callout-store.js), so a `[!recipe]` already on screen
+// takes its new logo and colour.
+export function refreshLiveDecorations() {
+  const session = liveSession;
+  if (!session?.view || !session.redrawEffect) return;
+  session.view.dispatch({ effects: session.redrawEffect.of(null) });
 }
 
 // Back to the twin alone: the overrides come off, so the text box is an

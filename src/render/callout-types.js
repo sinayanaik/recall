@@ -51,12 +51,128 @@ export const CALLOUT_MENU_ORDER = ["note", "info", "tip", "success", "question",
 // Up to three spaces before it, as Markdown allows before any block text.
 export const CALLOUT_MARKER_SOURCE = "^[ \\t]{0,3}\\[!([A-Za-z][\\w-]*)\\]([+-]?)(?:[ \\t]+(.*?))?[ \\t]*$";
 
+// ── Custom callouts ───────────────────────────────────────────────────────
+//
+// Callouts the reader makes from the / menu (New callout…): a name, a logo (an
+// emoji or symbol) and a colour, kept by src/notes/callout-store.js and synced
+// by src/cloud/callout-sync.js. Here they are only a list every reader of a
+// `[!type]` line consults, so the rendered Notes, Live editing, Cards, Notes as
+// PDF, exports and the offline viewer all draw them alike.
+//
+//   { id: "recipe", label: "Recipe", icon: "🍳", color: [r, g, b],
+//     updatedAt: 1733400000000, deleted?: true }
+//
+// A deleted one is kept as a tombstone, so the deletion reaches the other
+// devices (mergeCalloutTypes); it is not drawn. A built-in name or alias always
+// wins: a custom callout cannot redraw `[!warning]`.
+//
+// Without its definition (another app, or a share opened by someone else) a
+// custom callout is what any unknown type is: a note, titled with its name.
+
+// The longest a custom callout's name may be, and its id.
+export const CUSTOM_CALLOUT_LABEL_MAX = 40;
+const CUSTOM_CALLOUT_ID_MAX = 40;
+
+let customCalloutRegistry = new Map();
+
+export function isBuiltInCalloutName(name) {
+  const key = String(name || "").toLowerCase();
+  return Boolean(CALLOUT_TYPES[key] || CALLOUT_ALIASES[key]);
+}
+
+// "My Recipe!" → "my-recipe": the word that goes between `[!` and `]`. Letters
+// first, then letters, digits and hyphens — what CALLOUT_MARKER_SOURCE reads.
+// "" when nothing usable is left ("🍳", "123").
+export function calloutIdFromLabel(label) {
+  const id = String(label || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+/, "")
+    .replace(/-+$/, "")
+    .slice(0, CUSTOM_CALLOUT_ID_MAX)
+    .replace(/-+$/, "");
+  return id;
+}
+
+function cleanRgb(value) {
+  if (!Array.isArray(value) || value.length !== 3) return null;
+  const rgb = value.map((c) => Math.round(Number(c)));
+  return rgb.every((c) => Number.isFinite(c) && c >= 0 && c <= 255) ? rgb : null;
+}
+
+// One stored entry, cleaned; null when it cannot be a callout. Tombstones keep
+// only what merging needs.
+export function cleanCustomCallout(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const id = String(raw.id || "").toLowerCase();
+  if (!/^[a-z][a-z0-9-]*$/.test(id) || id.length > CUSTOM_CALLOUT_ID_MAX || isBuiltInCalloutName(id)) return null;
+  const updatedAt = Number.isFinite(Number(raw.updatedAt)) ? Number(raw.updatedAt) : 0;
+  if (raw.deleted) return { id, deleted: true, updatedAt };
+  const label = String(raw.label || "").replace(/\s+/g, " ").trim().slice(0, CUSTOM_CALLOUT_LABEL_MAX);
+  const icon = String(raw.icon || "").trim().slice(0, 16);
+  const color = cleanRgb(raw.color) || [...CALLOUT_TYPES.note.color];
+  return { id, label: label || titleFromType(id), icon: icon || CALLOUT_TYPES.note.icon, color, updatedAt };
+}
+
+// Every stored entry, tombstones included; later entries for an id win.
+export function setCustomCalloutTypes(list) {
+  const next = new Map();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const entry = cleanCustomCallout(raw);
+    if (entry) next.set(entry.id, entry);
+  }
+  customCalloutRegistry = next;
+}
+
+// The ones that are drawn, in the order they were made (oldest first).
+export function customCalloutTypes() {
+  return [...customCalloutRegistry.values()].filter((entry) => !entry.deleted);
+}
+
+export function customCalloutType(id) {
+  const entry = customCalloutRegistry.get(String(id || "").toLowerCase());
+  return entry && !entry.deleted ? entry : null;
+}
+
+// Two lists of entries (this device's and the account's) → one. Per id, the
+// newer updatedAt wins — a deletion included — and an id only one side has is
+// kept, so two devices that each made a callout offline both keep theirs. Ties
+// go to `local`. Pure; the order is local's, then what only `remote` had.
+export function mergeCalloutTypes(local, remote) {
+  const out = new Map();
+  for (const raw of Array.isArray(local) ? local : []) {
+    const entry = cleanCustomCallout(raw);
+    if (entry) out.set(entry.id, entry);
+  }
+  for (const raw of Array.isArray(remote) ? remote : []) {
+    const entry = cleanCustomCallout(raw);
+    if (!entry) continue;
+    const mine = out.get(entry.id);
+    if (!mine || entry.updatedAt > mine.updatedAt) out.set(entry.id, entry);
+  }
+  return [...out.values()];
+}
+
+// Whether two lists say the same thing (for "is there anything to write?").
+export function sameCalloutTypes(a, b) {
+  const key = (list) => JSON.stringify(mergeCalloutTypes(list, []).sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0)));
+  return key(a) === key(b);
+}
+
+// The spec a type is drawn with: a built-in's, or a custom one's.
+function calloutSpec(type) {
+  return CALLOUT_TYPES[type] || customCalloutType(type) || CALLOUT_TYPES.note;
+}
+
 // The canonical type a written one is drawn as: "WARN" is not a type, so it is a
-// note; "Caution" is a warning.
+// note; "Caution" is a warning; "Recipe" is the reader's own recipe callout.
 export function calloutKind(type) {
   const key = String(type || "").toLowerCase();
   if (CALLOUT_TYPES[key]) return key;
   if (CALLOUT_ALIASES[key]) return CALLOUT_ALIASES[key];
+  if (customCalloutType(key)) return key;
   return "note";
 }
 
@@ -78,9 +194,9 @@ export function parseCalloutMarker(line) {
   if (!match) return null;
   const written = match[1];
   const type = calloutKind(written);
-  const known = Boolean(CALLOUT_TYPES[written.toLowerCase()] || CALLOUT_ALIASES[written.toLowerCase()]);
+  const known = Boolean(isBuiltInCalloutName(written) || customCalloutType(written));
   const given = (match[3] || "").trim();
-  const spec = CALLOUT_TYPES[type];
+  const spec = calloutSpec(type);
   return {
     type,
     written,
@@ -88,7 +204,8 @@ export function parseCalloutMarker(line) {
     title: given || (known ? spec.label : titleFromType(written)),
     titleGiven: Boolean(given),
     icon: spec.icon,
-    color: spec.color
+    color: [...spec.color],
+    custom: Boolean(customCalloutType(type))
   };
 }
 
