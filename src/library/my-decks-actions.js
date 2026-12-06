@@ -45,7 +45,7 @@ export function createDeckExportControl(sel, deckTitle, { compact = false } = {}
     ["pdf", "Cornell PDF"],
     ["html", "Standalone HTML"],
     ["doc", "Word (.docx)"],
-    ["markdown", "Markdown"],
+    ["markdown", "Markdown + pictures (.zip)"],
     ["json", "JSON"],
     ["sql", "SQL"]
   ].forEach(([format, label]) => {

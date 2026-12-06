@@ -20,6 +20,10 @@ import { mergePdfHighlights } from "../sync/diff.js?v=__BUILD__";
 import { highlightTombstoneMs, mergeDeckMeta, mergeHighlightTombstones } from "../sync/document-sync.js?v=__BUILD__";
 import { sha256 } from "../documents/pdf-store.js?v=__BUILD__";
 import { utf8Bytes } from "../export/zip.js?v=__BUILD__";
+// Every image reference in a deck's text (`![alt](url)` and `<img src=…>`),
+// and the entity-decoding of one — shared with the Markdown export, which
+// is why they live in src/export/markdown-assets-core.js.
+import { BACKUP_IMAGE_REF_RE, decodeImageRefEntities } from "../export/markdown-assets-core.js?v=__BUILD__";
 import { setStatus, showToast } from "../ui/feedback.js?v=__BUILD__";
 import {
   BACKUP_ASSET_DIR, BACKUP_ASSET_INDEX, BACKUP_ASSET_SCHEMA, BACKUP_DECK_DIR,
@@ -232,15 +236,6 @@ export function formatBackupSize(bytes) {
 // can't hold the whole backup hostage.
 export const BACKUP_ASSET_FETCH_TIMEOUT_MS = 20000;
 
-// Every image reference in a deck's text: markdown `![alt](url)` (optional
-// `<...>` wrapping and a trailing "title") and raw `<img src=…>`, which the
-// notes renderer accepts just as readily.
-export const BACKUP_IMAGE_REF_RE = new RegExp(
-  "!\\[[^\\]]*\\]\\(\\s*<?([^)\\s<>\"']+)"
-  + "|<img\\b[^>]*?\\bsrc\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s>]+))",
-  "gi"
-);
-
 // An image WE host, in a Supabase Storage bucket, as opposed to a third-party
 // link someone pasted. The difference decides two things: whether a failed
 // fetch is worth retrying (a third-party CORS refusal never becomes reachable,
@@ -303,12 +298,6 @@ export function collectBackupImageRefs(snapshot, into = new Set()) {
 export function isShapeTextRecord(record) {
   return Boolean(record && typeof record === "object" && record.kind === "shape"
     && record.shape && typeof record.shape === "object" && typeof record.shape.text === "string");
-}
-
-// A `<img src="…&amp;x=1">` in stored HTML holds entity-escaped text; the fetch
-// (and the later find-and-replace) both need the real url.
-export function decodeImageRefEntities(ref) {
-  return String(ref).replace(/&amp;/gi, "&").trim();
 }
 
 // The bytes behind one reference, or null if they can't be reached. Tries the

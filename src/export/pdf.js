@@ -15,6 +15,7 @@ import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { exportThemeClass, loadExportTheme } from "./themes.js?v=__BUILD__";
 import { prepareExportImages } from "./images.js?v=__BUILD__";
 import { exportBaseName, formatCardList, normalizeCardStatus } from "./markdown.js?v=__BUILD__";
+import { exportMarkdownBundle } from "./markdown-assets.js?v=__BUILD__";
 import { installPdfPrintStyle, printPreparedDocument, revealPrintRootClozes } from "./run.js?v=__BUILD__";
 import { notesExportBlock } from "../import/parse-cards.js?v=__BUILD__";
 import { collectDeckHighlightsForExport } from "../panels/highlights-panel.js?v=__BUILD__";
@@ -44,11 +45,16 @@ export function cardsForScope(scope) {
   return state.masterCards.length ? state.masterCards : state.cards;
 }
 
-export function exportMarkdown(scope = "all") {
+function cardsMarkdownTitle(scope) {
+  return scope === "known" ? "Known" : scope === "review" ? "Review" : scope === "uncategorized" ? "Uncategorized" : "All Cards";
+}
+
+// The text of a Cards Markdown export, for one scope of the open file.
+export function buildCardsMarkdown(scope = "all") {
   const cards = cardsForScope(scope);
-  const title = scope === "known" ? "Known" : scope === "review" ? "Review" : scope === "uncategorized" ? "Uncategorized" : "All Cards";
+  const title = cardsMarkdownTitle(scope);
   const uncategorized = uncategorizedCards();
-  const output = [
+  return [
     `# ${state.deckTitle || "Card Export"}`,
     "",
     `Category: ${state.deckCategory || defaultDeckCategory}`,
@@ -64,17 +70,21 @@ export function exportMarkdown(scope = "all") {
     scope === "all" && notesForExport().trim() ? "" : null,
     scope === "all" && notesForExport().trim() ? notesExportBlock(notesForExport()) : null
   ].filter((line) => line !== null).join("\n");
+}
 
-  const blob = new Blob([output], { type: "text/markdown;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${exportBaseName(scope)}.md`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  URL.revokeObjectURL(url);
-  setStatus(`Exported ${title.toLowerCase()} as Markdown.`);
+// A folder in a zip: the .md beside an assets/ folder holding every picture
+// the cards and notes show (src/export/markdown-assets.js). Returns nothing,
+// as it always has; the work finishes in the background and reports on the
+// status line.
+export function exportMarkdown(scope = "all") {
+  const title = cardsMarkdownTitle(scope);
+  setStatus(`Preparing ${title.toLowerCase()} Markdown export...`);
+  exportMarkdownBundle({ markdown: buildCardsMarkdown(scope), baseName: exportBaseName(scope), renderCrops: true })
+    .then(({ suffix }) => setStatus(`Exported ${title.toLowerCase()} as Markdown${suffix}.`))
+    .catch((error) => {
+      console.error("Cards Markdown export failed", error);
+      setStatus("Could not prepare the Markdown export.", "error");
+    });
 }
 
 export function exportJson() {

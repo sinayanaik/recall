@@ -70,6 +70,7 @@ try {
   const zip = await load("src/export/zip.js");
   const zipLite = await load("src/backup/zip-lite.js");
   const cards = await load("src/import/parse-cards.js");
+  const assetsCore = await load("src/export/markdown-assets-core.js");
 
   // The one corpus case whose text does not come back character for
   // character, by design: a side that leaves a ``` fence open is exported with
@@ -464,6 +465,114 @@ try {
     const degenerate = themes.displayImageSize(0, 0, 0);
     if (degenerate.width < 1 || degenerate.height < 1) return JSON.stringify(degenerate);
     return true;
+  });
+
+  // ── A Markdown export as a folder ───────────────────────────────────────
+  //
+  // src/export/markdown-assets-core.js: which links are pictures, what each
+  // file is called, how the text is rewritten to point at them, and what goes
+  // in the zip. The fetching half (markdown-assets.js) needs a browser.
+
+  must("the picture schemes the Markdown export spells out match the modules that own them", () => {
+    const outbox = readFileSync(path.join(ROOT, "src/images/outbox.js"), "utf8");
+    const embed = readFileSync(path.join(ROOT, "src/documents/pdf-region-embed.js"), "utf8");
+    const local = /export const LOCAL_IMAGE_SCHEME = "([^"]+)"/.exec(outbox)?.[1];
+    const pdfref = /export const PDFREF_SCHEME = "([^"]+)"/.exec(embed)?.[1];
+    if (local !== assetsCore.MARKDOWN_LOCAL_IMAGE_SCHEME) return `outbox says ${local}, export says ${assetsCore.MARKDOWN_LOCAL_IMAGE_SCHEME}`;
+    if (pdfref !== assetsCore.MARKDOWN_PDFREF_SCHEME) return `pdf-region-embed says ${pdfref}, export says ${assetsCore.MARKDOWN_PDFREF_SCHEME}`;
+    return true;
+  });
+
+  const PICTURE_NOTE = [
+    "# Cells",
+    "![spindle](https://abc.supabase.co/storage/v1/object/public/images/u/Mitosis--1/spindle.webp)",
+    "![titled](<https://example.com/fig.png> \"A title\")",
+    "<img src=\"https://example.com/chart.png?w=1&amp;h=2\" alt=\"chart\">",
+    "![](recall-img:tok123)",
+    "![](pdfref:3:10,20,110,220)",
+    "![](pdfref:2:1,2,3,4:canvas)",
+    "![inline](data:image/png;base64,iVBORw0KGgo=)",
+    "[the spindle as a link](https://abc.supabase.co/storage/v1/object/public/images/u/Mitosis--1/spindle.webp)",
+    "![again](https://abc.supabase.co/storage/v1/object/public/images/u/Mitosis--1/spindle.webp)"
+  ].join("\n\n");
+
+  must("every kind of picture link is found once, in reading order", () => {
+    const refs = assetsCore.markdownAssetRefs(PICTURE_NOTE);
+    const want = [
+      "https://abc.supabase.co/storage/v1/object/public/images/u/Mitosis--1/spindle.webp",
+      "https://example.com/fig.png",
+      "https://example.com/chart.png?w=1&h=2",
+      "recall-img:tok123",
+      "pdfref:3:10,20,110,220",
+      "pdfref:2:1,2,3,4:canvas",
+      "data:image/png;base64,iVBORw0KGgo="
+    ];
+    return JSON.stringify(refs) === JSON.stringify(want) ? true : `got ${JSON.stringify(refs)}`;
+  });
+
+  must("...and `keep` decides which of them go in the folder", () => {
+    const refs = assetsCore.markdownAssetRefs(PICTURE_NOTE, { keep: (ref) => ref.startsWith("pdfref:") });
+    return refs.length === 2 && refs.every((ref) => ref.startsWith("pdfref:")) ? true : `got ${JSON.stringify(refs)}`;
+  });
+
+  must("rewriting points every picture at its file and leaves a plain link alone", () => {
+    const spindle = "https://abc.supabase.co/storage/v1/object/public/images/u/Mitosis--1/spindle.webp";
+    const out = assetsCore.rewriteMarkdownAssetRefs(PICTURE_NOTE, {
+      [spindle]: "assets/0001-spindle.webp",
+      "https://example.com/chart.png?w=1&h=2": "assets/0002-chart.png",
+      "pdfref:3:10,20,110,220": "assets/0003-page-3-crop.png"
+    });
+    if (!out.includes("![spindle](assets/0001-spindle.webp)")) return "the markdown picture was not rewritten";
+    if (!out.includes("![again](assets/0001-spindle.webp)")) return "a second use of the same picture was not rewritten";
+    if (!out.includes(`[the spindle as a link](${spindle})`)) return "a plain link to the same address was rewritten";
+    if (!out.includes('<img src="assets/0002-chart.png" alt="chart">')) return "the entity-escaped <img src> was not rewritten";
+    if (!out.includes("![](assets/0003-page-3-crop.png)")) return "the pdfref crop was not rewritten";
+    if (!out.includes("![](pdfref:2:1,2,3,4:canvas)")) return "a picture with no file lost its link";
+    if (!out.includes("![](recall-img:tok123)")) return "a picture with no file lost its link";
+    if (!out.includes('![titled](<https://example.com/fig.png> "A title")')) return "a picture not in the map was changed";
+    return true;
+  });
+
+  must("a picture's file name has no spaces, keeps its name, and never repeats", () => {
+    const used = new Set();
+    const names = [
+      assetsCore.markdownAssetName("https://x.test/My%20Figure%20(1).PNG?v=2", "image/png", 0, used),
+      assetsCore.markdownAssetName("https://y.test/My Figure (1).png", "image/png", 0, used),
+      assetsCore.markdownAssetName("recall-img:abc", "image/webp", 2, used),
+      assetsCore.markdownAssetName("pdfref:12:1,2,3,4", "image/png", 3, used),
+      assetsCore.markdownAssetName("pdfref:5:1,2,3,4:canvas", "image/png", 4, used),
+      assetsCore.markdownAssetName("https://z.test/Größe.jpeg", "", 5, used),
+      assetsCore.markdownAssetName("data:image/gif;base64,R0lG", "image/gif", 6, used)
+    ];
+    const want = [
+      "0001-My-Figure-1.png", "0001-My-Figure-1-2.png", "0003-picture.webp",
+      "0004-page-12-crop.png", "0005-canvas-page-5.png", "0006-Gro-e.jpeg", "0007-picture.gif"
+    ];
+    if (JSON.stringify(names) !== JSON.stringify(want)) return `got ${JSON.stringify(names)}`;
+    const bad = names.filter((name) => /[^A-Za-z0-9._-]/.test(name));
+    return bad.length ? `unsafe: ${bad.join(", ")}` : true;
+  });
+
+  const readBackFolders = async (bytes) => {
+    const archive = await zipLite.LiteZip.loadAsync(bytes);
+    return Object.keys(archive.files).sort();
+  };
+
+  const bundleWith = assetsCore.markdownBundleEntries("Biology - notes", "# Notes\n\n![](assets/0001-a.png)\n", [
+    { name: "0001-a.png", data: new Uint8Array([137, 80, 78, 71]) }
+  ]);
+  const bundledNames = await readBackFolders(zip.buildZipArchive(bundleWith)).catch((error) => [`threw: ${error.message}`]);
+  must("the Markdown zip holds a folder with the .md and assets/ in it", () => {
+    const want = ["Biology - notes/Biology - notes.md", "Biology - notes/assets/", "Biology - notes/assets/0001-a.png"];
+    const missing = want.filter((name) => !bundledNames.includes(name));
+    return missing.length ? `missing ${missing.join(", ")}; has ${bundledNames.join(", ")}` : true;
+  });
+
+  const emptyNames = await readBackFolders(zip.buildZipArchive(assetsCore.markdownBundleEntries("Plain", "# Just words\n", [])))
+    .catch((error) => [`threw: ${error.message}`]);
+  must("...and the same layout with no pictures: the .md and an empty assets/", () => {
+    const want = ["Plain/Plain.md", "Plain/assets/"];
+    return JSON.stringify(emptyNames) === JSON.stringify(want) ? true : `has ${JSON.stringify(emptyNames)}`;
   });
 
   // ── A coverage floor ────────────────────────────────────────────────────
