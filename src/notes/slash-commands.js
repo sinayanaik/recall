@@ -178,8 +178,8 @@ export function tableMarkdown(rows = TABLE_DEFAULT.rows, cols = TABLE_DEFAULT.co
 // ── A Mermaid diagram, built from a kind and a count ──────────────────────
 //
 // "/mermaid" opens a small form (src/notes/mermaid-builder.js) that asks which
-// kind of diagram and how many boxes, then writes a skeleton with stand-in
-// names A, B, C … for the reader to rename. "/mermaid seq 5" or "/mermaid
+// kind of diagram and how many boxes, then writes that many separate boxes
+// with stand-in names A, B, C … — not connected, for the reader to join. "/mermaid seq 5" or "/mermaid
 // flow lr 4" fill the form in. Everything here is text in, text out.
 export const MERMAID_KINDS = [
   { id: "flowchart", label: "Flowchart", one: "box", many: "boxes", aliases: ["flowchart", "flow", "graph", "chart", "fc"] },
@@ -241,44 +241,32 @@ export function describeMermaidArgs(rest) {
   return `${kind.label} · ${count} ${count === 1 ? kind.one : kind.many}`;
 }
 
-// The diagram's lines, inside the fence. `marks` adds the SELECT markers
-// round the first thing worth typing over (a box's label, a message) — off
-// for the form's preview, which draws it.
+// The diagram's lines, inside the fence: one box per stand-in name, each on a
+// line of its own and joined to nothing — the reader draws the connections.
+// `marks` puts the caret at the end of the last box, where Enter starts the
+// first connection; off for the form's preview, which draws it.
 export function mermaidBody({ kind = MERMAID_DEFAULT.kind, count = MERMAID_DEFAULT.count, direction = MERMAID_DEFAULT.direction } = {}, { marks = true } = {}) {
   const ids = mermaidIds(clampMermaidCount(count));
-  const pick = (text) => (marks ? `${SELECT_START}${text}${SELECT_END}` : text);
-  const caret = marks ? CARET : "";
-  const lines = [];
+  let header;
+  let box;
   switch (mermaidKind(kind).id) {
     case "sequence":
-      lines.push("sequenceDiagram");
-      ids.forEach((id) => lines.push(`  participant ${id}`));
-      if (ids.length === 1) lines.push(`  Note over A: ${pick("note")}`);
-      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]}->>${ids[i]}: ${i === 1 ? pick("message") : "message"}`);
+      header = "sequenceDiagram";
+      box = (id) => `participant ${id}`;
       break;
     case "class":
-      lines.push("classDiagram");
-      ids.forEach((id) => lines.push(`  class ${id}`));
-      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]} --> ${ids[i]} : ${i === 1 ? pick("uses") : "uses"}`);
-      if (ids.length === 1) lines[lines.length - 1] += caret;
+      header = "classDiagram";
+      box = (id) => `class ${id}`;
       break;
     case "state":
-      lines.push("stateDiagram-v2");
-      lines.push(`  [*] --> ${ids[0]}`);
-      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]} --> ${ids[i]}`);
-      lines.push(`  ${ids[ids.length - 1]} --> [*]${caret}`);
+      header = "stateDiagram-v2";
+      box = (id) => id;
       break;
-    default: {
-      const dir = MERMAID_DIRECTIONS.some((d) => d.id === direction) ? direction : MERMAID_DEFAULT.direction;
-      lines.push(`flowchart ${dir}`);
-      const box = (id, first) => `${id}[${first ? pick(id) : id}]`;
-      if (ids.length === 1) lines.push(`  ${box(ids[0], true)}`);
-      for (let i = 1; i < ids.length; i += 1) {
-        lines.push(i === 1 ? `  ${box(ids[0], true)} --> ${box(ids[1])}` : `  ${ids[i - 1]} --> ${box(ids[i])}`);
-      }
-    }
+    default:
+      header = `flowchart ${MERMAID_DIRECTIONS.some((d) => d.id === direction) ? direction : MERMAID_DEFAULT.direction}`;
+      box = (id) => `${id}[${id}]`;
   }
-  return lines.join("\n");
+  return [header, ...ids.map((id) => `  ${box(id)}`)].join("\n") + (marks ? CARET : "");
 }
 
 export function mermaidMarkdown(options = {}, flags = {}) {
