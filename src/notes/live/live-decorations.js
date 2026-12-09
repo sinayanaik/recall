@@ -23,6 +23,48 @@ import { liveToggleTask } from "./live-markup.js?v=__BUILD__";
 import { healEscapedTex } from "../../render/math.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../../render/preprocess.js?v=__BUILD__";
 import { noteLinkDisplayLabel } from "../../render/note-links.js?v=__BUILD__";
+import { scanPreparedHeadings } from "../../render/block-cache.js?v=__BUILD__";
+import { HEADING_NUMBER_MARK_CLASS, headingNumbersForLevels, typedHeadingNumbers } from "../heading-numbers.js?v=__BUILD__";
+
+// ── Section numbers ────────────────────────────────────────────────────────
+//
+// Every heading's number, for the whole note, keyed by the start of its first
+// line: Map(line start → { number, typedNumber }). Worked out from the same
+// scan, with the same counting, as the contents drawer while editing
+// (rawNotesHeadings in src/notes/toc.js), so the editor, the drawer and reading
+// never disagree about which line is 2.3.
+export function liveHeadingNumbers(text) {
+  const scan = scanPreparedHeadings(text);
+  const numbers = headingNumbersForLevels(scan.map((entry) => entry.level));
+  const typed = typedHeadingNumbers(scan.map((entry) => entry.text));
+  const map = new Map();
+  scan.forEach((entry, i) => map.set(entry.offset, { number: numbers[i], typedNumber: typed[i] }));
+  return map;
+}
+
+// Characters a line needs before it can be, end, or change a heading — an ATX
+// mark, a setext underline, a fence, a comment, a quote, a list marker. An edit
+// that stays inside one line with none of them, before or after, cannot change
+// any heading, so the numbers only move with the text rather than being
+// counted again over the whole note at every keystroke.
+const LIVE_HEADING_STRUCTURE_RE = /[#`~=\-<>]/;
+const LIVE_SETEXT_UNDERLINE_RE = /^ {0,3}(?:=+|-+)[ \t]*$/;
+
+function liveHeadingEditIsPlain(tr) {
+  let plain = true;
+  tr.changes.iterChanges((fromA, toA, fromB, toB, inserted) => {
+    if (!plain) return;
+    if (inserted.lines > 1) { plain = false; return; }
+    const before = tr.startState.doc;
+    const oldLine = before.lineAt(fromA);
+    if (toA > oldLine.to || LIVE_HEADING_STRUCTURE_RE.test(oldLine.text)) { plain = false; return; }
+    const newLine = tr.state.doc.lineAt(fromB);
+    if (LIVE_HEADING_STRUCTURE_RE.test(newLine.text)) { plain = false; return; }
+    // The line above a setext underline is that heading's text.
+    if (oldLine.number < before.lines && LIVE_SETEXT_UNDERLINE_RE.test(before.line(oldLine.number + 1).text)) plain = false;
+  });
+  return plain;
+}
 
 // Drawn blocks, by source. Enough for a long note's worth of tables and
 // diagrams; the oldest is let go first.
@@ -138,6 +180,26 @@ export function createLiveDecorations(cm, hooks) {
     try { pos = view.posAtDOM(dom); } catch { return; }
     view.dispatch({ selection: { anchor: Math.min(view.state.doc.length, pos + offset) }, scrollIntoView: false });
     view.focus();
+  }
+
+  // Where a heading's number goes: an empty span, as in reading
+  // (setHeadingNumberMark), whose ::before styles/86-heading-numbers.css draws
+  // only while ◐ Notes → Number headings is on — so the switch needs no redraw,
+  // and the number is never text the caret or a copy can reach.
+  class LiveHeadingNumberWidget extends WidgetType {
+    constructor(number) {
+      super();
+      this.number = number;
+    }
+    eq(other) { return other.number === this.number; }
+    toDOM() {
+      const span = document.createElement("span");
+      span.className = `${HEADING_NUMBER_MARK_CLASS} cm-live-heading-number`;
+      span.setAttribute("aria-hidden", "true");
+      span.dataset.headingNumber = this.number;
+      return span;
+    }
+    ignoreEvent() { return false; }
   }
 
   class LiveBulletWidget extends WidgetType {
@@ -402,6 +464,7 @@ export function createLiveDecorations(cm, hooks) {
     if (w.type === "math") return new LiveMathWidget(w.tex, w.display);
     if (w.type === "callout-icon") return new LiveCalloutIconWidget(w.icon, w.label);
     if (w.type === "image") return new LiveImageWidget(w.source);
+    if (w.type === "heading-number") return new LiveHeadingNumberWidget(w.number);
     return null;
   }
 
@@ -474,13 +537,27 @@ export function createLiveDecorations(cm, hooks) {
     for (const token of tokens) out.push(markFor(token.cls).range(spec.from + token.from, spec.from + token.to));
   }
 
+  // The numbers for the whole note (liveHeadingNumbers), counted again only
+  // when an edit could have changed a heading.
+  const headingField = StateField.define({
+    create: (state) => liveHeadingNumbers(state.doc.toString()),
+    update(value, tr) {
+      if (!tr.docChanged) return value;
+      if (!liveHeadingEditIsPlain(tr)) return liveHeadingNumbers(tr.state.doc.toString());
+      const moved = new Map();
+      for (const [at, entry] of value) moved.set(tr.changes.mapPos(at, -1), entry);
+      return moved;
+    }
+  });
+
   function buildInline(view) {
     const { state } = view;
     const tree = syntaxTree(state);
     const ranges = revealRanges(state);
+    const headings = state.field(headingField, false) || null;
     const out = [];
     for (const visible of view.visibleRanges) {
-      const specs = liveSpecs({ doc: state.doc, tree, ranges, from: visible.from, to: visible.to });
+      const specs = liveSpecs({ doc: state.doc, tree, ranges, from: visible.from, to: visible.to, headings });
       for (const spec of specs) {
         if (spec.kind === "line") out.push(lineFor(spec.cls, spec.attrs).range(spec.at));
         else if (spec.kind === "mark") { if (spec.to > spec.from) out.push(markFor(spec.cls, spec.attrs).range(spec.from, spec.to)); }
@@ -488,7 +565,9 @@ export function createLiveDecorations(cm, hooks) {
         else if (spec.kind === "code") codeMarks(view, spec, out);
         else if (spec.kind === "widget") {
           const widget = widgetFor(spec);
-          if (widget) out.push(Decoration.replace({ widget }).range(spec.from, spec.to));
+          if (!widget) continue;
+          if (spec.to === spec.from) out.push(Decoration.widget({ widget, side: -1 }).range(spec.from));
+          else out.push(Decoration.replace({ widget }).range(spec.from, spec.to));
         }
       }
     }
@@ -551,7 +630,7 @@ export function createLiveDecorations(cm, hooks) {
     }
   });
 
-  const extensions = [pressField, pressHandlers, resizeWatch, inlinePlugin, blockField, linkClicks];
+  const extensions = [pressField, headingField, pressHandlers, resizeWatch, inlinePlugin, blockField, linkClicks];
   extensions.redrawEffect = redraw;
   return extensions;
 }

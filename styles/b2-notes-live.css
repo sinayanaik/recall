@@ -112,7 +112,18 @@
   border-bottom: 0.25em solid transparent;
   background-repeat: no-repeat;
   background-position: left bottom;
+  /* Reading's heading leading (styles/06-rendered.css), so a big H1 does not
+     carry the body's looser line spacing. */
+  line-height: 1.4;
 }
+/* ◐ Notes → Headings, H1–H6 size: the same multipliers reading uses
+   (styles/79-tab-text.css), which #notesStage points at the Notes' six. */
+.notes-live .cm-live-h1 { font-size: calc(1em * var(--heading-h1-scale, 1.2)); }
+.notes-live .cm-live-h2 { font-size: calc(1em * var(--heading-h2-scale, 1.12)); }
+.notes-live .cm-live-h3 { font-size: calc(1em * var(--heading-h3-scale, 1.06)); }
+.notes-live .cm-live-h4 { font-size: calc(1em * var(--heading-h4-scale, 1)); }
+.notes-live .cm-live-h5 { font-size: calc(1em * var(--heading-h5-scale, 1)); }
+.notes-live .cm-live-h6 { font-size: calc(1em * var(--heading-h6-scale, 1)); }
 .notes-live .cm-live-h1 {
   font-weight: 800;
   color: var(--accent-strong);
