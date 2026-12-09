@@ -24,11 +24,12 @@ import { openImagePicker } from "../images/paste.js?v=__BUILD__";
 import { scanCodeRegions } from "../render/preprocess.js?v=__BUILD__";
 import { customCalloutTypes } from "../render/callout-types.js?v=__BUILD__";
 import { openCalloutEditor } from "./callout-editor.js?v=__BUILD__";
+import { openMermaidBuilder } from "./mermaid-builder.js?v=__BUILD__";
 import { onCustomCalloutsChanged } from "./callout-store.js?v=__BUILD__";
 import { insertInkDrawing } from "./ink-sheet.js?v=__BUILD__";
 import { NOTE_LINK_TAP_SLOP, isNoteLinkPickerOpen, markedTitle, positionCaretPopup, updateNoteLinkPicker } from "./link-picker.js?v=__BUILD__";
 import { pushNotesUndo } from "./notes-history.js?v=__BUILD__";
-import { buildSlashCatalog, describeSlashArgs, newCalloutSeed, rankSlashCommands, runSlashCommand, slashContext } from "./slash-commands.js?v=__BUILD__";
+import { buildSlashCatalog, describeSlashArgs, mermaidMarkdown, newCalloutSeed, parseMermaidArgs, rankSlashCommands, runSlashCommand, slashContext } from "./slash-commands.js?v=__BUILD__";
 
 // The last few commands used, newest first. This device only.
 export const SLASH_RECENT_KEY = "recall:slash-recent-v1";
@@ -232,6 +233,8 @@ export function commitSlashMenu() {
     styleSlashLine(textarea, result);
   } else if (result.action === "callout-new") {
     newSlashCallout(textarea, result, row.rest);
+  } else if (result.action === "mermaid-new") {
+    newSlashMermaid(textarea, result, row.rest);
   } else if (command.id === "note-link") {
     // "[[" is the [[ picker's own trigger: open it where it was written.
     updateNoteLinkPicker();
@@ -261,6 +264,30 @@ function newSlashCallout(textarea, result, rest) {
     },
     onClose: ({ saved }) => {
       if (!saved) refocusSlashText(textarea, at);
+    }
+  });
+}
+
+// Mermaid diagram…: the "/mermaid" is already out of the text; the form asks
+// which kind and how many, and Insert puts the diagram on the line the "/" was
+// on, as a block of lines would be. Cancel leaves the line as it now is.
+function newSlashMermaid(textarea, result, rest) {
+  const at = result.selStart;
+  const lineStart = result.lineStart;
+  const lineEnd = result.lineEnd;
+  const before = textarea.value;
+  openMermaidBuilder({
+    ...parseMermaidArgs(rest),
+    onInsert: (options) => {
+      // A sync could have replaced the text under the form: not written blind.
+      if (textarea.value !== before) return;
+      const command = { id: "mermaid", title: "Mermaid diagram", kind: "lines", body: () => mermaidMarkdown(options) };
+      const edit = runSlashCommand(command, textarea.value, { start: at, caret: at, query: "", lineStart, lineEnd }, "", { now: new Date() });
+      pushNotesUndo("/Mermaid diagram");
+      writeSlashEdit(textarea, edit);
+    },
+    onClose: ({ inserted }) => {
+      if (!inserted) refocusSlashText(textarea, at);
     }
   });
 }

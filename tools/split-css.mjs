@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b4-mermaid-builder.css":
+    "Mermaid diagram… (src/notes/mermaid-builder.js): the form /mermaid opens " +
+    "— the kind of diagram, how many boxes, which way it runs — with the " +
+    "diagram drawn as it will look.",
   "b3-callout-editor.css":
     "New callout… (src/notes/callout-editor.js): the form a callout of your own " +
     "is made and changed in — name, logo, colour — with the callout drawn as " +

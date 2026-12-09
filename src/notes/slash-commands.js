@@ -175,6 +175,116 @@ export function tableMarkdown(rows = TABLE_DEFAULT.rows, cols = TABLE_DEFAULT.co
   return [row(head), row(rule), ...Array.from({ length: rows }, () => empty)].join("\n");
 }
 
+// ── A Mermaid diagram, built from a kind and a count ──────────────────────
+//
+// "/mermaid" opens a small form (src/notes/mermaid-builder.js) that asks which
+// kind of diagram and how many boxes, then writes a skeleton with stand-in
+// names A, B, C … for the reader to rename. "/mermaid seq 5" or "/mermaid
+// flow lr 4" fill the form in. Everything here is text in, text out.
+export const MERMAID_KINDS = [
+  { id: "flowchart", label: "Flowchart", one: "box", many: "boxes", aliases: ["flowchart", "flow", "graph", "chart", "fc"] },
+  { id: "sequence", label: "Sequence", one: "participant", many: "participants", aliases: ["sequence", "seq", "sequencediagram"] },
+  { id: "class", label: "Class", one: "class", many: "classes", aliases: ["class", "classes", "classdiagram", "uml"] },
+  { id: "state", label: "State", one: "state", many: "states", aliases: ["state", "states", "statediagram"] }
+];
+export const MERMAID_DIRECTIONS = [
+  { id: "TD", label: "Top to bottom", aliases: ["td", "tb", "down", "vertical"] },
+  { id: "LR", label: "Left to right", aliases: ["lr", "right", "horizontal"] }
+];
+export const MERMAID_COUNT_MIN = 1;
+export const MERMAID_COUNT_MAX = 26;
+export const MERMAID_DEFAULT = { kind: "flowchart", count: 3, direction: "TD" };
+
+export function clampMermaidCount(value) {
+  const n = Math.round(Number(value));
+  if (!Number.isFinite(n)) return MERMAID_DEFAULT.count;
+  return Math.min(MERMAID_COUNT_MAX, Math.max(MERMAID_COUNT_MIN, n));
+}
+
+// A, B, … Z, then AA, AB, … — the stand-in names.
+export function mermaidIds(count) {
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    let n = i;
+    let id = "";
+    do {
+      id = String.fromCharCode(65 + (n % 26)) + id;
+      n = Math.floor(n / 26) - 1;
+    } while (n >= 0);
+    out.push(id);
+  }
+  return out;
+}
+
+export function mermaidKind(id) {
+  return MERMAID_KINDS.find((kind) => kind.id === id) || MERMAID_KINDS[0];
+}
+
+// "seq 5", "flow lr 4", "5 class" → whichever of the three were given.
+export function parseMermaidArgs(rest) {
+  const found = { kind: null, count: null, direction: null };
+  for (const word of String(rest || "").toLowerCase().split(/[\s,]+/).filter(Boolean)) {
+    if (/^\d{1,3}$/.test(word)) { found.count = clampMermaidCount(word); continue; }
+    const kind = MERMAID_KINDS.find((k) => k.aliases.includes(word));
+    if (kind) { found.kind = kind.id; continue; }
+    const direction = MERMAID_DIRECTIONS.find((d) => d.aliases.includes(word));
+    if (direction) found.direction = direction.id;
+  }
+  return found;
+}
+
+export function describeMermaidArgs(rest) {
+  const found = parseMermaidArgs(rest);
+  if (!found.kind && !found.count && !found.direction) return "";
+  const kind = mermaidKind(found.kind || MERMAID_DEFAULT.kind);
+  const count = found.count || MERMAID_DEFAULT.count;
+  return `${kind.label} · ${count} ${count === 1 ? kind.one : kind.many}`;
+}
+
+// The diagram's lines, inside the fence. `marks` adds the SELECT markers
+// round the first thing worth typing over (a box's label, a message) — off
+// for the form's preview, which draws it.
+export function mermaidBody({ kind = MERMAID_DEFAULT.kind, count = MERMAID_DEFAULT.count, direction = MERMAID_DEFAULT.direction } = {}, { marks = true } = {}) {
+  const ids = mermaidIds(clampMermaidCount(count));
+  const pick = (text) => (marks ? `${SELECT_START}${text}${SELECT_END}` : text);
+  const caret = marks ? CARET : "";
+  const lines = [];
+  switch (mermaidKind(kind).id) {
+    case "sequence":
+      lines.push("sequenceDiagram");
+      ids.forEach((id) => lines.push(`  participant ${id}`));
+      if (ids.length === 1) lines.push(`  Note over A: ${pick("note")}`);
+      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]}->>${ids[i]}: ${i === 1 ? pick("message") : "message"}`);
+      break;
+    case "class":
+      lines.push("classDiagram");
+      ids.forEach((id) => lines.push(`  class ${id}`));
+      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]} --> ${ids[i]} : ${i === 1 ? pick("uses") : "uses"}`);
+      if (ids.length === 1) lines[lines.length - 1] += caret;
+      break;
+    case "state":
+      lines.push("stateDiagram-v2");
+      lines.push(`  [*] --> ${ids[0]}`);
+      for (let i = 1; i < ids.length; i += 1) lines.push(`  ${ids[i - 1]} --> ${ids[i]}`);
+      lines.push(`  ${ids[ids.length - 1]} --> [*]${caret}`);
+      break;
+    default: {
+      const dir = MERMAID_DIRECTIONS.some((d) => d.id === direction) ? direction : MERMAID_DEFAULT.direction;
+      lines.push(`flowchart ${dir}`);
+      const box = (id, first) => `${id}[${first ? pick(id) : id}]`;
+      if (ids.length === 1) lines.push(`  ${box(ids[0], true)}`);
+      for (let i = 1; i < ids.length; i += 1) {
+        lines.push(i === 1 ? `  ${box(ids[0], true)} --> ${box(ids[1])}` : `  ${ids[i - 1]} --> ${box(ids[i])}`);
+      }
+    }
+  }
+  return lines.join("\n");
+}
+
+export function mermaidMarkdown(options = {}, flags = {}) {
+  return `\`\`\`mermaid\n${mermaidBody(options, flags)}\n\`\`\``;
+}
+
 const padTwoDigits = (n) => String(n).padStart(2, "0");
 export function isoDate(date) {
   return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
@@ -312,8 +422,8 @@ export function buildSlashCatalog({ textColors = [], highlightColors = [], custo
       describe: (rest) => (rest ? String(rest).trim().split(/\s+/)[0] : "") },
     { id: "math-block", group: "Insert", title: "Maths block", aliases: ["math", "equation", "latex", "tex", "$$", "formula"], hint: "$$", icon: "∑", kind: "lines", body: () => `$$\n${CARET}\n$$` },
     { id: "math-inline", group: "Insert", title: "Inline maths", aliases: ["math", "inline math", "$"], hint: "$x$", icon: "𝑥", kind: "inline", text: () => `$${SELECT_START}x${SELECT_END}$` },
-    { id: "mermaid", group: "Insert", title: "Mermaid diagram", aliases: ["diagram", "flowchart", "chart", "graph", "sequence"], hint: "```mermaid", icon: "⇄", kind: "lines",
-      body: () => `\`\`\`mermaid\nflowchart LR\n  ${SELECT_START}A[Start] --> B[End]${SELECT_END}\n\`\`\`` },
+    { id: "mermaid", group: "Insert", title: "Mermaid diagram…", aliases: ["diagram", "flowchart", "chart", "graph", "sequence", "class diagram", "state diagram"], hint: "```mermaid", icon: "⇄",
+      takesArgs: true, kind: "action", action: "mermaid-new", describe: describeMermaidArgs },
     { id: "nomnoml", group: "Insert", title: "nomnoml diagram", aliases: ["diagram", "uml", "boxes"], hint: "```nomnoml", icon: "▭", kind: "lines",
       body: () => `\`\`\`nomnoml\n${SELECT_START}[Start] -> [End]${SELECT_END}\n\`\`\`` },
     { id: "cloze", group: "Insert", title: "Cloze", aliases: ["blank", "hide", "{{", "fill"], hint: "{{ }}", icon: "▢", kind: "inline", takesArgs: true,

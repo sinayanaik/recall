@@ -295,11 +295,21 @@
   background: linear-gradient(var(--line), var(--line)) center / 100% 2px no-repeat;
 }
 
+/* A code block being written: the same dark page and colours reading draws it
+   with (styles/06-rendered.css), so going into one changes nothing but the
+   fences appearing. Off the caret it is drawn by reading itself. */
 .notes-live .cm-live-codeblock {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.88em;
-  background: color-mix(in srgb, var(--panel-2) 88%, var(--accent));
+  background: #0b1110;
+  color: #dbe7e4;
   padding-inline: 0.8em;
+}
+.notes-live .cm-live-codeblock .cm-live-syntax {
+  color: #7b8f88;
+}
+.notes-live .cm-live-block-code pre {
+  margin: 0;
 }
 .notes-live .cm-live-codeblock-first {
   border-top-left-radius: 8px;
@@ -373,4 +383,115 @@
 .notes-editor-switch[data-kind="source"] .notes-editor-switch-seg[data-kind="source"] {
   background: var(--accent);
   color: var(--accent-contrast, #fff);
+}
+
+/* ── Code being written: Prism's colours ──────────────────────────────────
+   The same colours reading draws a code block in (styles/06-rendered.css,
+   `.rendered .token.*`), on the lines of a block the caret is in —
+   src/notes/live/live-decorations.js marks them with Prism's own classes. */
+.notes-live .cm-live-codeblock .token.comment,
+.notes-live .cm-live-codeblock .token.prolog,
+.notes-live .cm-live-codeblock .token.doctype,
+.notes-live .cm-live-codeblock .token.cdata {
+  color: #7b8f88;
+  font-style: italic;
+}
+.notes-live .cm-live-codeblock .token.keyword,
+.notes-live .cm-live-codeblock .token.atrule {
+  color: #ff79a8;
+  font-weight: 750;
+}
+.notes-live .cm-live-codeblock .token.function,
+.notes-live .cm-live-codeblock .token.method {
+  color: #7dd3fc;
+}
+.notes-live .cm-live-codeblock .token.builtin,
+.notes-live .cm-live-codeblock .token.class-name {
+  color: #fbbf24;
+}
+.notes-live .cm-live-codeblock .token.string,
+.notes-live .cm-live-codeblock .token.char,
+.notes-live .cm-live-codeblock .token.attr-value {
+  color: #a7f3a0;
+}
+.notes-live .cm-live-codeblock .token.number,
+.notes-live .cm-live-codeblock .token.boolean,
+.notes-live .cm-live-codeblock .token.constant,
+.notes-live .cm-live-codeblock .token.uppercase-constant {
+  color: #c084fc;
+}
+.notes-live .cm-live-codeblock .token.operator,
+.notes-live .cm-live-codeblock .token.entity,
+.notes-live .cm-live-codeblock .token.url {
+  color: #5eead4;
+}
+.notes-live .cm-live-codeblock .token.punctuation {
+  color: #93a9a2;
+}
+.notes-live .cm-live-codeblock .token.property,
+.notes-live .cm-live-codeblock .token.attr-name,
+.notes-live .cm-live-codeblock .token.selector,
+.notes-live .cm-live-codeblock .token.tag {
+  color: #fca5a5;
+}
+.notes-live .cm-live-codeblock .token.regex,
+.notes-live .cm-live-codeblock .token.important,
+.notes-live .cm-live-codeblock .token.variable {
+  color: #fdba74;
+}
+
+/* ── Pictures and diagrams: sized, with their grips ───────────────────────
+   Reading's rules for an editable picture (styles/06-rendered.css and
+   styles/50-image-width.css, keyed #notesView), for the drawings in Live
+   editing: a set width shows, the grip sits on the picture's own corner, and
+   the Zoom pill moves out of its way. */
+#notesLive .diagram-shell {
+  width: fit-content;
+  max-width: 100%;
+  margin-inline: auto;
+}
+#notesLive .diagram-shell img.has-custom-size,
+#notesLive .diagram-shell img[style*="--notes-img-w"] {
+  width: var(--notes-img-w) !important;
+  max-width: var(--notes-img-w) !important;
+}
+#notesLive .diagram-shell img:not(.has-custom-size):not([style*="--notes-img-w"]) {
+  width: auto !important;
+  max-width: min(420px, 100%) !important;
+}
+#notesLive .diagram-shell > .mermaid.has-custom-size,
+#notesLive .diagram-shell > .nomnoml-diagram.has-custom-size {
+  width: var(--notes-img-w) !important;
+  max-width: 100%;
+  margin-inline: auto;
+}
+#notesLive .diagram-shell > .mermaid.has-custom-size > svg,
+#notesLive .diagram-shell > .nomnoml-diagram.has-custom-size > svg {
+  width: 100% !important;
+  max-width: none !important;
+}
+#notesLive .diagram-shell.is-resizing {
+  overflow: visible;
+}
+#notesLive .diagram-shell img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+#notesLive .diagram-shell:hover .notes-img-resize-handle,
+#notesLive .diagram-shell.is-resizing .notes-img-resize-handle {
+  transform: scale(1.08);
+}
+#notesLive .diagram-shell:has(.notes-img-resize-handle) .diagram-zoom {
+  float: left;
+  left: 0;
+  right: auto;
+}
+/* The grips are the picture's, not a press into its Markdown. */
+#notesLive .notes-img-resize-handle,
+#notesLive .notes-img-delete-btn,
+#notesLive .notes-img-edit-btn {
+  cursor: default;
+}
+#notesLive .notes-img-resize-handle {
+  cursor: nwse-resize;
 }

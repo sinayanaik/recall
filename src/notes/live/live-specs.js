@@ -21,11 +21,13 @@
 //   { kind: "line",   at, cls, attrs? }                its whole line is styled
 //   { kind: "widget", from, to, widget }               drawn as something else
 //   { kind: "block",  from, to, source, block }        (liveBlockSpecs only)
+//   { kind: "code",   from, to, lang }                 a fence's code, to colour
 //
 // `widget` is { type, … } and says what to draw: bullet, checkbox, notelink,
 // math, image, callout-icon, hr. Nothing here builds HTML.
 
 import { parseCalloutMarker } from "../../render/callout-types.js?v=__BUILD__";
+import { inferCodeLanguage, normalizeCodeLanguage } from "../../render/code-language.js?v=__BUILD__";
 
 // Every node type whose text a block widget draws. The walk does not go inside
 // them for inline marks: when the widget is up they are not drawn, and when the
@@ -435,8 +437,17 @@ export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length }) {
           if (index === lines.length - 1) cls += " cm-live-codeblock-last";
           specs.push({ kind: "line", at: line.from, cls });
         });
-        for (const child of liveChildren(node)) {
+        const children = liveChildren(node);
+        for (const child of children) {
           if (child.name === "CodeMark" || child.name === "CodeInfo") dim(child.from, child.to);
+        }
+        // The code itself, for the DOM side to colour with Prism (see
+        // liveCodeTokenSpecs). A diagram's fence is not code to colour.
+        const info = children.find((c) => c.name === "CodeInfo");
+        const infoText = info ? doc.sliceString(info.from, info.to) : "";
+        const body = children.find((c) => c.name === "CodeText");
+        if (body && body.to > body.from && !LIVE_DIAGRAM_INFO_RE.test(infoText)) {
+          specs.push({ kind: "code", from: body.from, to: body.to, lang: liveCodeLanguage(infoText) });
         }
         return false;
       }
@@ -503,7 +514,7 @@ function liveHtmlPairs(container, doc, specs, spanActive) {
 // "> " on every line, which the renderer would read as something else — those
 // stay as Markdown (styled) rather than be drawn wrong.
 //
-//   block: "table" | "math" | "html" | "diagram" | "image"
+//   block: "table" | "math" | "html" | "diagram" | "code" | "image"
 export function liveBlockSpecs({ doc, tree, ranges }) {
   const blocks = [];
   const top = tree.topNode;
@@ -514,7 +525,9 @@ export function liveBlockSpecs({ doc, tree, ranges }) {
     else if (node.name === "HTMLBlock") block = "html";
     else if (node.name === "FencedCode") {
       const info = liveChildren(node).find((c) => c.name === "CodeInfo");
-      if (info && LIVE_DIAGRAM_INFO_RE.test(doc.sliceString(info.from, info.to))) block = "diagram";
+      // A diagram is drawn; any other fence is drawn as reading draws code —
+      // coloured, with its language and Copy — until the caret goes in.
+      block = info && LIVE_DIAGRAM_INFO_RE.test(doc.sliceString(info.from, info.to)) ? "diagram" : "code";
     } else if (node.name === "Paragraph" && liveImageOnly(node, doc)) block = "image";
     if (!block) continue;
     const first = doc.lineAt(node.from);
@@ -540,4 +553,46 @@ function liveImageOnly(paragraph, doc) {
     pos = child.to;
   }
   return images > 0 && !doc.sliceString(pos, paragraph.to).trim();
+}
+
+// ── Code, coloured while it is being written ──────────────────────────────
+//
+// Off the caret a fence is drawn by the reading renderer (liveBlockSpecs);
+// on it the Markdown is shown, and its code is coloured with the same Prism
+// grammar reading uses, as marks over the text rather than a drawing of it.
+
+// The language a fence's info string names, in Prism's spelling ("py" →
+// "python"); "" when it names none — the DOM side then guesses from the code,
+// as reading does (liveGuessCodeLanguage).
+export function liveCodeLanguage(info) {
+  const word = String(info || "").trim().split(/[\s{]/)[0] || "";
+  return normalizeCodeLanguage(word.replace(/^\./, ""));
+}
+
+export function liveGuessCodeLanguage(code) {
+  return normalizeCodeLanguage(inferCodeLanguage(code));
+}
+
+// Prism's token stream for `code` (which starts at `from` in the document),
+// as mark specs: one per run of text that has a token type, classed the way
+// Prism classes its spans ("token keyword", "token string" …), so the same
+// colours apply. Nested tokens are flattened to their innermost run, carrying
+// every type on the way down — a `string` inside an `f-string` is both.
+export function liveCodeTokenSpecs(stream, from) {
+  const specs = [];
+  let pos = from;
+  const walk = (tokens, classes) => {
+    for (const token of tokens) {
+      if (typeof token === "string") {
+        if (classes.length && token.length) specs.push({ kind: "mark", from: pos, to: pos + token.length, cls: `token ${classes.join(" ")}` });
+        pos += token.length;
+        continue;
+      }
+      const own = [token.type, ...(Array.isArray(token.alias) ? token.alias : token.alias ? [token.alias] : [])];
+      const next = classes.concat(own.filter((c) => c && !classes.includes(c)));
+      walk(Array.isArray(token.content) ? token.content : [token.content], next);
+    }
+  };
+  walk(stream || [], []);
+  return specs;
 }
