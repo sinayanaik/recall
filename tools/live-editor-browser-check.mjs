@@ -342,6 +342,52 @@ try {
   await caretTo(3);
   live = await liveState();
   check("on the caret's line the ## shows again", live?.lines[0].text === "## A heading", JSON.stringify(live?.lines[0]));
+  // ◐ Notes → Headings reaches Live editing: the H sizes and the numbers.
+  await openEditor("live", "# One\n## 3.1 Two\n## Three\nbody text");
+  const headingLook = (patch) => page.evaluate(`async (patch) => {
+    const { settle } = window.__recall;
+    const style = await import("/src/ui/style-settings.js?v=__BUILD__");
+    const profile = style.detectStyleProfile();
+    style.setStyleProfileSettings(profile, { ...style.getStyleProfileSettings(profile), ...patch });
+    style.applyActiveStyleSettings({ force: true });
+    await settle(200);
+    const content = document.querySelector("#notesLive .cm-content");
+    const lines = [...content.querySelectorAll(".cm-line")];
+    const px = (node) => parseFloat(getComputedStyle(node).fontSize);
+    const drawn = (line) => {
+      const mark = line.querySelector(".heading-number-mark");
+      const before = mark ? getComputedStyle(mark, "::before").content : "none";
+      const typed = line.querySelector(".heading-typed-number");
+      return { before, typedShown: typed ? getComputedStyle(typed).display !== "none" : null };
+    };
+    return {
+      h1: px(lines[0]), h2: px(lines[1]), body: px(lines[3]),
+      one: drawn(lines[0]), two: drawn(lines[1]), three: drawn(lines[2])
+    };
+  }`, patch);
+  await caretTo(0);
+  await caretTo("# One\n## 3.1 Two\n## Three\nbody text".length);
+  let look = await headingLook({ headingNumbers: "on", notesHeadingH1Scale: "2", notesHeadingH2Scale: "1.5" });
+  check("Live: H1 size 2 draws a heading twice the text", Math.abs(look.h1 - 2 * look.body) < 0.6 && Math.abs(look.h2 - 1.5 * look.body) < 0.6, JSON.stringify(look));
+  check("Live: headings are numbered 1, 1.1, 1.2", /^"1\s/.test(look.one.before) && /^"1\.1\s/.test(look.two.before) && /^"1\.2\s/.test(look.three.before), JSON.stringify(look));
+  check("Live: a typed 3.1 is hidden while numbers show", look.two.typedShown === false, JSON.stringify(look.two));
+  await shot("live-heading-numbers");
+  look = await headingLook({ headingNumbers: "off" });
+  check("Live: Number headings off draws no numbers and shows the typed one", look.one.before === "none" && look.two.typedShown === true, JSON.stringify(look));
+  await headingLook({ headingNumbers: "on", notesHeadingH1Scale: "1.2", notesHeadingH2Scale: "1.12" });
+  const liveNumbers = () => page.evaluate(`() => [...document.querySelectorAll("#notesLive .heading-number-mark")].map((m) => m.dataset.headingNumber).join(" ")`);
+  await openEditor("live", "# One\n## Two\nbody");
+  await type(" more");
+  check("Live: typing prose keeps the numbers where they are", (await liveNumbers()) === "1 1.1", await liveNumbers());
+  await caretTo("# One\n".length);
+  await type("## Added");
+  await key("Enter");
+  await caretTo(0);
+  await settle(100);
+  const twoIs = await page.evaluate(`() => [...document.querySelectorAll("#notesLive .cm-line")].find((l) => l.textContent.endsWith("Two"))?.querySelector(".heading-number-mark")?.dataset.headingNumber || ""`);
+  check("Live: a heading written above another renumbers it", (await liveNumbers()) === "1 1.1 1.2" && twoIs === "1.2", `${await liveNumbers()} · Two is ${twoIs}`);
+
+  await openEditor("live", SAMPLE);
   await caretTo(SAMPLE.indexOf("| 1 |") + 2);
   live = await liveState();
   check("the caret in the table shows its Markdown", live?.tables === 0 && live.lines.some((l) => l.text === "| 1 | 2 |"), JSON.stringify(live?.blocks));

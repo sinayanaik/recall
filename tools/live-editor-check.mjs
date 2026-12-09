@@ -109,6 +109,36 @@ must("$x^2$ off the line is drawn as maths", w?.widget.tex === "x^2" && w.widget
 s = specs("so $x^2$ ok", 1);
 must("...and is its source on the line", !widget(s, "math") && mark(s, "cm-live-math-src"));
 
+// ── Section numbers (◐ Notes → Number headings) ───────────────────────────
+// The map live-decorations.js builds from the contents drawer's scan, written
+// out by hand: line start → { number, typedNumber }.
+{
+  const { headingNumbersForLevels, typedHeadingNumbers } = await load("src/notes/heading-numbers.js");
+  const numbered = (text, caret, rows) => {
+    const doc = Text.of(text.split("\n"));
+    const tree = parser.parse(text);
+    const numbers = headingNumbersForLevels(rows.map((r) => r.level));
+    const typed = typedHeadingNumbers(rows.map((r) => r.title));
+    const headings = new Map(rows.map((r, i) => [r.at, { number: numbers[i], typedNumber: typed[i] }]));
+    const ranges = caret >= 0 ? [{ from: caret, to: caret }] : [];
+    return { inline: liveSpecs({ doc, tree, ranges, headings }), text };
+  };
+  const numberWidgets = (x) => x.inline.filter((y) => y.kind === "widget" && y.widget.type === "heading-number");
+  const text = "# A\n## B\n## C\nx";
+  let n = numberWidgets(numbered(text, text.length, [{ level: 1, at: 0, title: "A" }, { level: 2, at: 4, title: "B" }, { level: 2, at: 9, title: "C" }]));
+  must("each heading gets its number, in order", n.map((y) => y.widget.number).join(" ") === "1 1.1 1.2", show(n));
+  must("...put in at its #s, over no text", n.every((y) => y.from === y.to && text[y.from] === "#"), show(n));
+  n = numberWidgets(numbered("Title\n===\n\nx", 12, [{ level: 1, at: 0, title: "Title" }]));
+  must("a setext heading is numbered too", n.length === 1 && n[0].from === 0 && n[0].widget.number === "1", show(n));
+  const typedText = "## 3.1 Methods\n## 3.2 Results\nx";
+  const rows = [{ level: 2, at: 0, title: "3.1 Methods" }, { level: 2, at: 15, title: "3.2 Results" }];
+  let t = numbered(typedText, typedText.length, rows);
+  must("off the caret's line a typed number is marked to hide", t.inline.some((y) => y.kind === "mark" && y.cls === "heading-typed-number" && typedText.slice(y.from, y.to) === "3.1 "), show(t.inline));
+  t = numbered(typedText, 4, rows);
+  must("...and on the caret's line it is left as typed", !t.inline.some((y) => y.kind === "mark" && y.cls === "heading-typed-number" && y.from < 15));
+  must("no numbers when none are given", !widget(specs("# A\n## B\nx", 9), "heading-number"));
+}
+
 // ── Lists, to-dos, quotes, callouts, rules ────────────────────────────────
 s = specs("- [ ] milk\n- [x] eggs\n- bread\n1. one\n\nx", 40);
 const boxes = s.inline.filter((x) => x.kind === "widget" && x.widget.type === "checkbox");
@@ -252,6 +282,10 @@ must("repeated letters do not overlap", show(markup.liveMinimalChange("aaa", "aa
     }
   }
   must("Live editing's lines and drawn blocks have no vertical margins", offenders.length === 0, offenders.join(" · "));
+  // ◐ Notes → Headings, H1–H6 size reaches the editor, not only reading.
+  const unsized = [1, 2, 3, 4, 5, 6].filter((level) =>
+    !new RegExp(`\\.notes-live \\.cm-live-h${level}\\s*\\{[^}]*font-size:\\s*calc\\(1em \\* var\\(--heading-h${level}-scale`).test(css));
+  must("each Live heading level is sized by its H size setting", unsized.length === 0, `unsized: h${unsized.join(", h")}`);
 }
 
 console.log(`\nlive-editor-check: ${ran} checks · ${failed} failed`);

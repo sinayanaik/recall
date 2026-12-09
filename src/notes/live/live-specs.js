@@ -24,7 +24,9 @@
 //   { kind: "code",   from, to, lang }                 a fence's code, to colour
 //
 // `widget` is { type, … } and says what to draw: bullet, checkbox, notelink,
-// math, image, callout-icon, hr. Nothing here builds HTML.
+// math, image, callout-icon, hr, heading-number. A widget whose `from` and
+// `to` are the same is put in at that point rather than over any text.
+// Nothing here builds HTML.
 
 import { parseCalloutMarker } from "../../render/callout-types.js?v=__BUILD__";
 import { inferCodeLanguage, normalizeCodeLanguage } from "../../render/code-language.js?v=__BUILD__";
@@ -158,7 +160,14 @@ function liveSkipSpaces(doc, pos, limit) {
 //   tree    the @lezer/markdown tree (live-language.js)
 //   ranges  the selection, [{from, to}]
 //   from/to the span to decorate (CodeMirror's visible ranges)
-export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length }) {
+//   headings  optional Map(line start → { number, typedNumber }) for the whole
+//           note, worked out the way the contents drawer works it out (see
+//           liveHeadingNumbers in live-decorations.js). Each heading in it gets
+//           its section number drawn in front of it — an empty widget the
+//           stylesheet draws only while ◐ Notes → Number headings is on — and,
+//           off the caret's line, a number typed into it is marked
+//           `heading-typed-number`, which the same setting hides.
+export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length, headings = null }) {
   const specs = [];
   const lineActive = new Map();
   const active = (pos) => {
@@ -180,6 +189,18 @@ export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length }) {
     if (b <= a) return;
     if (isActive) dim(a, b);
     else specs.push({ kind: "hide", from: a, to: b });
+  };
+  // The drawn number at `at` (where the heading's own text, or its #s, begin)
+  // and the typed one after `textFrom`, for the heading whose first line is
+  // `line`.
+  const headingNumber = (line, at, textFrom, isActive) => {
+    const entry = headings?.get(line.from);
+    if (!entry?.number) return;
+    specs.push({ kind: "widget", from: at, to: at, widget: { type: "heading-number", number: entry.number } });
+    const typed = entry.typedNumber || "";
+    if (!typed || isActive) return;
+    if (doc.sliceString(textFrom, Math.min(line.to, textFrom + typed.length)) !== typed) return;
+    specs.push({ kind: "mark", from: textFrom, to: textFrom + typed.length, cls: "heading-typed-number" });
   };
   const eachLine = (a, b, fn) => {
     let pos = a;
@@ -208,7 +229,9 @@ export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length }) {
         const line = doc.lineAt(ref.from);
         specs.push({ kind: "line", at: line.from, cls: `cm-live-heading cm-live-h${level}` });
         const isActive = active(ref.from);
-        liveChildren(node).filter((c) => c.name === "HeaderMark").forEach((child, index) => {
+        const headerMarks = liveChildren(node).filter((c) => c.name === "HeaderMark");
+        if (headerMarks[0]) headingNumber(line, headerMarks[0].from, liveSkipSpaces(doc, headerMarks[0].to, ref.to), isActive);
+        headerMarks.forEach((child, index) => {
           // The opening #s take the space after them; a closing run takes the
           // space before it.
           if (index === 0) {
@@ -227,6 +250,8 @@ export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length }) {
         const level = name.endsWith("1") ? 1 : 2;
         const marks = liveChildren(node).filter((c) => c.name === "HeaderMark");
         const underline = marks[marks.length - 1];
+        const textFrom = liveSkipSpaces(doc, ref.from, ref.to);
+        headingNumber(doc.lineAt(ref.from), textFrom, textFrom, spanActive(ref.from, ref.to));
         eachLine(ref.from, underline ? underline.from - 1 : ref.to, (line) => {
           specs.push({ kind: "line", at: line.from, cls: `cm-live-heading cm-live-h${level}` });
         });
