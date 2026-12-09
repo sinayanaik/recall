@@ -4,7 +4,14 @@
    same quotes, callouts, code and highlight tints — and the Markdown shown
    only on the caret's line, dimmed. Tables, diagrams, $$ maths and pictures
    are drawn by the reading renderer itself (.cm-live-block.rendered), so they
-   take the reading view's own rules. */
+   take the reading view's own rules.
+
+   No vertical MARGINS on the editor's lines or drawn blocks: CodeMirror
+   measures each one with getBoundingClientRect(), which leaves margins out,
+   so every margin put its picture of the page a few pixels behind the screen
+   and a click or a drag landed lines away from where it was pressed. Space
+   above or below is padding or a transparent border instead
+   (tools/live-editor-check.mjs keeps it so). */
 
 /* The Markdown text box stays open behind Live editing as its twin (see the
    bridge in live-editor.js), so it is taken out of sight rather than [hidden]:
@@ -100,7 +107,9 @@
 .notes-live .cm-live-heading {
   padding-top: 0.5em;
   padding-bottom: 0.15em;
-  margin-bottom: 0.25em;
+  /* The gap under the heading's rule: the rule is drawn at the padding's
+     bottom, so it stays where it was, and this counts in the line's height. */
+  border-bottom: 0.25em solid transparent;
   background-repeat: no-repeat;
   background-position: left bottom;
 }
@@ -329,7 +338,10 @@
 
 /* ── Blocks drawn by the reading renderer ─────────────────────────────── */
 .notes-live .cm-live-block {
-  margin: 0.4em 0;
+  /* Padding, not margin (see the top of this file); flow-root keeps a
+     drawing's own margins and the floated Zoom pill inside the measured box. */
+  display: flow-root;
+  padding-block: 0.4em;
   cursor: text;
   border-radius: 6px;
   white-space: normal;

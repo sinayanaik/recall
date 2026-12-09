@@ -67,6 +67,70 @@ export function createLiveDecorations(cm, hooks) {
   const redraw = StateEffect.define();
   const wantsRedraw = (tr) => tr.effects.some((effect) => effect.is(redraw));
 
+  // ── Holding still while the mouse is down ────────────────────────────────
+  //
+  // A press moves the caret, and the caret decides what shows as Markdown: the
+  // line pressed would show its marks and a table being written would fold
+  // back into a drawn table — at once, under the mouse, so a drag that went on
+  // from there was measured against a page that had moved since it started
+  // and ended lines away from the pointer. While the button is down, what is
+  // shown is decided by the selection from just before the press; when it
+  // comes up, by the one the press made. A plain click looks the same.
+  const livePress = StateEffect.define();
+  const pressChanged = (tr) => tr.effects.some((effect) => effect.is(livePress));
+  const pressField = StateField.define({
+    create: () => null,
+    update(held, tr) {
+      for (const effect of tr.effects) if (effect.is(livePress)) held = effect.value;
+      if (held && tr.docChanged) held = held.map((range) => range.map(tr.changes));
+      return held;
+    }
+  });
+  // The selection what is shown follows: the one from before the press while
+  // the mouse is held, the real one otherwise.
+  const revealRanges = (state) => state.field(pressField, false) || state.selection.ranges;
+
+  const pressHandlers = EditorView.domEventHandlers({
+    mousedown(event, view) {
+      if (event.button !== 0 || event.altKey) return false;
+      if (!view.state.field(pressField, false)) {
+        view.dispatch({ effects: livePress.of(view.state.selection.ranges) });
+      }
+      const win = view.dom.ownerDocument.defaultView || window;
+      const release = () => {
+        win.removeEventListener("mouseup", release, true);
+        win.removeEventListener("pointercancel", release, true);
+        win.removeEventListener("dragend", release, true);
+        win.removeEventListener("blur", release);
+        // After CodeMirror's own mouseup has set the selection the press made.
+        setTimeout(() => {
+          if (view.dom.isConnected && view.state.field(pressField, false)) view.dispatch({ effects: livePress.of(null) });
+        }, 0);
+      };
+      win.addEventListener("mouseup", release, true);
+      win.addEventListener("pointercancel", release, true);
+      // Dragging the selection away ends in dragend, with no mouseup.
+      win.addEventListener("dragend", release, true);
+      win.addEventListener("blur", release);
+      return false;
+    }
+  });
+
+  // CodeMirror watches its scroller's size, not the note's: a picture that
+  // loads, a diagram that finishes drawing or a font that arrives changes how
+  // tall the note is without it knowing, and until the next scroll a click is
+  // measured against the old heights. Any change in the content's size asks
+  // it to measure again.
+  const resizeWatch = ViewPlugin.fromClass(class {
+    constructor(view) {
+      this.observer = typeof ResizeObserver === "function" ? new ResizeObserver(() => view.requestMeasure()) : null;
+      this.observer?.observe(view.contentDOM);
+    }
+    destroy() {
+      this.observer?.disconnect();
+    }
+  });
+
   // A press on something drawn in place of text puts the caret into that
   // text, which shows it as Markdown again.
   function caretInto(view, dom, offset = 0) {
@@ -413,7 +477,7 @@ export function createLiveDecorations(cm, hooks) {
   function buildInline(view) {
     const { state } = view;
     const tree = syntaxTree(state);
-    const ranges = state.selection.ranges;
+    const ranges = revealRanges(state);
     const out = [];
     for (const visible of view.visibleRanges) {
       const specs = liveSpecs({ doc: state.doc, tree, ranges, from: visible.from, to: visible.to });
@@ -441,9 +505,11 @@ export function createLiveDecorations(cm, hooks) {
       this.decorations = buildInline(view);
     }
     update(update) {
-      if (update.docChanged || update.viewportChanged || update.selectionSet
+      // While the mouse is held a moved selection changes nothing shown.
+      const selectionShows = update.selectionSet && !update.state.field(pressField, false);
+      if (update.docChanged || update.viewportChanged || selectionShows
           || syntaxTree(update.state) !== syntaxTree(update.startState)
-          || update.transactions.some(wantsRedraw)) {
+          || update.transactions.some((tr) => wantsRedraw(tr) || pressChanged(tr))) {
         this.decorations = buildInline(update.view);
       }
     }
@@ -452,7 +518,7 @@ export function createLiveDecorations(cm, hooks) {
   function buildBlocks(state) {
     const tree = syntaxTree(state);
     const out = [];
-    for (const spec of liveBlockSpecs({ doc: state.doc, tree, ranges: state.selection.ranges })) {
+    for (const spec of liveBlockSpecs({ doc: state.doc, tree, ranges: revealRanges(state) })) {
       const lines = state.doc.lineAt(spec.to).number - state.doc.lineAt(spec.from).number + 1;
       out.push(Decoration.replace({ widget: new LiveBlockWidget(spec.source, spec.block, lines), block: true }).range(spec.from, spec.to));
     }
@@ -462,7 +528,9 @@ export function createLiveDecorations(cm, hooks) {
   const blockField = StateField.define({
     create: buildBlocks,
     update(value, tr) {
-      if (tr.docChanged || tr.selection || syntaxTree(tr.state) !== syntaxTree(tr.startState) || wantsRedraw(tr)) return buildBlocks(tr.state);
+      const selectionShows = tr.selection && !tr.state.field(pressField, false);
+      if (tr.docChanged || selectionShows || syntaxTree(tr.state) !== syntaxTree(tr.startState)
+          || wantsRedraw(tr) || pressChanged(tr)) return buildBlocks(tr.state);
       return value;
     },
     provide: (field) => EditorView.decorations.from(field)
@@ -483,7 +551,7 @@ export function createLiveDecorations(cm, hooks) {
     }
   });
 
-  const extensions = [inlinePlugin, blockField, linkClicks];
+  const extensions = [pressField, pressHandlers, resizeWatch, inlinePlugin, blockField, linkClicks];
   extensions.redrawEffect = redraw;
   return extensions;
 }

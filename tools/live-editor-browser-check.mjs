@@ -411,12 +411,21 @@ try {
   // reading, kept, changed from the ✎ on its row — and every callout of that
   // kind already written takes the change — then deleted.
   async function click(selector) {
-    const box = await page.evaluate(`(selector) => {
+    const where = () => page.evaluate(`(selector) => {
       const node = document.querySelector(selector);
       if (!node) return null;
       const r = node.getBoundingClientRect();
       return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
     }`, selector);
+    // Wait for it to stop moving: a form that has just opened re-centres when
+    // its preview is drawn, and a press aimed before that lands beside it.
+    let box = await where();
+    for (let i = 0; box && i < 30; i += 1) {
+      await settle(60);
+      const again = await where();
+      if (again && again.x === box.x && again.y === box.y) break;
+      box = again;
+    }
     if (!box) return false;
     for (const type of ["mousePressed", "mouseReleased"]) {
       await page.call("Input.dispatchMouseEvent", { type, x: box.x, y: box.y, button: "left", clickCount: 1 });
@@ -675,6 +684,99 @@ try {
   await key("Escape");
   prefilled = await mermaidForm();
   check("Escape closes it, writes nothing, and leaves the editor open", !prefilled.open && (await editorText()) === "" && (await page.evaluate(`() => window.__recall.api.isNotesEditing()`)), JSON.stringify(await editorText()));
+
+  // ── Clicks land where pressed ────────────────────────────────────────────
+  // CodeMirror finds the text under the mouse from its own picture of how tall
+  // each line is. A margin on a heading or a drawn block left that picture
+  // behind the screen, a little more after each one, so a click went lines
+  // above where it was pressed; and a press that folded a table being written
+  // moved the page under a drag. Both are checked against the text that was
+  // actually under the pointer when the button went down.
+  const CLICKS = [
+    "# One", "", "first words", "", "## Two", "", "- a", "- b", "",
+    "| a | b |", "|---|---|", "| 1 | x |", "| 2 | y |", "",
+    "alpha line here", "", "beta line here", "", "```js", "const v = 1;", "```", "",
+    "gamma line here", "", "$$", "x^2", "$$", "", "### Three", "", "delta line here", "",
+    "> [!tip] Title", "> body", "", "epsilon line here"
+  ].join("\n");
+  // Where a word is on screen, and its offset in the note.
+  const wordAt = (word) => page.evaluate(`async (word) => {
+    const { liveNotesEditor } = await import("/src/notes/notes-editor.js?v=__BUILD__");
+    const view = liveNotesEditor()?.view;
+    if (!view) return null;
+    for (const line of view.contentDOM.querySelectorAll(".cm-line")) {
+      const walker = document.createTreeWalker(line, NodeFilter.SHOW_TEXT);
+      for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+        const i = text.data.indexOf(word);
+        if (i < 0) continue;
+        // Scrolled to, if it is out of sight: a click after a scroll is checked too.
+        const box = view.scrollDOM.getBoundingClientRect();
+        const lineBox = line.getBoundingClientRect();
+        if (lineBox.top < box.top + 40 || lineBox.bottom > box.bottom - 40) {
+          line.scrollIntoView({ block: "center" });
+          for (let f = 0; f < 4; f += 1) await new Promise((r) => requestAnimationFrame(r));
+        }
+        const range = document.createRange();
+        range.setStart(text, i + 1);
+        range.setEnd(text, i + 2);
+        const r = range.getBoundingClientRect();
+        const x = r.left + 1;
+        const y = (r.top + r.bottom) / 2;
+        return { x, y, pos: view.posAtDOM(text, i + 1), coords: view.posAtCoords({ x, y }) };
+      }
+    }
+    return null;
+  }`, word);
+  const liveSelection = () => page.evaluate(`async () => {
+    const { liveNotesEditor } = await import("/src/notes/notes-editor.js?v=__BUILD__");
+    const main = liveNotesEditor().view.state.selection.main;
+    return { anchor: main.anchor, head: main.head };
+  }`);
+  const mouse = (type, at) => page.call("Input.dispatchMouseEvent", { type, x: at.x, y: at.y, button: "left", buttons: type === "mouseReleased" ? 0 : 1, clickCount: 1 });
+
+  await openEditor("live", CLICKS);
+  // From the top, so every word is on screen and none is under the toolbar.
+  await caretTo(0);
+  await page.evaluate(`() => { document.querySelector("#notesLive .cm-scroller").scrollTop = 0; }`);
+  await settle(400);
+  const words = ["first", "alpha", "beta", "gamma", "Three", "delta", "epsilon"];
+  const measured = [];
+  for (const word of words) measured.push({ word, ...(await wordAt(word)) });
+  check("Live: every line's text is found where it is drawn, below headings and drawn blocks",
+    measured.every((m) => m.pos != null && m.coords === m.pos), JSON.stringify(measured.filter((m) => m.coords !== m.pos)));
+  const clicked = [];
+  for (const word of words) {
+    const at = await wordAt(word);
+    await mouse("mousePressed", at);
+    await mouse("mouseReleased", at);
+    await settle(150);
+    clicked.push({ word, want: at.pos, got: (await liveSelection()).head });
+  }
+  check("Live: a click puts the caret on the letter pressed", clicked.every((c) => c.got === c.want), JSON.stringify(clicked.filter((c) => c.got !== c.want)));
+  const heading = await wordAt("Three");
+  await mouse("mousePressed", heading);
+  await mouse("mouseReleased", heading);
+  await settle(200);
+  const shown = await liveState();
+  check("...and the line pressed shows its Markdown once the button is up", shown?.lines.some((l) => l.text === "### Three"), JSON.stringify(shown?.lines.filter((l) => /Three/.test(l.text))));
+
+  // The caret in the table, so its Markdown shows: a drag from below it must
+  // end where the mouse is, though the press folds the table up again.
+  await caretTo(CLICKS.indexOf("| 1 |") + 2);
+  await settle(200);
+  const from = await wordAt("alpha");
+  const to = await wordAt("gamma");
+  await mouse("mousePressed", from);
+  for (let step = 1; step <= 8; step += 1) {
+    await page.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: from.x + (to.x - from.x) * step / 8, y: from.y + (to.y - from.y) * step / 8, button: "left", buttons: 1 });
+    await settle(20);
+  }
+  await mouse("mouseReleased", to);
+  await settle(200);
+  const dragged = await liveSelection();
+  check("Live: a drag past a table being written selects from the press to the pointer", dragged.anchor === from.pos && dragged.head === to.pos, JSON.stringify({ dragged, from: from.pos, to: to.pos }));
+  const folded = await liveState();
+  check("...and the table is drawn again once the button is up", folded?.tables === 1, JSON.stringify(folded?.blocks));
 
   // ── When CodeMirror cannot load ──────────────────────────────────────────
   // A fresh page with the vendored editor blocked: ✎ still opens an editor —
