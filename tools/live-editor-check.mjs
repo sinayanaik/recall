@@ -228,5 +228,31 @@ must("nothing to change is null", markup.liveMinimalChange("same", "same") === n
 must("a deletion at the end", show(markup.liveMinimalChange("abc", "ab")) === show({ from: 2, to: 3, insert: "" }));
 must("repeated letters do not overlap", show(markup.liveMinimalChange("aaa", "aaaa")) === show({ from: 3, to: 3, insert: "a" }));
 
+// ── No margins on the editor's lines and blocks ──────────────────────────
+// CodeMirror measures each line and block with getBoundingClientRect(), which
+// leaves margins out; a vertical margin on one puts every click below it that
+// much off (styles/b2-notes-live.css says why). Rules for what is INSIDE a
+// drawn block, or inside a line's own spans, are not lines and may have them.
+{
+  const { readFileSync } = await import("node:fs");
+  const css = readFileSync(path.join(ROOT, "styles/b2-notes-live.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const LINE_LEVEL = /\.cm-(?:line|live-heading|live-h[1-6]|live-block|live-quote|live-callout|live-callout-head|live-codeblock(?:-first|-last)?|live-hr|live-collapsed)(?![\w-])/;
+  const offenders = [];
+  for (const [, selectors, body] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const margin = body.match(/(?:^|;|\s)margin(?:-top|-bottom|-block(?:-start|-end)?)?\s*:\s*([^;]+)/);
+    if (!margin) continue;
+    const value = margin[1].trim();
+    for (const selector of selectors.split(",").map((s) => s.trim()).filter(Boolean)) {
+      // The last compound part is what the rule styles.
+      const last = selector.split(/\s+|>|\+|~/).filter(Boolean).pop() || "";
+      if (!LINE_LEVEL.test(last)) continue;
+      // `margin: 0 auto`-style shorthands with no vertical part are fine.
+      const vertical = margin[0].includes("margin:") ? value.split(/\s+/).filter((_, i, all) => i === 0 || (all.length >= 3 && i === 2)) : [value];
+      if (vertical.some((v) => !/^0(?:px|em|rem)?$/.test(v))) offenders.push(`${selector} { ${margin[0].trim()} }`);
+    }
+  }
+  must("Live editing's lines and drawn blocks have no vertical margins", offenders.length === 0, offenders.join(" · "));
+}
+
 console.log(`\nlive-editor-check: ${ran} checks · ${failed} failed`);
 process.exit(failed ? 1 : 0);
