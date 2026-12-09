@@ -131,16 +131,18 @@ must("a count is kept in range", m.parseMermaidArgs("seq 99").count === m.MERMAI
 must("stand-in names run A…Z, then AA", m.mermaidIds(28).slice(24).join() === "Y,Z,AA,AB" && m.mermaidIds(3).join() === "A,B,C");
 {
   const place = (kind, count, direction) => m.placeMarkers(m.mermaidMarkdown({ kind, count, direction }));
+  const atEnd = (placed) => placed.selStart === placed.selEnd && placed.selStart === placed.text.length - "\n```".length;
   const flow = place("flowchart", 3, "LR");
-  must("a flowchart: its direction, a chain of boxes, the first label selected",
-    flow.text === "```mermaid\nflowchart LR\n  A[A] --> B[B]\n  B --> C[C]\n```" && flow.text.slice(flow.selStart, flow.selEnd) === "A", show(flow));
+  must("a flowchart: its direction and three separate boxes, the caret after the last",
+    flow.text === "```mermaid\nflowchart LR\n  A[A]\n  B[B]\n  C[C]\n```" && atEnd(flow), show(flow));
   const seq = place("sequence", 3);
-  must("a sequence: a participant each, a message between each pair",
-    seq.text === "```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>B: message\n  B->>C: message\n```" && seq.text.slice(seq.selStart, seq.selEnd) === "message", show(seq));
+  must("a sequence: a participant each, no messages", seq.text === "```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n```" && atEnd(seq), show(seq));
   const cls = place("class", 2);
-  must("a class diagram: each class and a link", cls.text === "```mermaid\nclassDiagram\n  class A\n  class B\n  A --> B : uses\n```", show(cls));
+  must("a class diagram: each class, no links", cls.text === "```mermaid\nclassDiagram\n  class A\n  class B\n```" && atEnd(cls), show(cls));
   const state = place("state", 2);
-  must("a state diagram: start, each state, end", state.text === "```mermaid\nstateDiagram-v2\n  [*] --> A\n  A --> B\n  B --> [*]\n```", show(state));
+  must("a state diagram: each state, no transitions", state.text === "```mermaid\nstateDiagram-v2\n  A\n  B\n```" && atEnd(state), show(state));
+  const all = m.MERMAID_KINDS.flatMap((kind) => [1, 6].map((count) => place(kind.id, count).text));
+  must("nothing is joined to anything, whatever the kind", all.every((text) => !/-->|->>|\[\*\]|--|\.\./.test(text.replace(/^```.*$/gm, ""))), show(all));
   const one = ["flowchart", "sequence", "class", "state"].map((kind) => place(kind, 1).text);
   must("one box is still a diagram", one.every((text) => text.includes(" A") && !text.includes("B")), show(one));
   const previews = m.MERMAID_KINDS.flatMap((kind) => [1, 4].map((count) => m.mermaidMarkdown({ kind: kind.id, count }, { marks: false })));

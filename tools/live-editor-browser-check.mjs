@@ -653,18 +653,19 @@ try {
     check(`${tag}: /mermaid offers Mermaid diagram…`, menu.open && menu.active === "Mermaid diagram…", JSON.stringify(menu));
     await key("Enter");
     let mf = await mermaidForm();
-    check(`${tag}: it opens the diagram form, a flowchart of 3 to start`, mf.open && mf.kind === "flowchart" && mf.count === "3" && mf.direction === "TD" && mf.markdown.includes("A[A] --> B[B]"), JSON.stringify(mf));
+    check(`${tag}: it opens the diagram form: 3 separate flowchart boxes to start`, mf.open && mf.kind === "flowchart" && mf.count === "3" && mf.direction === "TD" && mf.markdown === "\u0060\u0060\u0060mermaid\nflowchart TD\n  A[A]\n  B[B]\n  C[C]\n\u0060\u0060\u0060", JSON.stringify(mf));
     if (mode === "source") await shot("mermaid-form");
     await click("#mermaidBuilderModal [data-mermaid-kind=sequence]");
     await setCount(4);
     mf = await mermaidForm();
-    check(`${tag}: choosing Sequence and 4 changes what it will write`, mf.kind === "sequence" && mf.direction === "" && mf.label === "How many participants" && mf.markdown.includes("participant D") && mf.markdown.includes("C->>D: message"), JSON.stringify(mf));
+    check(`${tag}: choosing Sequence and 4 changes what it will write`, mf.kind === "sequence" && mf.direction === "" && mf.label === "How many participants" && mf.markdown.includes("participant D") && !mf.markdown.includes("->>"), JSON.stringify(mf));
     await click("#mermaidBuilderModal [data-mermaid-action=insert]");
     mf = await mermaidForm();
     const written = await editorText();
-    check(`${tag}: Insert writes it on the line, with A to D`, !mf.open && written === "Before\n\n```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n  participant D\n  A->>B: message\n  B->>C: message\n  C->>D: message\n```", JSON.stringify(written));
-    const selected = await page.evaluate(`() => { const ta = document.getElementById("notesEdit"); return ta.value.slice(ta.selectionStart, ta.selectionEnd); }`);
-    check(`${tag}: ...with the first message selected to type over`, selected === "message", JSON.stringify(selected));
+    check(`${tag}: Insert writes it on the line: A to D, not connected`, !mf.open && written === "Before\n\n```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n  participant D\n```", JSON.stringify(written));
+    const caretAt = await page.evaluate(`() => { const ta = document.getElementById("notesEdit"); return [ta.selectionStart, ta.selectionEnd]; }`);
+    const afterLast = written.indexOf("participant D") + "participant D".length;
+    check(`${tag}: ...with the caret after the last one, to start joining them`, caretAt[0] === afterLast && caretAt[1] === afterLast, JSON.stringify({ caretAt, afterLast }));
   }
   await openEditor("live", "");
   await type("/mermaid flow lr 5");

@@ -1,7 +1,8 @@
 // The form "/mermaid" opens in the Notes editor: which kind of diagram, how
 // many boxes (or participants, classes, states), and for a flowchart which way
-// it runs. It draws the diagram as it will look, and Insert writes it with
-// stand-in names A, B, C … to rename. The text it writes is
+// it runs. It draws the diagram as it will look, and Insert writes that many
+// separate boxes with stand-in names A, B, C … — joined to nothing, for the
+// reader to connect and rename. The text it writes is
 // mermaidMarkdown in src/notes/slash-commands.js; "/mermaid seq 5" arrives
 // here already filled in (parseMermaidArgs).
 //
@@ -58,7 +59,7 @@ function buildMermaidBuilder() {
             min="${MERMAID_COUNT_MIN}" max="${MERMAID_COUNT_MAX}" step="1" inputmode="numeric">
         </label>
         <div class="mermaid-builder-field" data-mermaid-direction-field>
-          <span class="frame-card-label" id="mermaidBuilderDirectionLabel">Direction</span>
+          <span class="frame-card-label" id="mermaidBuilderDirectionLabel">Arrows will run</span>
           <div class="mermaid-builder-chips" role="group" aria-labelledby="mermaidBuilderDirectionLabel">${directions}</div>
         </div>
       </div>
