@@ -24,7 +24,7 @@ const { Text } = await import("@codemirror/state");
 const { liveMarkdownParser } = await load("src/notes/live/live-language.js");
 const specsMod = await load("src/notes/live/live-specs.js");
 const markup = await load("src/notes/live/live-markup.js");
-const { liveSpecs, liveBlockSpecs, liveSafeStyle } = specsMod;
+const { liveSpecs, liveBlockSpecs, liveSafeStyle, liveCodeLanguage, liveCodeTokenSpecs } = specsMod;
 
 let ran = 0;
 let failed = 0;
@@ -135,6 +135,27 @@ s = specs("a\n\n---\n\nb", 0);
 must("a rule is drawn as a line", lineCls(s, "cm-live-hr").length === 1 && hidden(s, "---"));
 s = specs("```js\nlet a = 1;\n```\n\nx", 22);
 must("a code block's lines are styled, its fences dimmed", lineCls(s, "cm-live-codeblock").length === 3 && dimmed(s, "```"));
+must("...and its code is handed over to colour, with its language", show(s.inline.filter((x) => x.kind === "code").map((x) => [s.text.slice(x.from, x.to), x.lang])) === show([["let a = 1;", "javascript"]]));
+s = specs("```py\nSPEED = 1.5  # rad/s\n```\n\nx", 32);
+must("```py is Python", s.inline.find((x) => x.kind === "code")?.lang === "python");
+must("a code block off the caret is drawn whole", s.blocks.length === 1 && s.blocks[0].block === "code" && s.blocks[0].source === "```py\nSPEED = 1.5  # rad/s\n```", show(s.blocks));
+s = specs("```py\nSPEED = 1.5  # rad/s\n```\n\nx", 8);
+must("the caret in it shows its Markdown", s.blocks.length === 0 && lineCls(s, "cm-live-codeblock").length === 3);
+s = specs("```\nplain\n```\n\nx", 6);
+must("a bare fence has no language (it is guessed when drawn)", s.inline.find((x) => x.kind === "code")?.lang === "");
+s = specs("```mermaid\nflowchart LR\nA-->B\n```", 12);
+must("a diagram's fence is not code to colour", !s.inline.some((x) => x.kind === "code"));
+must("language names read as Prism spells them", liveCodeLanguage("py") === "python" && liveCodeLanguage("TS title=x") === "typescript" && liveCodeLanguage("") === "" && liveCodeLanguage("rust{1,3}") === "rust");
+{
+  // Prism's shape: strings and tokens, tokens nesting other tokens.
+  const tok = (type, content, alias) => ({ type, content, alias });
+  const stream = ["x = ", tok("string", [tok("punctuation", '"'), "hi", tok("punctuation", '"')]), " ", tok("comment", "# c", "note")];
+  const marks = liveCodeTokenSpecs(stream, 100);
+  const code = 'x = "hi" # c';
+  must("Prism's tokens become marks at their offsets", show(marks.map((m) => [code.slice(m.from - 100, m.to - 100), m.cls])) === show([
+    ['"', "token string punctuation"], ["hi", "token string"], ['"', "token string punctuation"], ["# c", "token comment note"]
+  ]), show(marks));
+}
 
 // ── Inline HTML Recall writes ─────────────────────────────────────────────
 s = specs('a <mark data-color="green">hi</mark> b\n\nx', 40);
@@ -158,7 +179,9 @@ must("the caret in it shows its Markdown", s.blocks.length === 0 && lineCls(s, "
 s = specs("x\n\n| a |\n|---|\n| 1 |", 18);
 must("the caret at its very end counts as in it", s.blocks.length === 0);
 s = specs("```mermaid\nflowchart LR\nA-->B\n```\n\n```js\nx\n```\n\nz", 40);
-must("a mermaid fence is a block, a js fence is not", s.blocks.length === 1 && s.blocks[0].block === "diagram", show(s.blocks));
+must("a mermaid fence is a diagram; a js fence with the caret in it is not drawn", s.blocks.length === 1 && s.blocks[0].block === "diagram", show(s.blocks));
+s = specs("```mermaid\nflowchart LR\nA-->B\n```\n\n```js\nx\n```\n\nz", 50);
+must("...and off the caret the js fence is drawn as code", s.blocks.map((b) => b.block).join() === "diagram,code", show(s.blocks));
 s = specs("$$\nx^2\n$$\n\n<div>hi</div>\n\nz", 28);
 must("$$ maths and HTML blocks are blocks", s.blocks.map((b) => b.block).join() === "math,html", show(s.blocks));
 s = specs("![a](recall-img:1)\n\ntext ![b](u.png) more\n\nz", 50);

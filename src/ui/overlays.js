@@ -96,6 +96,8 @@ export function anyModalOpen() {
     document.getElementById("pdfMarginsModal")?.hidden === false ||
     // New callout… in the / menu (src/notes/callout-editor.js), the same way.
     document.getElementById("calloutEditorModal")?.hidden === false ||
+    // Mermaid diagram… in the / menu (src/notes/mermaid-builder.js), the same way.
+    document.getElementById("mermaidBuilderModal")?.hidden === false ||
     (el.stylePanel && !el.stylePanel.hidden) ||
     (el.storagePanel && !el.storagePanel.hidden) ||
     (el.bucketPanel && !el.bucketPanel.hidden) ||

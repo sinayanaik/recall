@@ -525,6 +525,156 @@ try {
   check("...and it is gone from the menu", !menu.open || !menu.rows.includes("Recipe callout"), JSON.stringify(menu));
   await page.evaluate(`() => localStorage.removeItem("recall:callout-types-v1")`);
 
+  // ── Code blocks in Live editing ──────────────────────────────────────────
+  // Off the caret a fence is drawn as reading draws it — Prism's colours, its
+  // language, Copy, no ``` lines; a press on a line of it puts the caret on
+  // that line, and the Markdown keeps its colours while it is written.
+  const CODE = "Intro\n\n```py\nSPEED = 1.5  # rad/s\nLINE_SPEED = 0.15\n```\n\nEnd";
+  await openEditor("live", CODE);
+  const codeState = () => page.evaluate(`() => {
+    const content = document.querySelector("#notesLive .cm-content");
+    const block = content?.querySelector(".cm-live-block-code");
+    return {
+      drawn: Boolean(block),
+      tokens: block ? [...block.querySelectorAll("code .token")].map((t) => t.className.replace(/^token /, "") + ":" + t.textContent) : [],
+      copy: Boolean(block?.querySelector(".code-copy-btn")),
+      fenceShown: [...content.querySelectorAll(".cm-line")].some((line) => line.textContent.includes("\u0060\u0060\u0060")),
+      codeLines: [...content.querySelectorAll(".cm-line.cm-live-codeblock")].map((line) => ({ text: line.textContent, tokens: line.querySelectorAll(".token").length })),
+      caret: document.getElementById("notesEdit").selectionStart
+    };
+  }`);
+  let code = await codeState();
+  check("Live: a code block off the caret is drawn as reading draws it", code.drawn && code.copy && !code.fenceShown && code.tokens.some((t) => t.startsWith("comment") && t.includes("rad/s")) && code.tokens.some((t) => t.includes("1.5")), JSON.stringify(code));
+  await shot("live-code-drawn");
+  const lineBox = await page.evaluate(`() => {
+    const block = document.querySelector("#notesLive .cm-live-block-code code");
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const at = node.data.indexOf("LINE_SPEED");
+      if (at < 0) continue;
+      const range = document.createRange();
+      range.setStart(node, at + 4);
+      range.setEnd(node, at + 5);
+      const r = range.getBoundingClientRect();
+      return { x: r.left + 1, y: r.top + r.height / 2 };
+    }
+    return null;
+  }`);
+  if (lineBox) {
+    for (const type of ["mousePressed", "mouseReleased"]) {
+      await page.call("Input.dispatchMouseEvent", { type, x: lineBox.x, y: lineBox.y, button: "left", clickCount: 1 });
+    }
+    await settle(400);
+  }
+  code = await codeState();
+  const lineStartAt = CODE.indexOf("LINE_SPEED");
+  check("a press on a line of it puts the caret on that line", Boolean(lineBox) && !code.drawn && code.caret >= lineStartAt + 3 && code.caret <= lineStartAt + 6, JSON.stringify({ lineBox, caret: code.caret, want: lineStartAt + 4 }));
+  check("...and the code keeps its colours while it is written", code.codeLines.length === 4 && code.codeLines.filter((line) => line.tokens > 0).length >= 2, JSON.stringify(code.codeLines));
+  await shot("live-code-editing");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  await key("ArrowDown");
+  code = await codeState();
+  check("...and drawn again once the caret leaves", code.drawn, JSON.stringify(code));
+
+  // ── Pictures in Live editing: the grip and the delete button ────────────
+  const PIC = "Top\n\n![pic](icons/icon-192.png)\n\nEnd";
+  await openEditor("live", PIC);
+  const picState = () => page.evaluate(`() => {
+    const shell = document.querySelector("#notesLive .cm-live-block .diagram-shell");
+    const img = shell?.querySelector("img");
+    const grip = shell?.querySelector(".notes-img-resize-handle");
+    const r = grip?.getBoundingClientRect();
+    const ir = img?.getBoundingClientRect();
+    const sr = shell?.getBoundingClientRect();
+    return {
+      shell: Boolean(shell),
+      grip: r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null,
+      remove: Boolean(shell?.querySelector(".notes-img-delete-btn")),
+      width: ir ? Math.round(ir.width) : 0,
+      // As in reading: the frame's bottom-right corner, hugging the picture.
+      gripOnPicture: Boolean(r && sr && ir && Math.abs(r.right - sr.right) < 8 && Math.abs(r.bottom - sr.bottom) < 8 && sr.width - ir.width < 30),
+      text: document.getElementById("notesEdit").value,
+      caret: document.getElementById("notesEdit").selectionStart
+    };
+  }`);
+  let pic = null;
+  for (let i = 0; i < 30; i += 1) {
+    pic = await picState();
+    if (pic.grip && pic.width) break;
+    await settle(100);
+  }
+  check("Live: a picture has reading's grip and delete button, on its frame's corner", pic.grip && pic.remove && pic.gripOnPicture, JSON.stringify(pic));
+  await shot("live-picture");
+  if (pic.grip) {
+    const { x, y } = pic.grip;
+    await page.call("Input.dispatchMouseEvent", { type: "mousePressed", x, y, button: "left", buttons: 1, clickCount: 1 });
+    for (let step = 1; step <= 6; step += 1) {
+      await page.call("Input.dispatchMouseEvent", { type: "mouseMoved", x: x - step * 12, y: y - step * 12, button: "left", buttons: 1 });
+      await settle(30);
+    }
+    await page.call("Input.dispatchMouseEvent", { type: "mouseReleased", x: x - 72, y: y - 72, button: "left", buttons: 0, clickCount: 1 });
+    await settle(500);
+  }
+  const resized = await picState();
+  const widthWritten = /<img [^>]*src="icons\/icon-192\.png"[^>]*--notes-img-w:(\d+)px/.exec(resized.text);
+  check("dragging the grip writes the width into the note", Boolean(widthWritten) && Number(widthWritten[1]) < pic.width && resized.text.startsWith("Top\n\n<img ") && resized.text.endsWith("\n\nEnd"), JSON.stringify({ before: pic.width, text: resized.text }));
+  check("...and the picture is drawn at that width, the caret not moved into it", resized.shell && widthWritten && Math.abs(resized.width - Number(widthWritten[1])) <= 2 && resized.caret === resized.text.length, JSON.stringify(resized));
+  await shot("live-picture-resized");
+  await click("#notesLive .cm-live-block .notes-img-delete-btn");
+  await settle(300);
+  check("the delete button takes the picture out of the note", !(await editorText()).includes("icon-192"), JSON.stringify(await editorText()));
+
+  // ── Mermaid diagram… from the / menu ────────────────────────────────────
+  const mermaidForm = () => page.evaluate(`() => {
+    const form = document.getElementById("mermaidBuilderModal");
+    if (!form || form.hidden) return { open: false };
+    return {
+      open: true,
+      kind: form.querySelector("[data-mermaid-kind][aria-pressed=true]")?.dataset.mermaidKind || "",
+      count: form.querySelector("[data-mermaid-field=count]").value,
+      direction: form.querySelector("[data-mermaid-direction-field]").hidden ? "" : (form.querySelector("[data-mermaid-direction][aria-pressed=true]")?.dataset.mermaidDirection || ""),
+      label: form.querySelector("[data-mermaid-count-label]").textContent,
+      markdown: form.querySelector("[data-mermaid-markdown]").textContent,
+      modal: window.__recall.api.anyModalOpen ? window.__recall.api.anyModalOpen() : null
+    };
+  }`);
+  const setCount = (n) => page.evaluate(`(n) => {
+    const input = document.querySelector("#mermaidBuilderModal [data-mermaid-field=count]");
+    input.value = String(n);
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  }`, n);
+  for (const mode of ["source", "live"]) {
+    const tag = mode === "live" ? "Live" : "Source";
+    await openEditor(mode, "Before\n\n");
+    await caretTo(8);
+    await type("/mermaid");
+    menu = await menuState();
+    check(`${tag}: /mermaid offers Mermaid diagram…`, menu.open && menu.active === "Mermaid diagram…", JSON.stringify(menu));
+    await key("Enter");
+    let mf = await mermaidForm();
+    check(`${tag}: it opens the diagram form, a flowchart of 3 to start`, mf.open && mf.kind === "flowchart" && mf.count === "3" && mf.direction === "TD" && mf.markdown.includes("A[A] --> B[B]"), JSON.stringify(mf));
+    if (mode === "source") await shot("mermaid-form");
+    await click("#mermaidBuilderModal [data-mermaid-kind=sequence]");
+    await setCount(4);
+    mf = await mermaidForm();
+    check(`${tag}: choosing Sequence and 4 changes what it will write`, mf.kind === "sequence" && mf.direction === "" && mf.label === "How many participants" && mf.markdown.includes("participant D") && mf.markdown.includes("C->>D: message"), JSON.stringify(mf));
+    await click("#mermaidBuilderModal [data-mermaid-action=insert]");
+    mf = await mermaidForm();
+    const written = await editorText();
+    check(`${tag}: Insert writes it on the line, with A to D`, !mf.open && written === "Before\n\n```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n  participant D\n  A->>B: message\n  B->>C: message\n  C->>D: message\n```", JSON.stringify(written));
+    const selected = await page.evaluate(`() => { const ta = document.getElementById("notesEdit"); return ta.value.slice(ta.selectionStart, ta.selectionEnd); }`);
+    check(`${tag}: ...with the first message selected to type over`, selected === "message", JSON.stringify(selected));
+  }
+  await openEditor("live", "");
+  await type("/mermaid flow lr 5");
+  await key("Enter");
+  let prefilled = await mermaidForm();
+  check("/mermaid flow lr 5 fills the form in", prefilled.open && prefilled.kind === "flowchart" && prefilled.count === "5" && prefilled.direction === "LR", JSON.stringify(prefilled));
+  await key("Escape");
+  prefilled = await mermaidForm();
+  check("Escape closes it, writes nothing, and leaves the editor open", !prefilled.open && (await editorText()) === "" && (await page.evaluate(`() => window.__recall.api.isNotesEditing()`)), JSON.stringify(await editorText()));
+
   // ── When CodeMirror cannot load ──────────────────────────────────────────
   // A fresh page with the vendored editor blocked: ✎ still opens an editor —
   // the text box — and says why.

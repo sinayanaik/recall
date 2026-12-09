@@ -122,7 +122,32 @@ must("/code alone has no language", r?.value === "```\n\n```", show(r));
 r = run("/math");
 must("/math is a maths block", r?.id === "math-block" && r.value === "$$\n\n$$" && r.selStart === 3, show(r));
 r = run("/mermaid");
-must("a mermaid starter, its flow selected", r?.value.startsWith("```mermaid\nflowchart LR") && r.selected === "A[Start] --> B[End]", show(r));
+must("/mermaid opens the diagram form, the /mermaid taken out", r?.action === "mermaid-new" && r.value === "", show(r));
+r = run("/mermaid seq 5");
+must("...and takes a kind and a count", r?.action === "mermaid-new" && top("/mermaid seq 5").row.rest === "seq 5");
+must("the row says what it will make", m.describeMermaidArgs("seq 5") === "Sequence · 5 participants" && m.describeMermaidArgs("") === "");
+must("arguments in any order", show(m.parseMermaidArgs("4 flow lr")) === show({ kind: "flowchart", count: 4, direction: "LR" }) && show(m.parseMermaidArgs("class")) === show({ kind: "class", count: null, direction: null }));
+must("a count is kept in range", m.parseMermaidArgs("seq 99").count === m.MERMAID_COUNT_MAX && m.clampMermaidCount(0) === 1 && m.clampMermaidCount("x") === 3);
+must("stand-in names run A…Z, then AA", m.mermaidIds(28).slice(24).join() === "Y,Z,AA,AB" && m.mermaidIds(3).join() === "A,B,C");
+{
+  const place = (kind, count, direction) => m.placeMarkers(m.mermaidMarkdown({ kind, count, direction }));
+  const flow = place("flowchart", 3, "LR");
+  must("a flowchart: its direction, a chain of boxes, the first label selected",
+    flow.text === "```mermaid\nflowchart LR\n  A[A] --> B[B]\n  B --> C[C]\n```" && flow.text.slice(flow.selStart, flow.selEnd) === "A", show(flow));
+  const seq = place("sequence", 3);
+  must("a sequence: a participant each, a message between each pair",
+    seq.text === "```mermaid\nsequenceDiagram\n  participant A\n  participant B\n  participant C\n  A->>B: message\n  B->>C: message\n```" && seq.text.slice(seq.selStart, seq.selEnd) === "message", show(seq));
+  const cls = place("class", 2);
+  must("a class diagram: each class and a link", cls.text === "```mermaid\nclassDiagram\n  class A\n  class B\n  A --> B : uses\n```", show(cls));
+  const state = place("state", 2);
+  must("a state diagram: start, each state, end", state.text === "```mermaid\nstateDiagram-v2\n  [*] --> A\n  A --> B\n  B --> [*]\n```", show(state));
+  const one = ["flowchart", "sequence", "class", "state"].map((kind) => place(kind, 1).text);
+  must("one box is still a diagram", one.every((text) => text.includes(" A") && !text.includes("B")), show(one));
+  const previews = m.MERMAID_KINDS.flatMap((kind) => [1, 4].map((count) => m.mermaidMarkdown({ kind: kind.id, count }, { marks: false })));
+  must("the preview's copy has no markers, whatever the kind", previews.every((text) => !/[\u0000-\u0002]/.test(text)), show(previews.filter((text) => /[\u0000-\u0002]/.test(text))));
+  const written = m.runSlashCommand({ kind: "lines", body: () => m.mermaidMarkdown({ kind: "sequence", count: 2 }) }, "a\n\nb", { start: 2, caret: 2, query: "", lineStart: 2, lineEnd: 2 }, "");
+  must("Insert writes it on the line the / was on", written.value.startsWith("a\n\n```mermaid\nsequenceDiagram") && written.value.endsWith("```\n\nb"), show(written));
+}
 r = run("x\n/code\ny", 7);
 must("a fence between two lines is set off from both", r?.value === "x\n\n```\n\n```\n\ny", show(r?.value));
 

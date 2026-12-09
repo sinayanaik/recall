@@ -43,8 +43,56 @@ import { enhanceRenderedMarkdown } from "../../render/enhance.js?v=__BUILD__";
 import { hydrateLocalImages } from "../../images/outbox.js?v=__BUILD__";
 import { resolveStorageImages } from "../../cloud/storage-urls.js?v=__BUILD__";
 import { markBrokenImages } from "../../images/broken.js?v=__BUILD__";
+import { enhanceSurfaceDiagramControls, enhanceSurfaceImageControls } from "../../images/surface-controls.js?v=__BUILD__";
 import { applyFormatToTextarea } from "../../format/selection-tools.js?v=__BUILD__";
 import { toolbarFormatFn } from "../../editor/toolbar-actions.js?v=__BUILD__";
+
+// ── A picture's controls, on a drawing in the editor ─────────────────────
+//
+// Reading view's grip, delete and edit buttons (src/images/surface-controls.js)
+// act on a "surface": something with a source to read and write. Here that is
+// the one slice of the note the drawing was made from — a picture on its own
+// line, a picture in a sentence, a diagram's fence — found again at the moment
+// a control is used, from where the drawing sits in the editor now, so text
+// typed above it since it was drawn moves it rather than breaking it.
+function liveDrawnSurface(drawn, view, source) {
+  const range = () => {
+    if (!drawn.isConnected) return null;
+    let from;
+    try { from = view.posAtDOM(drawn); } catch { return null; }
+    const to = from + source.length;
+    return view.state.doc.sliceString(from, to) === source ? { from, to } : null;
+  };
+  return {
+    name: "notes",
+    view: drawn,
+    getSource: () => {
+      const at = range();
+      return at ? view.state.doc.sliceString(at.from, at.to) : "";
+    },
+    setSource: (next) => {
+      const at = range();
+      if (!at) return;
+      const change = liveMinimalChange(source, next);
+      if (!change) return;
+      pushNotesUndo("Picture");
+      view.dispatch({ changes: { from: at.from + change.from, to: at.from + change.to, insert: change.insert } });
+    },
+    // The new text redraws the drawing on its own.
+    rerender: () => {}
+  };
+}
+
+function bindLiveDrawnControls(drawn, view, source) {
+  if (!drawn.querySelector(".diagram-shell")) return;
+  const surface = liveDrawnSurface(drawn, view, source);
+  try {
+    enhanceSurfaceImageControls(surface);
+    enhanceSurfaceDiagramControls(surface);
+  } catch (error) {
+    console.warn("Live editing could not add a picture's controls", error);
+  }
+}
 
 // ── Loading CodeMirror ────────────────────────────────────────────────────
 // By package name, through index.html's import map, the first time Live
@@ -266,7 +314,8 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
       await hydrateLocalImages([container]);
       await resolveStorageImages([container]);
       await markBrokenImages([container]);
-    }
+    },
+    controls: (drawn, view, source) => bindLiveDrawnControls(drawn, view, source)
   });
 
   const doc = liveValueProp.get.call(textarea);

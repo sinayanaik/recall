@@ -16,7 +16,9 @@
 // CodeMirror arrives as an argument (`cm`, see live-cm.js) rather than by
 // import: Live editing is loaded the first time it is opened, not at boot.
 
-import { liveBlockSpecs, liveSpecs } from "./live-specs.js?v=__BUILD__";
+import { liveBlockSpecs, liveCodeTokenSpecs, liveGuessCodeLanguage, liveSpecs } from "./live-specs.js?v=__BUILD__";
+import { configurePrismLanguages } from "../../render/code-language.js?v=__BUILD__";
+import { codeCleanText } from "../../render/code-marks.js?v=__BUILD__";
 import { liveToggleTask } from "./live-markup.js?v=__BUILD__";
 import { healEscapedTex } from "../../render/math.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../../render/preprocess.js?v=__BUILD__";
@@ -185,6 +187,55 @@ export function createLiveDecorations(cm, hooks) {
     ignoreEvent() { return false; }
   }
 
+  // The parts of a drawing that are its own buttons — Copy on a code block, a
+  // picture's grip, delete and edit, the Zoom pill. A press on one of them is
+  // theirs, not a request to show the Markdown.
+  const OWN_CONTROLS = ".code-copy-btn, .notes-img-resize-handle, .notes-img-delete-btn, .notes-img-edit-btn, .diagram-zoom, .notes-img-size-badge";
+  const onOwnControl = (event) => Boolean(event.target?.closest?.(OWN_CONTROLS));
+
+  // Where in a drawn code block a press landed, as an offset into the block's
+  // source — so the caret goes to the line and column pressed rather than the
+  // top of the block. Counted over the code's text up to the point pressed,
+  // past the fence's first line.
+  function codeOffsetAt(wrap, source, event) {
+    const code = wrap.querySelector("pre code");
+    if (!code || !code.contains(event.target)) return 0;
+    let node = null;
+    let offset = 0;
+    if (document.caretPositionFromPoint) {
+      const at = document.caretPositionFromPoint(event.clientX, event.clientY);
+      if (at) { node = at.offsetNode; offset = at.offset; }
+    } else if (document.caretRangeFromPoint) {
+      const at = document.caretRangeFromPoint(event.clientX, event.clientY);
+      if (at) { node = at.startContainer; offset = at.startOffset; }
+    }
+    if (!node || !code.contains(node)) return 0;
+    let count = 0;
+    const walker = document.createTreeWalker(code, NodeFilter.SHOW_TEXT);
+    for (let text = walker.nextNode(); text; text = walker.nextNode()) {
+      // A note badge's digit sits in the code's text but not in the source.
+      if (text.parentElement?.closest?.(".hl-note-badge, .highlight-note-badge")) continue;
+      if (text === node) { count += offset; break; }
+      count += text.data.length;
+    }
+    const firstBreak = source.indexOf("\n");
+    if (firstBreak < 0) return 0;
+    const body = source.slice(firstBreak + 1);
+    // The fence's indentation is not in the drawn code; one line's worth of it
+    // is enough to land on the right line.
+    const indent = (source.match(/^[ \t]*/) || [""])[0].length;
+    let pos = 0;
+    let left = count;
+    for (const line of body.split("\n")) {
+      const skip = Math.min(indent, (line.match(/^[ \t]*/) || [""])[0].length);
+      const visible = line.length - skip;
+      if (left <= visible) return firstBreak + 1 + pos + skip + left;
+      left -= visible + 1;
+      pos += line.length + 1;
+    }
+    return firstBreak + 1;
+  }
+
   // Drawn by the reading renderer, inline: a picture in a line of text.
   class LiveImageWidget extends WidgetType {
     constructor(source) {
@@ -192,14 +243,17 @@ export function createLiveDecorations(cm, hooks) {
       this.source = source;
     }
     eq(other) { return other.source === this.source; }
-    toDOM() {
+    toDOM(view) {
       const span = document.createElement("span");
       span.className = "cm-live-image rendered";
       span.innerHTML = markdownToSafeHtml(this.source).replace(/^\s*<p>|<\/p>\s*$/g, "");
-      hooks.enhance?.(span)?.catch?.(() => {});
+      const source = this.source;
+      Promise.resolve(hooks.enhance?.(span)).catch(() => {}).then(() => {
+        if (span.isConnected) hooks.controls?.(span, view, source);
+      });
       return span;
     }
-    ignoreEvent() { return false; }
+    ignoreEvent(event) { return onOwnControl(event); }
   }
 
   class LiveBlockWidget extends WidgetType {
@@ -215,35 +269,65 @@ export function createLiveDecorations(cm, hooks) {
     }
     toDOM(view) {
       let wrap = liveCacheGet(this.source);
-      if (wrap && wrap.isConnected) wrap = wrap.cloneNode(true);
+      // A cached drawing is cloned rather than moved when it is already on the
+      // page; a clone has none of its listeners, so they are bound again below.
+      let cloned = false;
+      if (wrap && wrap.isConnected) {
+        wrap = wrap.cloneNode(true);
+        cloned = true;
+      }
+      const source = this.source;
+      const block = this.block;
       if (!wrap) {
         wrap = document.createElement("div");
-        wrap.className = `cm-live-block rendered cm-live-block-${this.block}`;
-        wrap.innerHTML = markdownToSafeHtml(this.source);
-        const source = this.source;
-        Promise.resolve(hooks.enhance?.(wrap)).catch(() => {}).then(() => {
-          if (wrap.isConnected) {
-            liveBlockHeights.set(source, wrap.getBoundingClientRect().height);
+        wrap.className = `cm-live-block rendered cm-live-block-${block}`;
+        wrap.innerHTML = markdownToSafeHtml(source);
+        const drawn = wrap;
+        drawn.liveEnhanced = Promise.resolve(hooks.enhance?.(drawn)).catch(() => {}).then(() => {
+          if (drawn.isConnected) {
+            liveBlockHeights.set(source, drawn.getBoundingClientRect().height);
             view.requestMeasure();
           }
         });
-        liveCachePut(this.source, wrap);
+        liveCachePut(source, wrap);
       }
-      wrap.title = "Press to edit";
-      if (!wrap.dataset.liveBound) {
-        wrap.dataset.liveBound = "1";
+      wrap.title = block === "code" ? "" : "Press to edit";
+      if (!wrap.liveBound) {
+        wrap.liveBound = true;
+        // Copy on a code block was bound to the original; a clone's is dead.
+        if (cloned) {
+          wrap.querySelectorAll(".code-copy-btn").forEach((button) => {
+            button.addEventListener("click", (event) => {
+              event.stopPropagation();
+              const code = button.closest("pre")?.querySelector("code");
+              if (code) navigator.clipboard?.writeText?.(codeCleanText(code))?.catch?.(() => {});
+            });
+          });
+        }
         wrap.addEventListener("mousedown", (event) => {
+          if (onOwnControl(event)) return;
           // A link inside a table still opens with Ctrl or ⌘.
           if ((event.ctrlKey || event.metaKey) && event.target.closest?.("a[href]")) return;
           event.preventDefault();
           const host = wrap.closest(".cm-editor");
           const target = host ? EditorView.findFromDOM(host) : null;
-          if (target) caretInto(target, wrap);
+          if (!target) return;
+          const offset = wrap.classList.contains("cm-live-block-code") ? codeOffsetAt(wrap, wrap.liveSource || "", event) : 0;
+          caretInto(target, wrap, offset);
+        });
+      }
+      wrap.liveSource = source;
+      // A picture's grip, delete and edit, and a diagram's width grip: bound to
+      // this block's slice of the note once it has been drawn.
+      if (block === "image" || block === "html" || block === "diagram" || block === "table") {
+        const drawn = wrap;
+        Promise.resolve(wrap.liveEnhanced).then(() => {
+          if (drawn.isConnected) hooks.controls?.(drawn, view, source);
         });
       }
       return wrap;
     }
-    ignoreEvent(event) { return event.type === "mousedown"; }
+    ignoreEvent(event) { return event.type === "mousedown" || onOwnControl(event); }
   }
 
   function widgetFor(spec) {
@@ -279,6 +363,53 @@ export function createLiveDecorations(cm, hooks) {
     return deco;
   }
 
+  // ── Code being written, coloured by Prism ────────────────────────────────
+  //
+  // Prism is the page's global (index.html loads it, as reading uses it). A
+  // grammar it has not loaded yet is asked of its autoloader once, and the
+  // note is drawn again when it arrives; until then the code is plain.
+  const tokenCache = new Map();
+  const grammarAsked = new Set();
+  function codeTokens(prism, lang, code) {
+    const key = `${lang}\u0000${code}`;
+    let hit = tokenCache.get(key);
+    if (hit) {
+      tokenCache.delete(key);
+      tokenCache.set(key, hit);
+      return hit;
+    }
+    hit = liveCodeTokenSpecs(prism.tokenize(code, prism.languages[lang]), 0);
+    tokenCache.set(key, hit);
+    while (tokenCache.size > 60) tokenCache.delete(tokenCache.keys().next().value);
+    return hit;
+  }
+  function askForGrammar(prism, lang, view) {
+    const loader = prism.plugins?.autoloader;
+    if (!loader || grammarAsked.has(lang)) return;
+    grammarAsked.add(lang);
+    try {
+      loader.loadLanguages([lang], () => {
+        if (!view.dom.isConnected) return;
+        view.dispatch({ effects: redraw.of(null) });
+      }, () => {});
+    } catch { /* no such grammar: the code stays plain */ }
+  }
+  function codeMarks(view, spec, out) {
+    const prism = globalThis.Prism;
+    if (!prism?.tokenize || !prism.languages) return;
+    configurePrismLanguages();
+    const code = view.state.doc.sliceString(spec.from, spec.to);
+    const lang = spec.lang || liveGuessCodeLanguage(code);
+    if (!lang || lang === "text" || lang === "plain" || lang === "txt") return;
+    if (!prism.languages[lang]) {
+      askForGrammar(prism, lang, view);
+      return;
+    }
+    let tokens;
+    try { tokens = codeTokens(prism, lang, code); } catch { return; }
+    for (const token of tokens) out.push(markFor(token.cls).range(spec.from + token.from, spec.from + token.to));
+  }
+
   function buildInline(view) {
     const { state } = view;
     const tree = syntaxTree(state);
@@ -290,6 +421,7 @@ export function createLiveDecorations(cm, hooks) {
         if (spec.kind === "line") out.push(lineFor(spec.cls, spec.attrs).range(spec.at));
         else if (spec.kind === "mark") { if (spec.to > spec.from) out.push(markFor(spec.cls, spec.attrs).range(spec.from, spec.to)); }
         else if (spec.kind === "hide") { if (spec.to > spec.from) out.push(hidden.range(spec.from, spec.to)); }
+        else if (spec.kind === "code") codeMarks(view, spec, out);
         else if (spec.kind === "widget") {
           const widget = widgetFor(spec);
           if (widget) out.push(Decoration.replace({ widget }).range(spec.from, spec.to));
