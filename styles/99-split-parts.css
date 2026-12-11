@@ -44,6 +44,49 @@
   grid-column: 2;
 }
 
+/* ── The × at the top of the divider ──────────────────────────────────────
+   Closes the part beside the one in focus (src/ui/view-mode.js
+   paintSplitClose): small, round, on the divider's line, so it belongs to
+   neither pane's own tools. Pointing at it dims the pane it would close. */
+.split-close {
+  display: none;
+}
+
+.quiz-panel.notes-mode.is-parts-split > .split-close:not([hidden]) {
+  display: grid;
+  place-items: center;
+  grid-row: 2;
+  grid-column: 2;
+  align-self: start;
+  justify-self: center;
+  z-index: 6;
+  width: 22px;
+  height: 22px;
+  margin-top: 6px;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--card);
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.quiz-panel.notes-mode.is-parts-split > .split-close:hover,
+.quiz-panel.notes-mode.is-parts-split > .split-close:focus-visible {
+  opacity: 1;
+  color: var(--text);
+  border-color: var(--accent);
+}
+
+.quiz-panel.is-parts-split > .is-split-closing {
+  opacity: 0.45;
+  transition: opacity 0.15s ease;
+}
+
 /* ── The reading parts ─────────────────────────────────────────────────────
    One full-height cell each. A document part is the stage holding THAT paper —
    data-doc-slot is "doc" for the PDFs and "notebook" for the Canvas — so the
@@ -176,4 +219,23 @@
    the focus: src/ui/chrome.js publishes cs-doc-shown for the focused part.) */
 .quiz-panel.notes-mode.is-parts-split[data-focus-part="cards"] .view-mode-row > :is(.notes-toc-toggle, .edit-toggle-pill, .notes-head-more-btn, .notes-head-more-menu) {
   display: none;
+}
+
+/* ── Icons when the words don't fit ───────────────────────────────────────
+   src/ui/view-mode.js fitViewTabLabels sets .is-icons-only when a tab's word
+   would be cut off. The ID out-ranks the rules that drop the icons to save
+   the words (37-document-chrome.css at 640px, 91-ink-rail-inline.css beside
+   the ink rail): here it is the words that go. */
+#viewModeToggle.is-icons-only .vm-label {
+  display: none;
+}
+
+#viewModeToggle.is-icons-only .vm-ico {
+  display: inline;
+  margin: 0;
+}
+
+#viewModeToggle.is-icons-only [data-view-mode] {
+  justify-content: center;
+  padding-inline: 6px;
 }

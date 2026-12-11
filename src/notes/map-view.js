@@ -35,6 +35,8 @@ import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
 import { openSplitPart, setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
+import { revealNotesCaretAt } from "./caret-line.js?v=__BUILD__";
+import { isLiveNotesEditing, liveRevealAt, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
 import { revealNoteAnchor } from "./anchors.js?v=__BUILD__";
 import { rawEditorValueFor } from "./notes-edit-split.js?v=__BUILD__";
 import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
@@ -132,7 +134,10 @@ const mapUi = {
   toggles: {}
 };
 
-const mapView = { scale: 1, tx: 0, ty: 0, deckKey: "", fitted: false };
+// fitMode: how the view was last set — "auto" (opened, readable), "whole"
+// (Fit), or null once the reader has moved or zoomed it themselves. It decides
+// what a change in the pane's size does (mapOnViewportResize).
+const mapView = { scale: 1, tx: 0, ty: 0, deckKey: "", fitted: false, fitMode: null };
 
 let mapCurrent = {
   source: null,
@@ -219,6 +224,7 @@ function mapBuildStage() {
 
   mapUi.viewport = document.createElement("div");
   mapUi.viewport.className = "map-viewport";
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => mapOnViewportResize()).observe(mapUi.viewport);
   mapUi.world = document.createElement("div");
   mapUi.world.className = "map-world";
   mapUi.svg = document.createElementNS(MAP_SVG_NS, "svg");
@@ -296,6 +302,8 @@ function mapVisibilityFor(model, folds) {
   });
   return (key) => {
     if (hidden.has(key)) return false;
+    // The root is not drawn when one heading is the Map's centre.
+    if (key === MAP_ROOT_KEY && model.centerKey !== MAP_ROOT_KEY) return false;
     const node = model.byKey.get(key);
     if (!node) return false;
     if (!mapPrefs.leaves && MAP_LEAF_KINDS.includes(node.kind)) return false;
@@ -321,7 +329,23 @@ function mapNodeElement(node, model, visible) {
   const box = document.createElement("div");
   box.className = `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}`;
   box.dataset.key = node.key;
+  if (node.key === model.centerKey) box.classList.add("is-center");
   if (node.color) box.dataset.color = node.color;
+  if (node.kind === MAP_KIND_ROOT) {
+    // The hub the top headings meet at: the Notes' opening sentence if they
+    // have one, else a dot. Never the file's name (src/notes/map-model.js).
+    const words = mapPrefs.summaries ? node.summary : "";
+    box.classList.toggle("is-hub-dot", !words);
+    box.title = "The start of the Notes";
+    if (words) {
+      const summary = document.createElement("div");
+      summary.className = "map-node-summary";
+      summary.textContent = words;
+      box.appendChild(summary);
+    }
+    if (node.key === mapPickedKey) box.classList.add("is-picked");
+    return box;
+  }
   const title = document.createElement("div");
   title.className = "map-node-title";
   title.innerHTML = mapTitleHtml(node.title);
@@ -341,7 +365,7 @@ function mapNodeElement(node, model, visible) {
     badge.title = folded ? `${more} folded — double-press to open` : `${more} more in the Notes`;
     box.appendChild(badge);
   }
-  // Every box can be where a link starts — the file's own too.
+  // Every box can be where a link starts.
   const handle = document.createElement("span");
   handle.className = "map-node-link";
   handle.title = "Drag onto another box to link them";
@@ -378,7 +402,7 @@ function mapPaintMap({ refit = false } = {}) {
   });
   const sizes = new Map();
   elements.forEach((box, key) => sizes.set(key, { w: box.offsetWidth || 120, h: box.offsetHeight || 28 }));
-  const layout = layoutMap(model, sizes, { visible, offsets: mapOffsets() });
+  const layout = layoutMap(model, sizes, { visible, offsets: mapOffsets(), rootKey: model.centerKey });
   mapCurrent = { source, model, layout, sizes, visible, folds, edges: [], elements };
   mapPositionNodes();
   mapPaintEdges();
@@ -496,8 +520,8 @@ function mapApplyView() {
 }
 
 // The smallest zoom the Map opens at by itself: below it the words are too
-// small to read, so a Map too big for its pane opens at this zoom on the file's
-// box instead, to be moved round. Fit (F) still shows the whole of it.
+// small to read, so a Map too big for its pane opens at this zoom on its
+// centre instead, to be moved round. Fit (F) still shows the whole of it.
 const MAP_READABLE_SCALE = 0.8;
 
 function mapFitView({ whole = false } = {}) {
@@ -508,8 +532,8 @@ function mapFitView({ whole = false } = {}) {
   if (!rect.width || !rect.height) { mapApplyView(); return; }
   const pad = 32;
   const scale = Math.max(MAP_MIN_SCALE, Math.min(1.1, (rect.width - pad * 2) / bw, (rect.height - pad * 2) / bh));
-  const root = mapCurrent.model?.nodes.find((node) => node.kind === MAP_KIND_ROOT);
-  const at = root && mapCurrent.layout?.pos.get(root.key);
+  const centerKey = mapCurrent.model?.centerKey;
+  const at = centerKey && mapCurrent.layout?.pos.get(centerKey);
   if (!whole && scale < MAP_READABLE_SCALE && at) {
     mapView.scale = MAP_READABLE_SCALE;
     mapView.tx = rect.width / 2 - (at.x + at.w / 2) * MAP_READABLE_SCALE;
@@ -520,6 +544,30 @@ function mapFitView({ whole = false } = {}) {
     mapView.ty = rect.height / 2 - (minY + bh / 2) * scale;
   }
   mapView.fitted = true;
+  mapView.fitMode = whole ? "whole" : "auto";
+  mapApplyView();
+}
+
+// The pane changed size — side by side opened or closed, the divider dragged,
+// the Canvas brought up beside by To the Canvas. A view that was fitted is
+// fitted again, the same way; one the reader moved keeps its middle in the
+// middle. Before this the Map kept its old offsets and its boxes slid out of a
+// pane that had shrunk under them, and the Map looked empty.
+let mapViewportSize = null;
+
+function mapOnViewportResize() {
+  const rect = mapUi.viewport?.getBoundingClientRect();
+  if (!rect || !rect.width || !rect.height) return; // hidden: fitted when next shown
+  const was = mapViewportSize;
+  mapViewportSize = { w: rect.width, h: rect.height };
+  if (!was || (Math.abs(was.w - rect.width) < 1 && Math.abs(was.h - rect.height) < 1)) return;
+  if (!mapCurrent.model || !mapView.fitted) return;
+  if (mapView.fitMode) {
+    mapFitView({ whole: mapView.fitMode === "whole" });
+    return;
+  }
+  mapView.tx += (rect.width - was.w) / 2;
+  mapView.ty += (rect.height - was.h) / 2;
   mapApplyView();
 }
 
@@ -533,6 +581,7 @@ function mapZoomAt(factor, clientX = null, clientY = null) {
   mapView.ty = py - (py - mapView.ty) * k;
   mapView.scale = next;
   mapView.fitted = true;
+  mapView.fitMode = null;
   mapApplyView();
 }
 
@@ -628,11 +677,12 @@ function mapOnPointerMove(event) {
     mapView.tx = mapGesture.tx + dx;
     mapView.ty = mapGesture.ty + dy;
     mapView.fitted = true;
+    mapView.fitMode = null;
     mapApplyView();
     mapUi.viewport.classList.add("is-panning");
   } else if (mapGesture.kind === "box") {
     const offsets = { ...mapOffsets(), [mapGesture.key]: [mapGesture.start[0] + dx / mapView.scale, mapGesture.start[1] + dy / mapView.scale] };
-    mapCurrent.layout = layoutMap(mapCurrent.model, mapCurrent.sizes, { visible: mapCurrent.visible, offsets });
+    mapCurrent.layout = layoutMap(mapCurrent.model, mapCurrent.sizes, { visible: mapCurrent.visible, offsets, rootKey: mapCurrent.model.centerKey });
     mapGesture.offsets = offsets;
     mapPositionNodes();
     mapPaintEdges();
@@ -711,6 +761,7 @@ function mapOnWheel(event) {
   mapView.tx -= (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * unit;
   mapView.ty -= (event.shiftKey && !event.deltaX ? 0 : event.deltaY) * unit;
   mapView.fitted = true;
+  mapView.fitMode = null;
   mapApplyView();
 }
 
@@ -845,10 +896,50 @@ async function mapRevealInNotes(key, { offset = null } = {}) {
   }
   let end = source.indexOf("\n", at);
   if (end === -1) end = source.length;
+  if (isNotesEditing() && el.notesEdit) {
+    mapJumpInEditor(at, end);
+    return;
+  }
   const line = source.slice(at, Math.min(end, at + 120));
   const text = notesAnchorPlainText(line).slice(0, 80);
   if (!text && !line.trim()) return;
   revealNoteAnchor({ offset: at, source: line, text }, { flash: true });
+}
+
+// A jump into the editor (Source or Live editing): the caret at the start of
+// the line, the line brought up and flashed — and NOT selected. A selection
+// is what the reader makes to act on text, and it brings the selection's
+// strip and toolbar up with it, over the very line they asked to see.
+function mapJumpInEditor(at, lineEnd) {
+  const edit = el.notesEdit;
+  const pos = Math.max(0, Math.min(at, edit.value.length));
+  edit.setSelectionRange(pos, pos);
+  edit.focus();
+  if (isLiveNotesEditing()) {
+    liveRevealAt(pos);
+    // After the scroll has drawn, so the band lands on the line where it is.
+    requestAnimationFrame(() => requestAnimationFrame(() => mapFlashLiveLine(pos, Math.max(pos, Math.min(lineEnd, edit.value.length)))));
+  } else {
+    revealNotesCaretAt(pos, { flash: true });
+  }
+}
+
+// The brief band over a line in Live editing, as the Source editor's caret
+// line flashes on a jump.
+function mapFlashLiveLine(from, to) {
+  const rect = liveSelectionRect(from, to);
+  if (!rect || !rect.height) return;
+  const band = document.createElement("div");
+  band.className = "map-jump-flash";
+  band.setAttribute("aria-hidden", "true");
+  Object.assign(band.style, {
+    left: `${rect.left - 6}px`,
+    top: `${rect.top - 2}px`,
+    width: `${Math.max(rect.width, 40) + 12}px`,
+    height: `${rect.height + 4}px`
+  });
+  document.body.appendChild(band);
+  setTimeout(() => band.remove(), 1300);
 }
 
 // ── Links ─────────────────────────────────────────────────────────────────
@@ -1007,7 +1098,7 @@ function mapAskLabelThenLink(fromKey, toKey, clientX, clientY) {
   const to = model?.byKey.get(toKey);
   if (!from || !to) return;
   if (to.kind === MAP_KIND_ROOT) {
-    showToast("A link goes to a heading, an item, a term or a highlight — not to the file itself", "info");
+    showToast("A link goes to a heading, an item, a term or a highlight", "info");
     return;
   }
   mapLabelForm({
@@ -1104,7 +1195,11 @@ async function mapCopyToCanvas() {
     showToast("Nothing on the Map to copy yet", "info");
     return;
   }
-  const { copyMapToCanvas } = await import("./map-to-canvas.js?v=__BUILD__");
+  const { copyMapToCanvas, mapTooBigForCanvas, mapTooBigMessage } = await import("./map-to-canvas.js?v=__BUILD__");
+  if (mapTooBigForCanvas(mapCurrent.layout?.bounds)) {
+    showToast(mapTooBigMessage(), "info");
+    return;
+  }
   await copyMapToCanvas({
     model: mapCurrent.model,
     visible: mapCurrent.visible,

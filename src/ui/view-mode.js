@@ -102,6 +102,9 @@ export function setBlockEditFlushHook(fn) {
 let previousViewMode = null;
 
 function viewTabAvailable(mode) {
+  // The Map's tab is only in the row beside the Notes (paintViewTabs), but the
+  // Map itself is there for every open file, beside whatever is in focus.
+  if (mode === "map") return hasActiveDeck();
   const button = el.viewModeToggle?.querySelector(`[data-view-mode="${mode}"]`);
   return Boolean(button && !button.hidden);
 }
@@ -352,6 +355,44 @@ function paintViewTabs() {
       button.classList.toggle("is-beside", button.dataset.viewMode === state.splitPart);
     });
   });
+  // The Map is a view of the Notes, not a fifth part: its tab is in the row
+  // only while the Notes or the Map are on screen, so a PDF's or the Canvas's
+  // row keeps its four tabs and its tools on one line. From those, the split
+  // menu still offers it beside them.
+  const mapTab = el.viewModeToggle?.querySelector('[data-view-mode="map"]');
+  if (mapTab) mapTab.hidden = !(isNotesShown() || isPartShown("map"));
+  fitViewTabLabels();
+}
+
+// ── Icons when the words don't fit ────────────────────────────────────────
+//
+// The tabs show their words while every word fits. When one would be cut off —
+// side by side the row carries both parts' tools, and "NO…", "CA…", "PD…" are
+// no names at all — every tab shows its icon alone (▢ 📝 ◇ 📄 ✎), each named by
+// its title and aria-label. Measured, not guessed from a width: what the row
+// holds changes with the part in focus. One synchronous pass, words back on,
+// measure, icons if any word is cut, so nothing is painted in between.
+function fitViewTabLabels() {
+  const toggle = el.viewModeToggle;
+  if (!toggle || !toggle.getClientRects().length) return;
+  toggle.classList.remove("is-icons-only");
+  const cut = [...toggle.querySelectorAll("[data-view-mode]:not([hidden]) .vm-label")]
+    .some((label) => label.scrollWidth > label.clientWidth + 1);
+  if (cut) toggle.classList.add("is-icons-only");
+}
+
+let viewTabsObserver = null;
+
+function watchViewTabLabels() {
+  if (viewTabsObserver || typeof ResizeObserver !== "function") return;
+  const row = el.viewModeToggle?.closest(".view-mode-row") || el.viewModeToggle?.parentElement;
+  if (!row) return;
+  // The row's own width (the window), and the toggle's (what the tools beside
+  // it leave). A class change that undoes itself leaves both sizes as they
+  // were, so this does not feed itself.
+  viewTabsObserver = new ResizeObserver(() => fitViewTabLabels());
+  viewTabsObserver.observe(row);
+  viewTabsObserver.observe(el.viewModeToggle);
 }
 
 // Arriving at the notes: the work that has to happen BEFORE their render, for
@@ -562,6 +603,51 @@ function applyPartsLayout() {
   setPanelAttr("data-split-left", open ? splitLeftPart : null);
   setPanelAttr("data-split-right", right);
   setPanelAttr("data-focus-part", open ? state.viewMode : null);
+  paintSplitClose();
+}
+
+// ── The × on the divider ──────────────────────────────────────────────────
+//
+// One press out of side by side, without the ⫿ menu. It closes the part
+// BESIDE the one in focus — the one the reader is not working in — and says
+// which in its name; pointing at it dims that pane, so there is no guessing.
+function paintSplitClose() {
+  const button = el.splitCloseBtn;
+  if (!button) return;
+  const beside = state.splitPart;
+  button.hidden = !beside;
+  if (!beside) {
+    splitCloseDim(false);
+    return;
+  }
+  const label = `Close ${SPLIT_PART_LABELS[beside] || "the part beside"} — keep ${SPLIT_PART_LABELS[state.viewMode] || "this part"}`;
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.dataset.side = splitLeftPart === beside ? "left" : "right";
+}
+
+let splitDimmed = null;
+
+function splitCloseDim(on) {
+  splitDimmed?.classList.remove("is-split-closing");
+  splitDimmed = null;
+  if (!on || !state.splitPart) return;
+  splitDimmed = splitPaneElement(state.splitPart);
+  splitDimmed?.classList.add("is-split-closing");
+}
+
+function installSplitClose() {
+  const button = el.splitCloseBtn;
+  if (!button || button.dataset.wired) return;
+  button.dataset.wired = "";
+  button.addEventListener("click", () => {
+    splitCloseDim(false);
+    closeSplitPart();
+  });
+  button.addEventListener("pointerenter", () => splitCloseDim(true));
+  button.addEventListener("pointerleave", () => splitCloseDim(false));
+  button.addEventListener("focus", () => splitCloseDim(true));
+  button.addEventListener("blur", () => splitCloseDim(false));
 }
 
 export function openSplitPart(mode) {
@@ -682,6 +768,8 @@ function splitPartAt(target) {
 // pane, so the pane's own listeners — the pen, a card's flip, the note's
 // selection — all run with the focus already where they are.
 export function initSplitPartsFocus() {
+  installSplitClose();
+  watchViewTabLabels();
   if (!quizPanel || quizPanel.dataset.splitFocusWired) return;
   quizPanel.dataset.splitFocusWired = "";
   const follow = (event) => {

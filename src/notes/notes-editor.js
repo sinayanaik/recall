@@ -25,6 +25,7 @@ let liveEditorHooks = null;
 //   { caretRect(offset) → {left, top, bottom} | null,
 //     selectionRect(from, to) → {left, top, right, bottom, width, height} | null,
 //     surface   the element the reader sees and scrolls (#notesLive),
+//     revealAt(offset)  scroll it to the middle of the screen,
 //     focus(), view }
 export function setLiveNotesEditor(hooks) {
   liveEditorHooks = hooks || null;
@@ -69,6 +70,18 @@ export function liveReadingOffset(gap) {
     return liveEditorHooks.readingOffset(gap);
   } catch {
     return null;
+  }
+}
+
+// Bring an offset to the middle of Live editing's screen, the caret where it
+// is. Whether it did (false when Live editing is not open).
+export function liveRevealAt(offset) {
+  if (!liveEditorHooks || typeof liveEditorHooks.revealAt !== "function") return false;
+  try {
+    liveEditorHooks.revealAt(offset);
+    return true;
+  } catch {
+    return false;
   }
 }
 

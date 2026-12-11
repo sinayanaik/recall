@@ -164,7 +164,9 @@
   font-size: 0.9em;
 }
 
-.map-node.kind-root {
+/* The Map's centre: the one top heading, or the hub the top headings meet at
+   (src/notes/map-model.js centerKey). Never the file's name. */
+.map-node.is-center {
   max-width: 280px;
   padding: 10px 16px;
   border: 2px solid var(--accent);
@@ -172,6 +174,24 @@
   background: color-mix(in srgb, var(--accent) 14%, var(--card));
   font-size: 1.05rem;
   font-weight: 700;
+}
+
+/* The hub with the Notes' opening sentence in it. */
+.map-node.kind-root .map-node-summary {
+  margin-top: 0;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+
+/* ...and with nothing before the first heading: a dot. */
+.map-node.kind-root.is-hub-dot {
+  width: 16px;
+  height: 16px;
+  min-width: 0;
+  max-width: none;
+  padding: 0;
+  border-radius: 999px;
+  background: var(--accent);
 }
 
 .map-node.kind-heading {
@@ -428,4 +448,29 @@
   display: block;
   width: 100%;
   text-align: left;
+}
+
+/* ── A jump from the Map into Live editing ──────────────────────────────── */
+
+/* The line a box was pressed for, lit for a moment — not selected, so the
+   selection's strip and toolbar stay down (src/notes/map-view.js). */
+.map-jump-flash {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+  animation: map-jump-flash 1.2s ease-out forwards;
+}
+
+@keyframes map-jump-flash {
+  0%, 35% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-jump-flash {
+    animation-duration: 0.01s;
+    animation-delay: 0.8s;
+  }
 }
