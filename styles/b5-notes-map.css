@@ -25,6 +25,16 @@
   outline: none;
 }
 
+/* Alone, its cell is row 2, as .notes-stage's and .document-stage's are
+   (styles/36-document.css). Left to auto-placement it opened a third row,
+   sized to its toolbar alone, whenever a PDF or Canvas stage was KEPT in row 2
+   — after To the Canvas, or any time a PDF had been open — and the Map's
+   viewport was 0px tall: the pane looked gone, and Fit could not help. */
+.quiz-panel.notes-mode > .map-stage {
+  grid-row: 2;
+  grid-column: 1;
+}
+
 /* Side by side, as the reading parts are. */
 .quiz-panel.notes-mode.is-parts-split[data-split-left="map"] > .map-stage {
   grid-row: 2 / -1;

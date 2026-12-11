@@ -373,6 +373,36 @@ try {
   const closed = await page.evaluate(`() => ({ beside: window.__recall.api.state.splitPart, focus: window.__recall.api.state.viewMode, mapHidden: document.getElementById("notesMapStage").hidden, xHidden: document.getElementById("splitCloseBtn").hidden })`);
   check("...and pressing it closes that part and keeps the one in focus", closed.beside == null && closed.focus === "handwriting" && closed.mapHidden && closed.xHidden, JSON.stringify(closed));
 
+  // ── Back to the Map alone, the Canvas kept behind it ──
+  // The Canvas's stage stays KEPT in the panel's grid row 2 once it has been
+  // shown. The Map, left to auto-placement, went into a row of its own sized
+  // to its toolbar: a pane 47px tall with nothing in it, which is what To the
+  // Canvas looked like it had done to the Map. Real presses on the tabs.
+  for (const mode of ["notes", "map"]) {
+    const tab = await page.evaluate(`(mode) => { const r = document.querySelector('#viewModeToggle [data-view-mode="' + mode + '"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`, mode);
+    await mouse("mouseMoved", tab.x, tab.y);
+    await mouse("mousePressed", tab.x, tab.y, 1);
+    await mouse("mouseReleased", tab.x, tab.y, 0);
+    await settle(700);
+  }
+  const back = await page.evaluate(`() => {
+    const { api } = window.__recall;
+    const stage = document.getElementById("notesMapStage");
+    const vp = stage.querySelector(".map-viewport").getBoundingClientRect();
+    const boxes = [...stage.querySelectorAll(".map-node")].map((n) => n.getBoundingClientRect());
+    const c = stage.querySelector(".map-node.is-center")?.getBoundingClientRect();
+    const kept = [...document.querySelectorAll(".quiz-panel > .document-stage")].some((s) => s.hidden && "kept" in s.dataset);
+    return {
+      focus: api.state.viewMode, beside: api.state.splitPart, kept,
+      stageH: Math.round(stage.getBoundingClientRect().height), vpH: Math.round(vp.height),
+      boxes: boxes.length,
+      centreIn: Boolean(c && c.left >= vp.left && c.right <= vp.right && c.top >= vp.top && c.bottom <= vp.bottom)
+    };
+  }`);
+  check("after To the Canvas, the Map alone has its whole pane, the Canvas kept behind it", back.focus === "map" && back.beside == null && back.kept && back.stageH > 300 && back.vpH > 200, JSON.stringify(back));
+  check("...with every box drawn and its centre in view", back.boxes === drawnBefore && back.centreIn, JSON.stringify({ ...back, drawnBefore }));
+  await snap("map-back-alone.png");
+
   // ── Tab words, or their icons ──
   const tabs = await page.evaluate(`async () => {
     const { api, settle } = window.__recall;
