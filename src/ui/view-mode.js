@@ -84,6 +84,16 @@ export function setMapViewHook(fn) {
   mapViewHook = typeof fn === "function" ? fn : null;
 }
 
+// The ✎ | 👁 pill's paint (paintMapEditPill, src/notes/map-view.js): the pill
+// is the Map's while the Map is in focus and the Notes' otherwise, so it is
+// repainted with the tabs, whenever the focus or the parts change. A hook for
+// the same reason as the one above.
+let editPillHook = null;
+
+export function setEditPillHook(fn) {
+  editPillHook = typeof fn === "function" ? fn : null;
+}
+
 // Anything a leaving view has open and unsaved. A block being typed into on the
 // Write tab commits on the way out, exactly as the note in the highlights pane
 // does two lines below — leaving a view is not a reason to lose a sentence.
@@ -362,6 +372,7 @@ function paintViewTabs() {
   const mapTab = el.viewModeToggle?.querySelector('[data-view-mode="map"]');
   if (mapTab) mapTab.hidden = !(isNotesShown() || isPartShown("map"));
   fitViewTabLabels();
+  editPillHook?.();
 }
 
 // ── Icons when the words don't fit ────────────────────────────────────────

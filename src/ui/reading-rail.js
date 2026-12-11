@@ -327,7 +327,10 @@ export function refreshReadingRailModes() {
     const editing = Boolean(el.editNotesBtn?.classList.contains("is-editing"));
     editRow.setAttribute("aria-pressed", editing ? "true" : "false");
     const editLabel = editRow.querySelector(".rr-label");
-    if (editLabel) editLabel.textContent = editing ? "Back to preview" : "Edit notes";
+    // While the Map is in focus the pill is the Map's (paintMapEditPill,
+    // src/notes/map-view.js) and its aria-label already says which way.
+    const mapPill = Boolean(el.editNotesBtn && "mapPill" in el.editNotesBtn.dataset);
+    if (editLabel) editLabel.textContent = mapPill ? el.editNotesBtn.getAttribute("aria-label") : editing ? "Back to preview" : "Edit notes";
     const editIcon = editRow.querySelector(".rr-ico");
     if (editIcon) editIcon.textContent = editing ? "\u{1F441}" : "✎";
     if (el.editNotesBtn?.title) editRow.title = el.editNotesBtn.title;

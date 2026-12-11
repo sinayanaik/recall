@@ -53,21 +53,73 @@
 
 /* ── The tools ─────────────────────────────────────────────────────────── */
 
+/* One row, never wrapping (mapFitHead, src/notes/map-view.js). Too narrow for
+   all of it, it is .is-tight — the counts go into ⋯ — then .is-compact — the
+   tools marked data-map-more="1" too — then .is-narrowest — "2", Open all and Fit —
+   and narrower still it scrolls sideways rather than taking rows. */
 .map-head {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 6px 10px;
+  gap: 8px;
   /* Room on the right for the side panel's ‹ handle, which sits over this edge. */
-  padding: 8px 36px 8px 10px;
+  padding: 6px 36px 6px 10px;
   border-bottom: 1px solid var(--line);
   background: color-mix(in srgb, var(--card) 92%, var(--bg));
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.map-head::-webkit-scrollbar {
+  display: none;
 }
 
 .map-tools {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  flex: 0 0 auto;
   gap: 4px;
+}
+
+/* ⋯ stays at the row's end even when the row scrolls. */
+.map-head .map-more-btn {
+  display: none;
+  flex: 0 0 auto;
+  margin-left: auto;
+  position: sticky;
+  right: 0;
+  background: color-mix(in srgb, var(--card) 92%, var(--bg));
+}
+
+.map-head.is-tight .map-status,
+.map-head.is-compact [data-map-more="1"],
+.map-head.is-narrowest [data-map-more="2"] {
+  display: none;
+}
+
+.map-head.is-tight .map-more-btn,
+.map-head.is-compact .map-more-btn {
+  display: inline-block;
+}
+
+.map-head.is-compact {
+  gap: 6px;
+}
+
+.map-head.is-compact .map-tool {
+  min-height: 26px;
+  padding: 2px 8px;
+  font-size: 0.78rem;
+}
+
+/* Reading (👁): nothing to arrange — no link handles, no Reset layout. */
+.map-stage.is-reading .map-node-link,
+.map-stage.is-reading [data-map-action="reset-layout"] {
+  display: none;
+}
+
+.map-stage.is-reading .map-node {
+  cursor: pointer;
 }
 
 .map-tools-sep {
@@ -77,6 +129,8 @@
 }
 
 .map-tool {
+  flex: 0 0 auto;
+  white-space: nowrap;
   min-height: 28px;
   padding: 3px 9px;
   border: 1px solid var(--line);
@@ -101,6 +155,7 @@
 }
 
 .map-status {
+  flex: 0 0 auto;
   margin-left: auto;
   color: var(--muted);
   font-size: 0.8rem;

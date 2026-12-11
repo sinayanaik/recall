@@ -51,7 +51,7 @@ const FEATURES = [
   ["Callouts", "src/render/callouts.js", ["Callouts", "[!tip]-", "Callout shape"]],
   ["Your own callouts", "src/notes/callout-editor.js", ["Your own callouts", "New callout…", "/recipe Pasta", "logo"]],
   ["Section lines in Notes", "src/notes/section-lines.js", ["Section lines"]],
-  ["The Map of the Notes", "src/notes/map-view.js", ["◇ Map", "beside the Notes", "Reset layout", "Leaves", "Summaries", "Mentions", "coloured, underlined or highlighted", "go round the boxes"]],
+  ["The Map of the Notes", "src/notes/map-view.js", ["◇ Map", "beside the Notes", "Reset layout", "Leaves", "Summaries", "Mentions", "coloured, underlined or highlighted", "go round the boxes", "Just reading?", "Show in the Notes"]],
   ["Links drawn on the Map", "src/notes/map-edit.js", ["[[#Heading]]", "→ handle", "Make it a link", "Delete link"]],
   ["The Map to the Canvas", "src/notes/map-to-canvas.js", ["The Map, to draw on", "To the Canvas", "a page that grows to hold it", "square-cornered"]],
   ["The × that closes side by side", "src/ui/view-mode.js", ["closes the one you are not working in"]],

@@ -65,11 +65,19 @@ function mapReadPrefs() {
     return {
       leaves: raw.leaves !== false,
       summaries: raw.summaries !== false,
-      mentions: raw.mentions !== false
+      mentions: raw.mentions !== false,
+      // Read (👁) or arrange (✎). Never chosen on this device: a touch screen
+      // starts reading — a thumb scrolling the Map should not move its boxes —
+      // and a mouse starts arranging.
+      read: typeof raw.read === "boolean" ? raw.read : mapTouchFirst()
     };
   } catch {
-    return { leaves: true, summaries: true, mentions: true };
+    return { leaves: true, summaries: true, mentions: true, read: mapTouchFirst() };
   }
+}
+
+function mapTouchFirst() {
+  try { return Boolean(window.matchMedia?.("(pointer: coarse)").matches); } catch { return false; }
 }
 
 let mapPrefs = mapReadPrefs();
@@ -132,6 +140,8 @@ const mapUi = {
   empty: null,
   status: null,
   popover: null,
+  head: null,
+  more: null,
   toggles: {}
 };
 
@@ -175,13 +185,17 @@ function mapCurrentModel() {
 
 // ── Building the stage ────────────────────────────────────────────────────
 
-function mapButton(label, title, action, { toggle = null } = {}) {
+function mapButton(label, title, action, { toggle = null, more = 0 } = {}) {
   const b = document.createElement("button");
   b.type = "button";
   b.className = "map-tool";
   b.textContent = label;
   b.title = title;
   b.dataset.mapAction = action;
+  // Folded into ⋯ when the row is too narrow for it (mapFitHead): tier 1 as
+  // soon as it is, tier 2 (Open all, Fit) only when even that is not enough —
+  // a phone, which keeps Leaves to Fold all on the row and pinches to zoom.
+  if (more) b.dataset.mapMore = String(more);
   if (toggle) {
     b.setAttribute("aria-pressed", mapPrefs[toggle] ? "true" : "false");
     mapUi.toggles[toggle] = b;
@@ -196,6 +210,9 @@ function mapBuildStage() {
   mapUi.stage = stage;
   stage.tabIndex = -1;
 
+  // One row, never two: the toggles, the folds, then the view — and when the
+  // pane is too narrow for all of it (a phone), the rarer tools and the counts
+  // go into ⋯ (mapFitHead) rather than wrapping onto rows of their own.
   const head = document.createElement("div");
   head.className = "map-head";
   const tools = document.createElement("div");
@@ -205,23 +222,32 @@ function mapBuildStage() {
     mapButton("Summaries", "Show the first sentence of each section under its heading", "toggle:summaries", { toggle: "summaries" }),
     mapButton("Mentions", "Show dashed lines where a section names another heading", "toggle:mentions", { toggle: "mentions" })
   );
-  const sep = document.createElement("span");
-  sep.className = "map-tools-sep";
+  const sep = () => {
+    const line = document.createElement("span");
+    line.className = "map-tools-sep";
+    return line;
+  };
   const tools2 = document.createElement("div");
   tools2.className = "map-tools";
   tools2.append(
     mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all"),
-    mapButton("Open all", "Open every folded branch", "open-all"),
-    mapButton("Fit", "Fit the whole Map on screen (F)", "fit"),
-    mapButton("−", "Zoom out (−)", "zoom-out"),
-    mapButton("＋", "Zoom in (+)", "zoom-in"),
-    mapButton("Reset layout", "Put every box you dragged back where the Map puts it", "reset-layout"),
-    mapButton("To the Canvas", "Copy the Map onto a new Canvas page as Blocks and connectors you can draw on", "to-canvas")
+    mapButton("Open all", "Open every folded branch", "open-all", { more: 2 }),
+    mapButton("Fit", "Fit the whole Map on screen (F)", "fit", { more: 2 }),
+    mapButton("−", "Zoom out (−)", "zoom-out", { more: 1 }),
+    mapButton("＋", "Zoom in (+)", "zoom-in", { more: 1 }),
+    mapButton("Reset layout", "Put every box you dragged back where the Map puts it", "reset-layout", { more: 1 }),
+    mapButton("To the Canvas", "Copy the Map onto a new Canvas page as Blocks and connectors you can draw on", "to-canvas", { more: 1 })
   );
   mapUi.status = document.createElement("span");
   mapUi.status.className = "map-status";
   mapUi.status.setAttribute("aria-live", "polite");
-  head.append(tools, sep, tools2, mapUi.status);
+  mapUi.more = mapButton("⋯", "More: zoom, Reset layout, To the Canvas", "more");
+  mapUi.more.classList.add("map-more-btn");
+  head.append(tools, sep(), tools2, mapUi.status, mapUi.more);
+  mapUi.head = head;
+  // Next frame, not inside the observer: folding tools changes the row's own
+  // height, which an observer reporting it would see as a loop.
+  if (typeof ResizeObserver === "function") new ResizeObserver(() => mapScheduleFitHead()).observe(head);
 
   mapUi.viewport = document.createElement("div");
   mapUi.viewport.className = "map-viewport";
@@ -706,6 +732,13 @@ function mapOnPointerDown(event) {
   const box = event.target.closest?.(".map-node");
   const edge = event.target.closest?.(".map-cross-edge, .map-edge-label, .map-edge-label-bg");
   mapUi.viewport.setPointerCapture?.(event.pointerId);
+  if (mapPrefs.read && event.button === 0) {
+    // Reading (👁): every drag pans — on a box, a line or bare paper alike —
+    // and nothing on the Map can be moved, linked or deleted. A press that
+    // does not move is still a tap on what it landed on (mapOnPointerUp).
+    mapGesture = { kind: "pan", x: event.clientX, y: event.clientY, tx: mapView.tx, ty: mapView.ty, moved: false, box: box?.dataset.key || null, edge: edge ? Number(edge.dataset.edge) : null };
+    return;
+  }
   if (handle && box && event.button === 0) {
     mapGesture = { kind: "link", from: box.dataset.key, x: event.clientX, y: event.clientY, moved: false };
     event.preventDefault();
@@ -804,6 +837,25 @@ function mapOnPointerUp(event) {
     mapOpenEdgeMenu(g.index, event.clientX, event.clientY);
     return;
   }
+  if (g.kind === "pan" && !g.moved && g.box) {
+    // Reading: a tap on a box. A second tap on it soon after folds, as ever.
+    const now = performance.now();
+    if (mapLastPress && mapLastPress.key === g.box && now - mapLastPress.at < MAP_DOUBLE_PRESS_MS) {
+      mapLastPress = null;
+      mapClosePopover();
+      mapToggleFold(g.box);
+      return;
+    }
+    mapLastPress = { key: g.box, at: now };
+    mapReadTapNode(g.box, event.clientX, event.clientY);
+    return;
+  }
+  if (g.kind === "pan" && !g.moved && g.edge != null) {
+    // Reading: a tap on a line lights it and what it joins, and that is all.
+    const edge = mapCurrent.edges[g.edge];
+    mapLightNode(edge ? edge.drawnFrom : null);
+    return;
+  }
   if (g.kind === "pan" && !g.moved) {
     // A press on bare paper puts down what was picked and ends an L.
     if (mapLinkFromKey) mapCancelLinkMode();
@@ -855,7 +907,7 @@ function mapOnKeyDown(event) {
   } else if (key === "0") {
     mapZoomAt(1 / mapView.scale);
     event.preventDefault();
-  } else if ((key === "l" || key === "L") && mapPickedKey) {
+  } else if ((key === "l" || key === "L") && mapPickedKey && !mapPrefs.read) {
     mapStartLinkFrom(mapPickedKey);
     event.preventDefault();
   } else if (key === "Enter" && mapPickedKey) {
@@ -908,6 +960,139 @@ function mapPressNode(key) {
   }
   mapPick(key);
   mapRevealInNotes(key);
+}
+
+// A tap on a box while reading. With the Notes on screen beside, it goes to
+// the box in them, as a press always has — that disturbs nothing. With the Map
+// alone (a phone, where the Notes would take the screen) it stays on the Map:
+// the box and what it is tied to light up, and a small menu offers the Notes.
+function mapReadTapNode(key, clientX, clientY) {
+  if (isPartShown("notes")) {
+    mapPressNode(key);
+    return;
+  }
+  const node = mapCurrent.model?.byKey.get(key);
+  if (!node) return;
+  mapPick(key);
+  mapLightNode(key);
+  mapClosePopover();
+  const menu = document.createElement("div");
+  menu.className = "map-edge-menu map-read-menu";
+  const caption = document.createElement("div");
+  caption.className = "map-popover-title";
+  caption.textContent = node.plain || "The start of the Notes";
+  menu.appendChild(caption);
+  menu.appendChild(mapMenuButton("Show in the Notes", () => mapPressNode(key)));
+  if (node.children.length) {
+    const folded = mapCurrent.folds.has(key);
+    menu.appendChild(mapMenuButton(folded ? "Open this branch" : "Fold this branch", () => mapToggleFold(key)));
+  }
+  mapUi.popover.replaceChildren(menu);
+  mapPlacePopover(clientX, clientY);
+}
+
+// ⋯: what the row had no room for — the zooms, Reset layout (arranging only),
+// To the Canvas — under the Map's counts.
+function mapOpenMoreMenu() {
+  mapClosePopover();
+  const menu = document.createElement("div");
+  menu.className = "map-edge-menu map-more-menu";
+  const caption = document.createElement("div");
+  caption.className = "map-popover-title";
+  caption.textContent = mapUi.status?.textContent || "";
+  menu.appendChild(caption);
+  if (mapUi.head?.classList.contains("is-narrowest")) {
+    menu.append(
+      mapMenuButton("Open all", () => mapFoldAll(false)),
+      mapMenuButton("Fit", () => mapFitView({ whole: true }))
+    );
+  }
+  menu.append(
+    mapMenuButton("Zoom in", () => mapZoomAt(1.2)),
+    mapMenuButton("Zoom out", () => mapZoomAt(1 / 1.2))
+  );
+  if (!mapPrefs.read) {
+    menu.appendChild(mapMenuButton("Reset layout", () => {
+      mapWriteMapMeta({ off: {} }, mapCurrent.model);
+      mapPaintMap({ refit: true });
+    }));
+  }
+  menu.appendChild(mapMenuButton("To the Canvas", () => mapCopyToCanvas()));
+  mapUi.popover.replaceChildren(menu);
+  const r = mapUi.more.getBoundingClientRect();
+  mapPlacePopover(r.left + r.width / 2, r.bottom - 6);
+}
+
+// The row on one line: everything in it when it fits, else the counts and then
+// the rarer tools are folded into ⋯. Measured, not guessed from a width — the
+// same way the tabs give up their words (fitViewTabLabels, src/ui/view-mode.js).
+let mapFitHeadFrame = 0;
+function mapScheduleFitHead() {
+  if (mapFitHeadFrame) return;
+  mapFitHeadFrame = requestAnimationFrame(() => {
+    mapFitHeadFrame = 0;
+    mapFitHead();
+  });
+}
+
+function mapFitHead() {
+  const head = mapUi.head;
+  if (!head || !head.clientWidth) return;
+  const over = () => head.scrollWidth > head.clientWidth + 1;
+  head.classList.remove("is-tight", "is-compact", "is-narrowest");
+  if (!over()) return;
+  head.classList.add("is-tight");
+  if (!over()) return;
+  head.classList.add("is-compact");
+  if (over()) head.classList.add("is-narrowest");
+}
+
+// ── Read (👁) or arrange (✎) ──────────────────────────────────────────────
+//
+// On the ✎ | 👁 pill the Notes already wear in the top bar (#editNotesBtn):
+// while the Map is the part in focus, the pill is the Map's — 👁 reads it
+// (drag pans, a tap shows, nothing moves), ✎ arranges it (boxes drag, links
+// are drawn). Kept on this device; a touch screen starts reading.
+
+export function mapOwnsEditPill() {
+  return state.viewMode === "map";
+}
+
+export function toggleMapReadMode() {
+  mapPrefs.read = !mapPrefs.read;
+  mapWritePrefs();
+  mapClosePopover();
+  if (mapLinkFromKey) mapCancelLinkMode();
+  mapApplyReadMode();
+  paintMapEditPill();
+}
+
+function mapApplyReadMode() {
+  mapUi.stage?.classList.toggle("is-reading", Boolean(mapPrefs.read));
+}
+
+// The pill as the part in focus has it: the Map's mode while the Map is in
+// focus, else the Notes' own (enterNotesEditing / resetNotesEditingUI set it
+// the same way, src/notes/notes-view.js).
+export function paintMapEditPill() {
+  const pill = el.editNotesBtn;
+  if (!pill) return;
+  if (mapOwnsEditPill()) {
+    const arranging = !mapPrefs.read;
+    pill.classList.toggle("is-editing", arranging);
+    pill.title = arranging
+      ? "Arranging the Map — drag boxes, draw links. Press for 👁, to just read it"
+      : "Reading the Map — nothing on it can be moved. Press for ✎, to arrange it";
+    pill.setAttribute("aria-label", arranging ? "Arranging the Map" : "Reading the Map");
+    pill.dataset.mapPill = "";
+    return;
+  }
+  if (!("mapPill" in pill.dataset)) return;
+  delete pill.dataset.mapPill;
+  const editing = isNotesEditing();
+  pill.classList.toggle("is-editing", editing);
+  pill.title = editing ? "Back to preview" : "Edit notes";
+  pill.setAttribute("aria-label", "Edit notes");
 }
 
 function mapToggleFold(key) {
@@ -1245,6 +1430,7 @@ function mapOnToolClick(event) {
     mapPaintMap({ refit: name === "leaves" });
     return;
   }
+  if (action === "more") { mapOpenMoreMenu(); return; }
   if (action === "fold-all") mapFoldAll(true);
   else if (action === "open-all") mapFoldAll(false);
   else if (action === "fit") mapFitView({ whole: true });
@@ -1301,6 +1487,8 @@ function mapWatchNotes() {
 // The Map's tab pressed, or the Map opened beside another part.
 export function showNotesMap() {
   if (!mapBuildStage()) return;
+  mapApplyReadMode();
+  mapScheduleFitHead();
   mapWatchedNotes = state.notes;
   mapWatchedTitle = state.deckTitle;
   mapPaintMap();
