@@ -155,7 +155,82 @@ must("bold terms and highlights are leaves of their section, in order", () => {
   const m = build(NOTE);
   const entropy = node(m, "Entropy");
   const leaves = entropy.children.map((k) => m.byKey.get(k)).filter((n) => n.kind !== "heading").map((n) => `${n.kind}:${n.plain}`);
-  return JSON.stringify(leaves) === JSON.stringify(["term:Entropy", "mark:second law"]) || JSON.stringify(leaves);
+  // "**Entropy**" is the section's own title: not a box again.
+  return JSON.stringify(leaves) === JSON.stringify(["mark:second law"]) || JSON.stringify(leaves);
+});
+
+const RICH = `# Energy
+
+- **Kinetic energy:** the energy of motion, ½mv².
+- **Potential energy** — stored by position, as in a <span style="color: #e11d48;">raised weight</span>.
+  - held in a <u>spring</u> too
+  - and <mark data-color="green">chemical bonds</mark>
+- A plain item that runs on for a long while, far past what a title can hold before it is cut short
+- Heat: energy moving because of a <span style="background-color: yellow;">difference</span> in temperature, from the hotter body to the colder one
+- Step 1: Joint torque unit sphere
+
+Paragraph with <span style="color: blue">coloured words</span> and **bold words** and <u>underlined words</u>.
+
+**Work:** force times distance.
+
+# Kinetic energy again
+
+Words.
+`;
+
+must("bold, coloured, underlined and highlighted words inside an item are the item's children", () => {
+  const m = build(RICH);
+  const pot = node(m, "Potential energy");
+  const kids = (pot?.children || []).map((k) => m.byKey.get(k)).map((n) => `${n.kind}:${n.plain}${n.ink ? `@${n.ink}` : ""}`);
+  return JSON.stringify(kids) === JSON.stringify(["term:raised weight@#e11d48", "term:spring", "mark:chemical bonds"]) || JSON.stringify(kids);
+});
+
+must("a bold lead is the item's title, and the rest its summary", () => {
+  const m = build(RICH);
+  const kin = node(m, "Kinetic energy");
+  const pot = node(m, "Potential energy");
+  return kin?.kind === "item" && /^the energy of motion/.test(kin.summary) && kin.children.length === 0
+    && pot?.kind === "item" && /^stored by position/.test(pot.summary) || JSON.stringify([kin, pot].map((n) => n && [n.kind, n.title, n.summary]));
+});
+
+must("a long item's plain lead (\"Heat: …\") is its title; a short one is all title; a long one with none is cut", () => {
+  const m = build(RICH);
+  if (!node(m, "Step 1: Joint torque unit sphere")) return "the short item was split";
+  const heat = node(m, "Heat");
+  const long = m.nodes.find((n) => n.kind === "item" && n.plain.startsWith("A plain item"));
+  return heat?.kind === "item" && /^energy moving/.test(heat.summary) && long && long.plain.length <= model.MAP_ITEM_TITLE_MAX && long.summary.startsWith("A plain item")
+    || JSON.stringify([heat?.summary, long?.plain, long?.summary]);
+});
+
+must("a background colour alone is not a coloured word", () => {
+  const m = build(RICH);
+  return !m.nodes.some((n) => n.plain === "difference") || "difference is a box";
+});
+
+must("on a line of its own text, coloured, bold and underlined words are the heading's", () => {
+  const m = build(RICH);
+  const energy = node(m, "Energy");
+  const leaves = energy.children.map((k) => m.byKey.get(k)).filter((n) => n.kind !== "item" && n.kind !== "heading").map((n) => `${n.plain}${n.ink ? `@${n.ink}` : ""}`);
+  return JSON.stringify(leaves) === JSON.stringify(["coloured words@blue", "bold words", "underlined words", "Work"]) || JSON.stringify(leaves);
+});
+
+must("bold words that run on into the sentence are no lead", () => {
+  const m = build("# E\n\n**Kinetic** and **potential** trade places.\n");
+  const k = node(m, "Kinetic");
+  return k && !k.summary || JSON.stringify(k);
+});
+
+must("a section's list summary is left off while its items are drawn beside it", () => {
+  const m = build(RICH);
+  const energy = node(m, "Energy");
+  return energy.summaryFromList && !model.mapSummaryShown(energy, m, () => true) && model.mapSummaryShown(energy, m, (k) => m.byKey.get(k)?.kind !== "item")
+    || JSON.stringify([energy.summary, energy.summaryFromList]);
+});
+
+must("a paragraph that opens with a bold lead gives the term its summary", () => {
+  const m = build(RICH);
+  const work = node(m, "Work");
+  return work?.kind === "term" && work.summary === "force times distance." || JSON.stringify(work && [work.kind, work.summary]);
 });
 
 must("a highlight keeps its colour", () => {
@@ -355,13 +430,76 @@ must("a nudge moves the box and its branch, and nothing else", () => {
   const m = build(BIG);
   const plain = layout.layoutMap(m, sizesFor(m)).pos;
   const key = keyOf(m, "Part 2");
-  const moved = layout.layoutMap(m, sizesFor(m), { offsets: { [key]: [40, -25] } }).pos;
+  const moved = layout.layoutMap(m, sizesFor(m), { offsets: { [key]: [40, 0] } }).pos;
   const branch = new Set(model.mapSubtreeKeys(m, key));
   return [...plain.keys()].every((k) => {
     const a = plain.get(k);
     const b = moved.get(k);
-    return branch.has(k) ? b.x === a.x + 40 && b.y === a.y - 25 : b.x === a.x && b.y === a.y;
+    return branch.has(k) ? b.x === a.x + 40 && b.y === a.y : b.x === a.x && b.y === a.y;
   }) || "the nudge moved the wrong boxes";
+});
+
+const overlapIn = (pos) => {
+  const list = [...pos.entries()];
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      const [ka, a] = list[i];
+      const [kb, b] = list[j];
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return [ka, kb];
+    }
+  }
+  return null;
+};
+
+must("a nudge that drops a box on another is settled: nothing overlaps", () => {
+  const m = build(BIG);
+  const plain = layout.layoutMap(m, sizesFor(m)).pos;
+  const keys = [...plain.keys()].filter((k) => k !== "root");
+  const [k1, k2] = [keys[3], keys[9]];
+  const a = plain.get(k1);
+  const b = plain.get(k2);
+  const moved = layout.layoutMap(m, sizesFor(m), { offsets: { [k2]: [a.x - b.x + 10, a.y - b.y + 5] } }).pos;
+  return overlapIn(moved) === null || JSON.stringify(overlapIn(moved));
+});
+
+must("boxes bigger than they were laid out at are settled too", () => {
+  const m = build(BIG);
+  const { pos } = layout.layoutMap(m, sizesFor(m));
+  pos.forEach((p) => { p.h += 30; });
+  layout.settleOverlaps(pos);
+  return overlapIn(pos) === null || JSON.stringify(overlapIn(pos));
+});
+
+must("siblings tuck in by their outlines: a lopsided tree is no taller than its tallest column needs", () => {
+  // One branch with a deep, tall arm; a sibling of one box. Stacked by bands
+  // the sibling sat under the whole of the first; by outlines, beside its arm.
+  const deep = "# Top\n\n## Mid\n\n### A\n\n#### A1\n\n##### A1a\n\n##### A1b\n\n##### A1c\n\n##### A1d\n\n##### A1e\n\n##### A1f\n\n### B\n";
+  const m = build(deep);
+  const { pos } = layout.layoutMap(m, sizesFor(m), { rootKey: m.centerKey });
+  const a = pos.get(keyOf(m, "A"));
+  const b = pos.get(keyOf(m, "B"));
+  const a1f = pos.get(keyOf(m, "A1f"));
+  // B, A's sibling, goes right under A — beside A1's column, not under A1f.
+  return a.side === b.side && b.y > a.y && b.y < a1f.y || JSON.stringify([a, b, a1f]);
+});
+
+must("a line goes round a box between its ends, and its label sits on no box", () => {
+  const a = { x: 0, y: 0, w: 100, h: 40 };
+  const b = { x: 400, y: 0, w: 100, h: 40 };
+  const wall = { x: 180, y: -60, w: 140, h: 160 };
+  const r = layout.routeCross(a, b, { boxes: [a, b, wall], labelSize: { w: 50, h: 14 } });
+  const [lx, ly] = r.label;
+  const label = { x: lx - 25, y: ly - 7, w: 50, h: 14 };
+  const onBox = [a, b, wall].some((q) => label.x < q.x + q.w && q.x < label.x + label.w && label.y < q.y + q.h && q.y < label.y + label.h);
+  return r.hits === 0 && !onBox || JSON.stringify(r);
+});
+
+must("two lines between the same two boxes are drawn apart", () => {
+  const a = { x: 0, y: 0, w: 100, h: 40 };
+  const b = { x: 400, y: 100, w: 100, h: 40 };
+  const one = layout.routeCross(a, b, { boxes: [a, b] });
+  const two = layout.routeCross(b, a, { boxes: [a, b], avoid: [one.cubic] });
+  return Math.hypot(one.mid[0] - two.mid[0], one.mid[1] - two.mid[1]) > 18 || JSON.stringify([one.mid, two.mid]);
 });
 
 must("a folded branch takes no room", () => {

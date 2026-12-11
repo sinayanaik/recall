@@ -15,10 +15,17 @@
 //             opening sentence before the first heading if there is one.
 //   heading   every heading (ATX "## Title", or setext "Title" over === / ---),
 //             nested under the nearest shallower heading before it
-//   item      a top-level list item in a heading's own text (its first line)
-//   term      a **bold** term in a heading's own text, outside list items
-//   mark      a highlight (<mark>…</mark>), outside list items
+//   item      a top-level list item in a heading's own text. Titled with its
+//             lead — "**Term:** …", "Term — …" — and the rest is its summary;
+//             without one, with up to MAP_ITEM_TITLE_MAX of its words.
+//   term      words set apart in a heading's own text: **bold**, coloured
+//             (<span style="color: …">, kept as the box's `ink`) or underlined
+//             (<u>). Inside a list item — its first line, its sub-items, its
+//             lines after — a term is the ITEM's child; elsewhere the heading's.
+//   mark      a highlight (<mark>…</mark>), nested the same way
 // "Own text" is what lies between a heading and the next heading of any level.
+// Words that are a heading's title, or the title of the item they are in, are
+// not boxes again.
 //
 // What becomes a line:
 //   tree      a box to the box it sits under
@@ -53,8 +60,13 @@ export const MAP_EDGE_MENTION = "mention";
 // (`moreLeaves`) rather than drawn — a glossary section of 80 bold words is
 // not something a picture of the whole note can hold.
 export const MAP_LEAVES_PER_SECTION = 12;
+// ...and the most one list item holds: the bold, coloured, underlined and
+// highlighted words written inside it and its sub-items.
+export const MAP_LEAVES_PER_ITEM = 6;
 
 export const MAP_TITLE_MAX = 80;
+// An item's box is titled with at most this much of it; the rest is its summary.
+export const MAP_ITEM_TITLE_MAX = 60;
 export const MAP_SUMMARY_MAX = 140;
 export const MAP_LABEL_MAX_WORDS = 5;
 export const MAP_LABEL_MAX_CHARS = 40;
@@ -90,6 +102,17 @@ export const MAP_ARROW_LINE_RE = /^[ \t]*(?:[-*+][ \t]+)?(?:→|->|⇒|=>)/;
 const MAP_BOLD_RE = /(\*\*|__)(?=\S)([^\n]*?\S)\1/g;
 const MAP_MARK_RE = /<mark\b[^>]*>([\s\S]*?)<\/mark>/gi;
 const MAP_MARK_COLOR_RE = /data-color="([^"]*)"/i;
+const MAP_UNDERLINE_RE = /<u>([\s\S]*?)<\/u>/gi;
+// Coloured words: what the colour picker writes (applyInlineStyleProperty,
+// src/editor/text-transforms.js) — <span style="color: …">. Not a span with only
+// a background or a size.
+const MAP_SPAN_RE = /<span\b[^>]*\bstyle\s*=\s*"([^"]*)"[^>]*>([\s\S]*?)<\/span>/gi;
+const MAP_STYLE_COLOR_RE = /(?:^|;)\s*color\s*:\s*([^;"]+)/i;
+// "**Term:** what it is", "**Term** — what it is": a bold lead, its words the
+// box's title and the rest its summary.
+const MAP_BOLD_LEAD_RE = /^(\*\*|__)(?=\S)(.+?\S)\1(.*)$/;
+// "Term: what it is", "Term — what it is" in plain words.
+const MAP_PLAIN_LEAD_RE = /^(.{2,60}?)(?::|\s[—–-])\s+(\S.*)$/;
 export const MAP_LINK_RE = /\[\[([^[\]\n|]+?)(?:\|([^[\]\n]*?))?\]\]/g;
 const MAP_ARROW_RE = /(→|->|⇒|=>)/g;
 
@@ -311,7 +334,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     key: MAP_ROOT_KEY, kind: MAP_KIND_ROOT, level: 0, parent: null, children: [],
     title: "", plain: "", summary: "", moreLeaves: 0,
     start: 0, end: 0, ownFrom: 0, ownTo: headings.length ? headings[0].lineIndex : lines.length,
-    offset: 0, line: 0, headingIndex: -1, tocId: "", color: ""
+    offset: 0, line: 0, headingIndex: -1, tocId: "", color: "", ink: ""
   });
 
   // Headings, nested by level: the parent is the nearest heading before with a
@@ -339,13 +362,15 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
       line: h.lineIndex,
       headingIndex: index,
       tocId: mapTocIdFor(plain, usedToc),
-      color: ""
+      color: "",
+      ink: ""
     });
     parent.children.push(node.key);
     stack.push(node);
   });
 
   const sections = nodes.slice();
+  const headingPlains = new Set(sections.map((node) => node.plain.toLowerCase()).filter(Boolean));
 
   // Each section's own text: its summary and its leaves.
   const leafOfLine = new Map(); // line index → [leaf nodes on it], for link sources
@@ -355,20 +380,22 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     if (section.kind === MAP_KIND_HEADING) {
       for (let i = section.line; i < section.ownFrom; i += 1) sectionOfLine[i] = section.key;
     }
-    section.summary = mapSummaryOf(lines, section.ownFrom, section.ownTo);
-    const leaves = mapLeavesOf(text, lines, section);
+    const how = {};
+    section.summary = mapSummaryOf(lines, section.ownFrom, section.ownTo, how);
+    section.summaryFromList = Boolean(how.fromList);
+    const leaves = mapLeavesOf(lines, section, headingPlains);
     const kept = leaves.slice(0, MAP_LEAVES_PER_SECTION);
     section.moreLeaves = leaves.length - kept.length;
-    const leafKeys = kept.map((leaf) => {
+    const addLeaf = (leaf, parent) => {
       const node = add({
-        key: mapUniqueKey(`${section.key}/${leaf.kind}:${mapSlug(leaf.plain).slice(0, 40)}`, usedKeys),
+        key: mapUniqueKey(`${parent.key}/${leaf.kind}:${mapSlug(leaf.plain).slice(0, 40)}`, usedKeys),
         kind: leaf.kind,
-        level: section.level + 1,
-        parent: section.key,
+        level: parent.level + 1,
+        parent: parent.key,
         children: [],
         title: leaf.title,
         plain: leaf.plain,
-        summary: "",
+        summary: leaf.summary || "",
         moreLeaves: 0,
         start: leaf.start,
         end: leaf.end,
@@ -378,13 +405,19 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
         line: leaf.line,
         headingIndex: -1,
         tocId: "",
-        color: leaf.color || ""
+        color: leaf.color || "",
+        ink: leaf.ink || ""
       });
       const onLine = leafOfLine.get(leaf.line) || [];
       onLine.push(node);
       leafOfLine.set(leaf.line, onLine);
+      const inner = leaf.children || [];
+      const innerKept = inner.slice(0, MAP_LEAVES_PER_ITEM);
+      node.moreLeaves = inner.length - innerKept.length;
+      node.children = innerKept.map((child) => addLeaf(child, node));
       return node.key;
-    });
+    };
+    const leafKeys = kept.map((leaf) => addLeaf(leaf, section));
     // Leaves first: in the text they come before the section's sub-headings.
     section.children = [...leafKeys, ...section.children];
   });
@@ -463,7 +496,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
 //   a quote / callout  its words, the callout's [!type] marker off
 // Lines that are links (→ … [[#X]]), tables, pictures, maths, rules and code
 // are passed over to what comes after them.
-function mapSummaryOf(lines, from, to) {
+function mapSummaryOf(lines, from, to, how = {}) {
   const isRule = (t) => /^[ \t]*([*_-][ \t]*){3,}$/.test(t);
   const blockEnd = (i) => {
     while (i + 1 < to && !mapIsBlank(lines[i + 1]) && !lines[i + 1].fence) i += 1;
@@ -480,6 +513,7 @@ function mapSummaryOf(lines, from, to) {
     }
     if (MAP_LIST_RE.test(t)) {
       const summary = mapListSummary(lines, i, to);
+      how.fromList = Boolean(summary);
       if (summary) return summary;
       i = blockEnd(i);
       continue;
@@ -560,52 +594,136 @@ function mapQuoteSummary(lines, from, to) {
   return plain ? mapFirstSentence(plain) : "";
 }
 
+// The words set apart on one line of Markdown, in order: highlights, bold,
+// coloured and underlined words. `from` skips a lead already used as a title.
+// The same words set apart twice (bold AND coloured) are one, with both.
+function mapEmphasisOn(text, from = 0) {
+  const found = [];
+  const take = (kind, at, raw, extra = {}) => {
+    if (at < from) return;
+    // "**Work:**" is the term Work.
+    const words = raw.trim().replace(/[:：]$/, "").trim();
+    const plain = mapPlainText(words);
+    if (!plain || plain.length < 2 || plain.length > 60) return;
+    found.push({ kind, at, title: mapCut(kind === MAP_KIND_MARK ? plain : words, MAP_TITLE_MAX * 2), plain: mapCut(plain, MAP_TITLE_MAX), color: "", ink: "", ...extra });
+  };
+  let m;
+  MAP_MARK_RE.lastIndex = 0;
+  while ((m = MAP_MARK_RE.exec(text))) take(MAP_KIND_MARK, m.index, m[1], { color: MAP_MARK_COLOR_RE.exec(m[0])?.[1] || "" });
+  MAP_BOLD_RE.lastIndex = 0;
+  while ((m = MAP_BOLD_RE.exec(text))) take(MAP_KIND_TERM, m.index, m[2]);
+  MAP_SPAN_RE.lastIndex = 0;
+  while ((m = MAP_SPAN_RE.exec(text))) {
+    const ink = MAP_STYLE_COLOR_RE.exec(m[1])?.[1]?.trim() || "";
+    if (ink) take(MAP_KIND_TERM, m.index, m[2], { ink });
+  }
+  MAP_UNDERLINE_RE.lastIndex = 0;
+  while ((m = MAP_UNDERLINE_RE.exec(text))) take(MAP_KIND_TERM, m.index, m[1]);
+  found.sort((x, y) => x.at - y.at);
+  const out = [];
+  found.forEach((leaf) => {
+    const twin = out.find((o) => o.plain.toLowerCase() === leaf.plain.toLowerCase());
+    if (!twin) { out.push(leaf); return; }
+    if (leaf.kind === MAP_KIND_MARK && twin.kind !== MAP_KIND_MARK) { twin.kind = MAP_KIND_MARK; twin.color = leaf.color; twin.title = leaf.title; }
+    if (leaf.ink && !twin.ink) twin.ink = leaf.ink;
+  });
+  return out;
+}
+
+// A list item's words as a box: its lead as the title and the rest as the
+// summary, or as much of it as a title holds. Answers { title, plain, summary,
+// leadEnd } — leadEnd is where the words after a bold lead start, so that the
+// lead is not a term of its own as well.
+function mapItemFace(words) {
+  const bold = MAP_BOLD_LEAD_RE.exec(words);
+  if (bold) {
+    const lead = mapPlainText(bold[2]).replace(/[:：]\s*$/, "").trim();
+    const after = bold[3];
+    const sep = /^[ \t]*(?:[:：]|[—–-](?=\s)|)/.exec(after)[0];
+    const colonInside = /[:：]\s*$/.test(bold[2]);
+    const rest = mapPlainText(after.slice(sep.length));
+    if (lead && lead.length <= MAP_ITEM_TITLE_MAX && (!rest || sep.trim() || colonInside)) {
+      return { title: mapCut(bold[2].replace(/[:：]\s*$/, "").trim(), MAP_TITLE_MAX * 2), plain: mapCut(lead, MAP_TITLE_MAX), summary: rest ? mapFirstSentence(rest) : "", leadEnd: bold[0].length - after.length };
+    }
+  }
+  const plain = mapPlainText(words);
+  // Short enough to be a title whole: "Step 1: Joint torque" is all title.
+  if (plain.length <= MAP_ITEM_TITLE_MAX) return { title: mapCut(words.trim(), MAP_TITLE_MAX * 2), plain, summary: "", leadEnd: 0 };
+  // Too long: "Heat: energy moving…" — a lead of a few words, then what it is.
+  const lead = MAP_PLAIN_LEAD_RE.exec(plain);
+  if (lead && lead[1].trim().split(/\s+/).length <= 5) return { title: lead[1].trim(), plain: lead[1].trim(), summary: mapFirstSentence(lead[2]), leadEnd: 0 };
+  const title = mapCut(plain, MAP_ITEM_TITLE_MAX);
+  return { title, plain: title, summary: mapFirstSentence(plain), leadEnd: 0 };
+}
+
 // The leaves of a section, in the order they are written: its top-level list
-// items, then within the lines that are not items, its highlights and bold
-// terms. A highlight or a bold word inside an item is the item's own business.
-function mapLeavesOf(text, lines, section) {
+// items — each holding the words set apart inside it, its sub-items and the
+// lines that carry it on — and, on its other lines, the words set apart there.
+function mapLeavesOf(lines, section, headingPlains) {
   const out = [];
   const seen = new Set();
   let baseIndent = null;
+  let item = null; // the item later lines belong to, while they do
+  let blankSince = false;
+  const keep = (leaf, into, line, skip) => {
+    const words = leaf.plain.toLowerCase();
+    if (headingPlains.has(words) || skip.has(words)) return;
+    const dedupe = `${leaf.kind === MAP_KIND_MARK ? "mark" : "term"}:${words}`;
+    if (seen.has(dedupe)) return;
+    seen.add(dedupe);
+    into.push({ kind: leaf.kind, title: leaf.title, plain: leaf.plain, summary: "", color: leaf.color, ink: leaf.ink, start: line.start + leaf.at, end: line.end, line: line.index });
+  };
   for (let i = section.ownFrom; i < section.ownTo; i += 1) {
-    const line = lines[i];
-    if (line.fence || mapIsBlank(line)) continue;
+    const line = { ...lines[i], index: i };
+    if (line.fence) { item = null; baseIndent = null; continue; }
+    if (mapIsBlank(line)) { blankSince = true; continue; }
     const list = MAP_LIST_RE.exec(line.text);
-    if (list) {
-      const indent = list[1].replace(/\t/g, "    ").length;
-      if (baseIndent == null || indent < baseIndent) baseIndent = indent;
-      if (indent > baseIndent) continue;
+    const indent = list ? list[1].replace(/\t/g, "    ").length : 0;
+    if (list && (baseIndent == null || indent <= baseIndent)) {
+      baseIndent = indent;
+      blankSince = false;
+      item = null;
       if (MAP_ARROW_LINE_RE.test(line.text)) continue;
       // The item's words without a trailing "→ … [[#X]]": that is a line, not words.
       const words = list[3].replace(MAP_TASK_RE, "").replace(/\s*(?:→|->|⇒|=>)[^\n]*\[\[[^\n]*$/, "");
-      const plain = mapPlainText(words);
-      if (!plain) continue;
-      const dedupe = `item:${plain.toLowerCase()}`;
+      const face = mapItemFace(words);
+      if (!face.plain) continue;
+      // The same item twice is one box; two items that only share a lead
+      // ("**Example:** …") are two.
+      const dedupe = `item:${mapPlainText(words).toLowerCase()}`;
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
-      out.push({ kind: MAP_KIND_ITEM, title: mapCut(words.trim(), MAP_TITLE_MAX * 2), plain: mapCut(plain, MAP_TITLE_MAX), start: line.start, end: line.end, line: i });
+      item = { kind: MAP_KIND_ITEM, title: face.title, plain: face.plain, summary: face.summary, color: "", ink: "", start: line.start, end: line.end, line: i, children: [] };
+      out.push(item);
+      const skip = new Set([face.plain.toLowerCase()]);
+      mapEmphasisOn(words, face.leadEnd).forEach((leaf) => keep(leaf, item.children, line, skip));
       continue;
     }
-    if (/^[ \t]+\S/.test(line.text) && baseIndent != null) continue; // a list item's continuation
+    // Inside the item above: a sub-item, a line indented under it, or a line
+    // straight after it with no blank between (a lazy continuation).
+    const inItem = item && (list || /^[ \t]+\S/.test(line.text) || !blankSince);
+    blankSince = false;
     if (MAP_ARROW_LINE_RE.test(line.text)) continue;
+    if (inItem) {
+      const skip = new Set([item.plain.toLowerCase()]);
+      mapEmphasisOn(line.text).forEach((leaf) => keep(leaf, item.children, line, skip));
+      continue;
+    }
+    item = null;
     baseIndent = null;
-    const found = [];
-    MAP_MARK_RE.lastIndex = 0;
-    let m;
-    while ((m = MAP_MARK_RE.exec(line.text))) {
-      const plain = mapPlainText(m[1]);
-      if (plain) found.push({ kind: MAP_KIND_MARK, at: m.index, title: mapCut(plain, MAP_TITLE_MAX), plain: mapCut(plain, MAP_TITLE_MAX), color: MAP_MARK_COLOR_RE.exec(m[0])?.[1] || "" });
-    }
-    MAP_BOLD_RE.lastIndex = 0;
-    while ((m = MAP_BOLD_RE.exec(line.text))) {
-      const plain = mapPlainText(m[2]);
-      if (plain && plain.length >= 2 && plain.length <= 60) found.push({ kind: MAP_KIND_TERM, at: m.index, title: mapCut(m[2], MAP_TITLE_MAX * 2), plain });
-    }
-    found.sort((a, b) => a.at - b.at).forEach((leaf) => {
-      const dedupe = `${leaf.kind === MAP_KIND_MARK ? "mark" : "term"}:${leaf.plain.toLowerCase()}`;
-      if (seen.has(dedupe)) return;
-      seen.add(dedupe);
-      out.push({ kind: leaf.kind, title: leaf.title, plain: leaf.plain, color: leaf.color || "", start: line.start + leaf.at, end: line.end, line: i });
+    // "**Work:** force times distance", "**Work** — …": a separator after the
+    // bold words, or a colon inside them. "**Kinetic** and **potential** …"
+    // is no lead.
+    const leadMatch = MAP_BOLD_LEAD_RE.exec(line.text.trim());
+    const lead = leadMatch && (/[:：]\s*$/.test(leadMatch[2]) || /^[ \t]*(?:[:：]|[—–-](?=\s))/.test(leadMatch[3])) ? leadMatch : null;
+    mapEmphasisOn(line.text).forEach((leaf) => {
+      const before = out.length;
+      keep(leaf, out, line, new Set());
+      // A paragraph that opens "**Term:** what it is": the term's summary.
+      if (lead && out.length > before && leaf.at === line.text.indexOf(lead[1])) {
+        const rest = mapPlainText(lead[3].replace(/^[ \t]*(?:[:：]|[—–-](?=\s))/, ""));
+        if (rest) out[out.length - 1].summary = mapFirstSentence(rest);
+      }
     });
   }
   return out;
@@ -721,6 +839,15 @@ export function mapSubtreeKeys(model, key) {
 // The text a [[#…]] link to `node` is written with: the heading's words, or the
 // leaf's. sanitizeNoteLinkLabel's rule (src/notes/link-picker.js): no brackets,
 // no pipes, no line breaks.
+// Whether a box's summary is drawn. A summary that is the section's opening
+// list says again what its item boxes beside it already say, so it is left off
+// while they are drawn; with the leaves hidden it is the section's words.
+export function mapSummaryShown(node, model, visible) {
+  if (!node?.summary) return false;
+  if (!node.summaryFromList) return true;
+  return !(node.children || []).some((key) => model.byKey.get(key)?.kind === MAP_KIND_ITEM && visible(key));
+}
+
 export function mapLinkTargetText(node) {
   return String(node?.plain || "").replace(/[[\]|\n]+/g, " ").replace(/\s+/g, " ").trim();
 }

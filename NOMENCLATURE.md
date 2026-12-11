@@ -311,9 +311,13 @@ lines", not "outline", "thread lines" or "indent guides".
 The **Map** is the Notes drawn as boxes and lines: the note's one top heading
 in the middle (or, with several, a small **hub** they meet at — never the file's
 name), a box for each heading, and — under each heading's box — its top-level
-list items, **bold** terms and highlights as smaller boxes, with the section's
-opening (first sentence, first list items, or a quote's or callout's words) as
-its **summary**. It is a view of the Notes, not a fifth part: it is
+list items and **terms** (words set apart: bold, coloured, underlined) and
+highlights as smaller boxes — set apart inside a list item, they hang off that
+item's box — with the section's opening (first sentence, first list items, or a
+quote's or callout's words) as its **summary**. A list item that opens with a
+lead ("**Term:** …") is titled with the lead, the rest its summary. Boxes are
+packed by their outlines and never overlap; links and mentions are routed round
+the boxes and drawn over them, their labels where no box is. It is a view of the Notes, not a fifth part: it is
 drawn again from the Notes every time they change, and nothing is kept in it
 but where boxes were moved to and which were folded.
 

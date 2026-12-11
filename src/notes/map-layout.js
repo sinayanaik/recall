@@ -1,16 +1,28 @@
 // ── Where the Map's boxes go ──────────────────────────────────────────────
 //
-// The file in the middle; its top-level branches to the right and to the left,
-// split so the two sides are about as tall as each other; each side a tree
-// that grows outward, every box's children stacked beside it and centred on it,
-// so no two boxes overlap. A box the reader dragged keeps its own nudge
-// (`offsets`, kept in meta.notesMap) — an offset from where it would be, not a
-// place — and its branch moves with it. So a section added elsewhere shifts the
-// picture rather than scrambling it.
+// The centre in the middle; its top-level branches to the right and to the
+// left, split so the two sides are about as tall as each other; each side a
+// tree that grows outward, every box's children stacked beside it and the box
+// centred on them.
+//
+// Stacked by their OUTLINES, not their bands. A branch used to take a band as
+// tall as all of it, and the next branch started under the band: a branch with
+// one deep, tall arm pushed its sibling down past a column of nothing, and the
+// Map spread tall and empty. Now each sibling goes only as far down as its own
+// boxes need to clear the boxes already placed that share columns with them
+// (as Reingold and Tilford's tidy trees do) — so a short branch tucks in beside
+// a tall one, and still nothing overlaps.
+//
+// A box the reader dragged keeps its own nudge (`offsets`, kept in
+// meta.notesMap) — an offset from where it would be, not a place — and its
+// branch moves with it. So a section added elsewhere shifts the picture rather
+// than scrambling it. A nudge that drops a box on another, or boxes measured
+// bigger on the Canvas than on screen, are then settled: whatever overlaps
+// what is above it is moved down until it clears it (settleOverlaps).
 //
 // Pure: sizes in, places out. Map units are CSS pixels, y down.
 
-export const MAP_GAP_X = 56;
+export const MAP_GAP_X = 64;
 export const MAP_GAP_Y = 14;
 export const MAP_LEAF_GAP_Y = 8;
 
@@ -29,40 +41,39 @@ export function layoutMap(model, sizes, { visible = () => true, offsets = {}, ro
   const root = model.byKey.get(rootKey);
   if (!root || !sizes.has(rootKey)) return { pos, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 } };
   const kids = (key) => (model.byKey.get(key)?.children || []).filter((k) => visible(k) && sizes.has(k));
-  const gapAfter = (key) => {
+  const isLeaf = (key) => {
     const node = model.byKey.get(key);
-    return node && node.kind !== "heading" && node.kind !== "root" ? MAP_LEAF_GAP_Y : MAP_GAP_Y;
+    return Boolean(node && node.kind !== "heading" && node.kind !== "root");
   };
 
-  // How tall a branch is, laid out: its box, or its children stacked, whichever
-  // is taller.
-  const extent = new Map();
-  const measure = (key) => {
-    const own = sizes.get(key).h;
+  // A branch laid out on its own, in its own frame: u outward from the edge
+  // it hangs off (its own box at u = 0), v down from its top. Answers
+  // { rects: [{ key, u, v, w, h, depth }], height, mid } — `mid` the middle of
+  // its own box, where the line from its parent arrives.
+  const branch = (key, depth) => {
+    const { w, h } = sizes.get(key);
     const children = kids(key);
-    let stack = 0;
-    children.forEach((k, i) => {
-      stack += measure(k);
-      if (i < children.length - 1) stack += gapAfter(k);
-    });
-    const value = Math.max(own, stack);
-    extent.set(key, value);
-    return value;
+    if (!children.length) return { rects: [{ key, u: 0, v: 0, w, h, depth }], height: h, mid: h / 2 };
+    const stacked = mapStackBranches(children.map((k) => branch(k, depth + 1)), w + MAP_GAP_X, isLeaf, MAP_GAP_Y);
+    // Centred on its children: between the first one's middle and the last's.
+    const v = (stacked.firstMid + stacked.lastMid) / 2 - h / 2;
+    const rects = [{ key, u: 0, v, w, h, depth }, ...stacked.rects];
+    return mapNormalise(rects, v + h / 2);
   };
 
   const top = kids(rootKey);
-  top.forEach(measure);
+  const branches = new Map(top.map((k) => [k, branch(k, 1)]));
 
   // The sides: the branches in order, the first ones right, until the right
   // holds half the height.
-  const total = top.reduce((sum, k) => sum + extent.get(k), 0);
+  const total = top.reduce((sum, k) => sum + branches.get(k).height, 0);
   const right = [];
   const left = [];
   let acc = 0;
   top.forEach((k, i) => {
     if (top.length === 1 || acc < total / 2 || i === 0) {
       right.push(k);
-      acc += extent.get(k);
+      acc += branches.get(k).height;
     } else {
       left.push(k);
     }
@@ -71,33 +82,17 @@ export function layoutMap(model, sizes, { visible = () => true, offsets = {}, ro
   const rootSize = sizes.get(rootKey);
   pos.set(rootKey, { x: -rootSize.w / 2, y: -rootSize.h / 2, w: rootSize.w, h: rootSize.h, side: 0, depth: 0 });
 
-  // A branch: `key`'s box beside its parent's edge (`edgeX`), centred in the
-  // band [bandTop, bandTop + extent].
-  const place = (key, side, edgeX, bandTop, depth) => {
-    const { w, h } = sizes.get(key);
-    const band = extent.get(key);
-    const x = side === MAP_RIGHT ? edgeX + MAP_GAP_X : edgeX - MAP_GAP_X - w;
-    const y = bandTop + (band - h) / 2;
-    pos.set(key, { x, y, w, h, side, depth });
-    const children = kids(key);
-    let stack = 0;
-    children.forEach((k, i) => { stack += extent.get(k) + (i < children.length - 1 ? gapAfter(k) : 0); });
-    let cursor = bandTop + (band - stack) / 2;
-    const childEdge = side === MAP_RIGHT ? x + w : x;
-    children.forEach((k) => {
-      place(k, side, childEdge, cursor, depth + 1);
-      cursor += extent.get(k) + gapAfter(k);
-    });
-  };
-
   const placeSide = (list, side) => {
-    let height = 0;
-    list.forEach((k, i) => { height += extent.get(k) + (i < list.length - 1 ? MAP_GAP_Y * 2 : 0); });
-    let cursor = -height / 2;
-    const edge = side === MAP_RIGHT ? rootSize.w / 2 : -rootSize.w / 2;
-    list.forEach((k) => {
-      place(k, side, edge, cursor, 1);
-      cursor += extent.get(k) + MAP_GAP_Y * 2;
+    if (!list.length) return;
+    // Top-level branches keep a wider gap between them than boxes inside one.
+    const stacked = mapStackBranches(list.map((k) => branches.get(k)), 0, isLeaf, MAP_GAP_Y * 2);
+    const all = mapNormalise(stacked.rects, 0);
+    // The side's boxes centred on the centre box, top to bottom.
+    const dv = -all.height / 2;
+    const edge = side === MAP_RIGHT ? rootSize.w / 2 + MAP_GAP_X : -rootSize.w / 2 - MAP_GAP_X;
+    all.rects.forEach((r) => {
+      const x = side === MAP_RIGHT ? edge + r.u : edge - r.u - r.w;
+      pos.set(r.key, { x, y: r.v + dv, w: r.w, h: r.h, side, depth: r.depth });
     });
   };
   placeSide(right, MAP_RIGHT);
@@ -113,8 +108,74 @@ export function layoutMap(model, sizes, { visible = () => true, offsets = {}, ro
     kids(key).forEach((k) => shiftBranch(k, ox, oy));
   };
   shiftBranch(rootKey, 0, 0);
+  settleOverlaps(pos, rootKey);
 
   return { pos, bounds: mapBounds(pos) };
+}
+
+// Branches (each in its own frame) stacked top to bottom, each one as high as
+// its boxes allow: below every box already placed that shares any of its
+// columns, by `gap` (a leaf under a leaf by the smaller MAP_LEAF_GAP_Y), and
+// never above the one before it. `u0` moves them all outward.
+function mapStackBranches(list, u0, isLeaf, gap) {
+  const placed = [];
+  let firstMid = 0;
+  let lastMid = 0;
+  let prevOwn = null;
+  list.forEach((b, i) => {
+    let dv = 0;
+    if (i > 0) {
+      dv = -Infinity;
+      const own = b.rects[0];
+      // Never above the branch before it: its own box under the last one's.
+      dv = Math.max(dv, prevOwn.v + prevOwn.h + (isLeaf(prevOwn.key) && isLeaf(own.key) ? MAP_LEAF_GAP_Y : gap) - own.v);
+      for (const q of b.rects) {
+        const qu = q.u + u0;
+        for (const p of placed) {
+          if (p.u >= qu + q.w || qu >= p.u + p.w) continue;
+          const g = isLeaf(p.key) && isLeaf(q.key) ? MAP_LEAF_GAP_Y : gap;
+          const need = p.v + p.h + g - q.v;
+          if (need > dv) dv = need;
+        }
+      }
+    }
+    b.rects.forEach((r) => placed.push({ ...r, u: r.u + u0, v: r.v + dv }));
+    const own = placed[placed.length - b.rects.length];
+    prevOwn = own;
+    if (i === 0) firstMid = own.v + own.h / 2;
+    lastMid = own.v + own.h / 2;
+  });
+  return { rects: placed, firstMid, lastMid };
+}
+
+// Rects moved so the highest is at v = 0.
+function mapNormalise(rects, mid) {
+  let top = Infinity;
+  let bottom = -Infinity;
+  rects.forEach((r) => { top = Math.min(top, r.v); bottom = Math.max(bottom, r.v + r.h); });
+  return { rects: rects.map((r) => ({ ...r, v: r.v - top })), height: bottom - top, mid: mid - top };
+}
+
+// No box on another. Taken from the top down (ties by x, then key, so every
+// device settles the same way), a box that overlaps one already settled —
+// columns and rows both — goes down until it clears it, and again until it
+// clears them all. Only a nudge, or a box measured bigger than it was laid
+// out at, can make one overlap; otherwise this moves nothing.
+export function settleOverlaps(pos, rootKey = "root") {
+  const order = [...pos.entries()]
+    .filter(([key]) => key !== rootKey)
+    .sort((a, b) => a[1].y - b[1].y || a[1].x - b[1].x || (a[0] < b[0] ? -1 : 1));
+  const root = pos.get(rootKey);
+  const settled = root ? [root] : [];
+  const gap = MAP_LEAF_GAP_Y;
+  order.forEach(([, p]) => {
+    for (let guard = 0; guard < 200; guard += 1) {
+      const hit = settled.find((s) => p.x < s.x + s.w && s.x < p.x + p.w && p.y < s.y + s.h + gap && s.y < p.y + p.h + gap);
+      if (!hit) break;
+      p.y = hit.y + hit.h + gap;
+    }
+    settled.push(p);
+  });
 }
 
 export function mapBounds(pos) {
@@ -188,5 +249,204 @@ export function crossPath(a, b, { bend = 0.22 } = {}) {
   return {
     d: `M${mapRound(x1)} ${mapRound(y1)} Q${mapRound(cx)} ${mapRound(cy)} ${mapRound(x2)} ${mapRound(y2)}`,
     mid: [mapRound((x1 + 2 * cx + x2) / 4), mapRound((y1 + 2 * cy + y2) / 4)]
+  };
+}
+
+// ── Lines that go round the boxes ─────────────────────────────────────────
+//
+// "The links hide behind the boxes": a link was one fixed arc between two
+// middles, through whatever box was in the way, drawn under the boxes, with its
+// label at the arc's middle whatever was there. routeCross tries a few ways
+// from one box to the other — arcs bowed one way or the other, by more or
+// less, and when the straight way is blocked, curves over, under, or round the
+// side of what blocks it — and takes the one that crosses the fewest boxes,
+// then the shortest, bowed least. Its label goes at the first point along it
+// that is clear of every box and every label placed before it.
+//
+// Every candidate is tried in a fixed order and a later one must be strictly
+// better, so the same Map is routed the same way every time.
+
+const ROUTE_SAMPLES = 24;
+const ROUTE_BOX_PAD = 6;
+const ROUTE_DETOUR = 28;
+const ROUTE_LIFTS = [0.22, -0.22, 0, 0.4, -0.4, 0.65, -0.65];
+const ROUTE_LABEL_TS = [0.5, 0.42, 0.58, 0.34, 0.66, 0.26, 0.74];
+const ROUTE_LABEL_PAD = 3;
+
+const routeCubicAt = (p, t) => {
+  const s = 1 - t;
+  const a = s * s * s;
+  const b = 3 * s * s * t;
+  const c = 3 * s * t * t;
+  const d = t * t * t;
+  return [a * p[0][0] + b * p[1][0] + c * p[2][0] + d * p[3][0], a * p[0][1] + b * p[1][1] + c * p[2][1] + d * p[3][1]];
+};
+
+// A quadratic as the cubic it is.
+const routeQuadToCubic = (p0, q, p1) => [p0, [p0[0] + (2 / 3) * (q[0] - p0[0]), p0[1] + (2 / 3) * (q[1] - p0[1])], [p1[0] + (2 / 3) * (q[0] - p1[0]), p1[1] + (2 / 3) * (q[1] - p1[1])], p1];
+
+function routeSegmentHitsRect(x1, y1, x2, y2, r) {
+  const minX = r.x;
+  const maxX = r.x + r.w;
+  const minY = r.y;
+  const maxY = r.y + r.h;
+  if (Math.max(x1, x2) < minX || Math.min(x1, x2) > maxX || Math.max(y1, y2) < minY || Math.min(y1, y2) > maxY) return false;
+  if ((x1 >= minX && x1 <= maxX && y1 >= minY && y1 <= maxY) || (x2 >= minX && x2 <= maxX && y2 >= minY && y2 <= maxY)) return true;
+  // Liang–Barsky: whether any part of the segment is inside.
+  let t0 = 0;
+  let t1 = 1;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const clip = (p, q) => {
+    if (p === 0) return q >= 0;
+    const t = q / p;
+    if (p < 0) { if (t > t1) return false; if (t > t0) t0 = t; } else { if (t < t0) return false; if (t < t1) t1 = t; }
+    return true;
+  };
+  return clip(-dx, x1 - minX) && clip(dx, maxX - x1) && clip(-dy, y1 - minY) && clip(dy, maxY - y1) && t0 <= t1;
+}
+
+function routeRectsOverlap(a, b) {
+  return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+}
+
+// Whether `rect` lies on any of the boxes (not inflated), by the grid.
+function routeRectOnAny(rect, boxes, grid) {
+  for (let cx = Math.floor(rect.x / ROUTE_CELL); cx <= Math.floor((rect.x + rect.w) / ROUTE_CELL); cx += 1) {
+    for (let cy = Math.floor(rect.y / ROUTE_CELL); cy <= Math.floor((rect.y + rect.h) / ROUTE_CELL); cy += 1) {
+      const list = grid.cells.get(`${cx},${cy}`);
+      if (list && list.some((k) => routeRectsOverlap(rect, boxes[k]))) return true;
+    }
+  }
+  return false;
+}
+
+const routeInflate = (r, by) => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h: r.h + by * 2 });
+
+// The boxes of a Map in a grid of ROUTE_CELL-sized cells, built once per set
+// of boxes (one paint) and asked by every line: a line looks only at the boxes
+// in the cells it passes through, not at every box of a Map of hundreds.
+const ROUTE_CELL = 160;
+const routeGrids = new WeakMap();
+
+function routeGridOf(boxes) {
+  let grid = routeGrids.get(boxes);
+  if (grid) return grid;
+  const rects = boxes.map((r) => routeInflate(r, ROUTE_BOX_PAD));
+  const cells = new Map();
+  rects.forEach((r, i) => {
+    for (let cx = Math.floor(r.x / ROUTE_CELL); cx <= Math.floor((r.x + r.w) / ROUTE_CELL); cx += 1) {
+      for (let cy = Math.floor(r.y / ROUTE_CELL); cy <= Math.floor((r.y + r.h) / ROUTE_CELL); cy += 1) {
+        const key = `${cx},${cy}`;
+        const list = cells.get(key);
+        if (list) list.push(i); else cells.set(key, [i]);
+      }
+    }
+  });
+  grid = { rects, cells };
+  routeGrids.set(boxes, grid);
+  return grid;
+}
+
+// The boxes a path's points pass through (but `skip`, its own two ends), and
+// its length.
+function routeScorePath(points, grid, skip) {
+  const hit = new Set();
+  let length = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const [x1, y1] = points[i - 1];
+    const [x2, y2] = points[i];
+    length += Math.hypot(x2 - x1, y2 - y1);
+    for (let cx = Math.floor(Math.min(x1, x2) / ROUTE_CELL); cx <= Math.floor(Math.max(x1, x2) / ROUTE_CELL); cx += 1) {
+      for (let cy = Math.floor(Math.min(y1, y2) / ROUTE_CELL); cy <= Math.floor(Math.max(y1, y2) / ROUTE_CELL); cy += 1) {
+        const list = grid.cells.get(`${cx},${cy}`);
+        if (!list) continue;
+        for (const k of list) {
+          if (!hit.has(k) && !skip.has(k) && routeSegmentHitsRect(x1, y1, x2, y2, grid.rects[k])) hit.add(k);
+        }
+      }
+    }
+  }
+  return { hits: hit.size, length, blockers: [...hit].map((k) => grid.rects[k]) };
+}
+
+const routeSample = (cubic) => Array.from({ length: ROUTE_SAMPLES + 1 }, (_, i) => routeCubicAt(cubic, i / ROUTE_SAMPLES));
+
+// A curve from box `a` to box `b` that passes through (mx, my) at its middle.
+function routeCurveThrough(a, b, mx, my) {
+  const [x1, y1] = boxEdgePoint(a, mx, my);
+  const [x2, y2] = boxEdgePoint(b, mx, my);
+  return routeQuadToCubic([x1, y1], [2 * mx - (x1 + x2) / 2, 2 * my - (y1 + y2) / 2], [x2, y2]);
+}
+
+// `a`, `b`: the two boxes. `boxes`: every box drawn, the two ends among them
+// or not. `labels`: label rects already placed (added to by this one).
+// `labelSize`: { w, h } of this one's label, or null for none. `avoid`: the
+// cubics already drawn between the same two boxes, which this one should not
+// lie on. Answers { d, cubic, mid, label: [x, y] | null, hits }.
+export function routeCross(a, b, { boxes = [], labels = [], labelSize = null, avoid = [] } = {}) {
+  const grid = routeGridOf(boxes);
+  const same = (r, q) => r === q || (r.x === q.x && r.y === q.y && r.w === q.w && r.h === q.h);
+  const skip = new Set();
+  boxes.forEach((r, i) => { if (same(r, a) || same(r, b)) skip.add(i); });
+  const acx = a.x + a.w / 2;
+  const acy = a.y + a.h / 2;
+  const bcx = b.x + b.w / 2;
+  const bcy = b.y + b.h / 2;
+  const dx = bcx - acx;
+  const dy = bcy - acy;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const cands = ROUTE_LIFTS.map((k) => {
+    const lift = Math.sign(k) * Math.min(360, len * Math.abs(k));
+    return { cubic: routeCurveThrough(a, b, (acx + bcx) / 2 + nx * lift, (acy + bcy) / 2 + ny * lift), bend: Math.abs(lift) };
+  });
+  // The straight way blocked: round what blocks it, over, under, or by a side.
+  const straight = routeScorePath(routeSample(cands[2].cubic), grid, skip);
+  if (straight.hits) {
+    const u = straight.blockers.reduce((acc, r) => ({ minX: Math.min(acc.minX, r.x), minY: Math.min(acc.minY, r.y), maxX: Math.max(acc.maxX, r.x + r.w), maxY: Math.max(acc.maxY, r.y + r.h) }), { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity });
+    const midX = (acx + bcx) / 2;
+    const midY = (acy + bcy) / 2;
+    [[midX, u.minY - ROUTE_DETOUR], [midX, u.maxY + ROUTE_DETOUR], [u.minX - ROUTE_DETOUR, midY], [u.maxX + ROUTE_DETOUR, midY]].forEach(([mx, my]) => {
+      cands.push({ cubic: routeCurveThrough(a, b, mx, my), bend: Math.hypot(mx - midX, my - midY) });
+    });
+  }
+  const placeLabel = (cubic) => {
+    if (!labelSize) return null;
+    for (const t of ROUTE_LABEL_TS) {
+      const [x, y] = routeCubicAt(cubic, t);
+      const rect = { x: x - labelSize.w / 2 - ROUTE_LABEL_PAD, y: y - labelSize.h / 2 - ROUTE_LABEL_PAD, w: labelSize.w + ROUTE_LABEL_PAD * 2, h: labelSize.h + ROUTE_LABEL_PAD * 2 };
+      if (!routeRectOnAny(rect, boxes, grid) && !labels.some((r) => routeRectsOverlap(rect, r))) return { at: [x, y], rect };
+    }
+    return null;
+  };
+  const onAnother = (cubic) => avoid.some((other) => {
+    const m1 = routeCubicAt(cubic, 0.5);
+    const m2 = routeCubicAt(other, 0.5);
+    return Math.hypot(m1[0] - m2[0], m1[1] - m2[1]) < 18;
+  });
+  let best = null;
+  cands.forEach((cand) => {
+    const { hits, length } = routeScorePath(routeSample(cand.cubic), grid, skip);
+    const label = placeLabel(cand.cubic);
+    const score = hits * 1000 + (labelSize && !label ? 300 : 0) + (onAnother(cand.cubic) ? 500 : 0) + length + cand.bend * 0.3;
+    if (!best || score < best.score - 1e-6) best = { ...cand, hits, label, score };
+  });
+  const c = best.cubic;
+  const r1 = (n) => Math.round(n * 10) / 10;
+  let labelAt = null;
+  if (labelSize) {
+    const placed = best.label || { at: routeCubicAt(c, 0.5), rect: null };
+    labelAt = placed.at.map(r1);
+    const [x, y] = placed.at;
+    labels.push(placed.rect || { x: x - labelSize.w / 2 - ROUTE_LABEL_PAD, y: y - labelSize.h / 2 - ROUTE_LABEL_PAD, w: labelSize.w + ROUTE_LABEL_PAD * 2, h: labelSize.h + ROUTE_LABEL_PAD * 2 });
+  }
+  return {
+    d: `M${r1(c[0][0])} ${r1(c[0][1])} C${r1(c[1][0])} ${r1(c[1][1])} ${r1(c[2][0])} ${r1(c[2][1])} ${r1(c[3][0])} ${r1(c[3][1])}`,
+    cubic: c,
+    mid: routeCubicAt(c, 0.5).map(r1),
+    label: labelAt,
+    hits: best.hits
   };
 }

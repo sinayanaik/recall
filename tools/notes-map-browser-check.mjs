@@ -67,6 +67,34 @@ A heat engine turns heat into work, using the flow from hot to cold.
 Work is force times distance.
 `;
 
+// Words set apart inside bullets, and links that have boxes between them.
+const RICH_NOTES = `# Forces
+
+- **Gravity:** pulls masses together → causes [[#Orbits]]
+- **Friction** — resists sliding, turning <span style="color: #2563eb;">motion into heat</span>
+  - stronger on <u>rough surfaces</u>
+- Tension
+
+## Newton's laws
+
+<span style="color: #dc2626;">Every action</span> has an equal and opposite reaction. → explains [[#Momentum]]
+
+# Orbits
+
+An orbit is a fall that keeps missing.
+
+- Ellipses
+- Escape velocity → needs [[#Energy budget]]
+
+# Momentum
+
+Mass times velocity.
+
+# Energy budget
+
+**Kinetic** and **potential** trade places. → see also [[#Forces]]
+`;
+
 const API_SRC = `async () => {
   const paths = [
     "/src/handwriting/board.js?v=__BUILD__",
@@ -339,10 +367,17 @@ try {
     const page = blocks[0]?.page;
     const connectors = (api.state.meta.pdfHighlights || []).filter((r) => r.kind === "shape" && r.page === page && r.shape?.ends);
     const drawn = api.notesMapSnapshot().nodes.length;
-    return { blocks: blocks.length, drawn, connectors: connectors.length, labelled: connectors.some((r) => r.shape.text === "explains"), page };
+    const links = connectors.filter((r) => r.shape.heads?.[1] === "filled");
+    const tree = connectors.filter((r) => (r.shape.dash || "solid") === "solid" && r.shape.heads?.[1] !== "filled");
+    return {
+      blocks: blocks.length, drawn, connectors: connectors.length, labelled: connectors.some((r) => r.shape.text === "explains"), page,
+      linksElbow: links.length > 0 && links.every((r) => r.shape.route === "elbow"),
+      treeSided: tree.length > 0 && tree.every((r) => ["e", "w"].includes(r.shape.ends?.[0]?.side) && ["e", "w"].includes(r.shape.ends?.[1]?.side))
+    };
   }`);
   check("To the Canvas puts every box drawn on a Canvas page as a Block", copied.blocks > 0 && copied.blocks === copied.drawn, JSON.stringify(copied));
   check("...and every line as a connector tied to its Blocks, a link with its label", copied.connectors >= copied.blocks - 1 && copied.labelled, JSON.stringify(copied));
+  check("...its links squared off, so the page takes them round its Blocks, and its tree's lines tied to their sides", copied.linksElbow && copied.treeSided, JSON.stringify(copied));
   await snap("map-on-canvas.png");
   const still = await page.evaluate(`() => {
     const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
@@ -420,6 +455,69 @@ try {
   }`);
   check("no tab word is cut off: the tabs show icons when the words don't fit", !tabs.split.cut && tabs.split.named && !tabs.alone.cut, JSON.stringify(tabs));
   check("...and their words when they do", !tabs.alone.iconsOnly, JSON.stringify(tabs));
+
+  // ── Words set apart inside bullets; lines round boxes, over them ──
+  const rich = await page.evaluate(`async (t) => {
+    const { api, settle } = window.__recall;
+    api.state.notes = t;
+    api.setViewMode("notes");
+    await settle(400);
+    document.querySelector('#viewModeToggle [data-view-mode="map"]').click();
+    await settle(1400);
+    const stage = document.getElementById("notesMapStage");
+    const box = (words) => [...stage.querySelectorAll(".map-node")].find((n) => n.querySelector(".map-node-title")?.textContent.trim() === words);
+    const kinds = (words) => { const b = box(words); return b ? [...b.classList].filter((c) => c.startsWith("kind-") || c === "has-ink").join(" ") : null; };
+    // Every box in Map units, by its key.
+    const rects = [...stage.querySelectorAll(".map-node")].map((n) => ({ key: n.dataset.key, x: n.offsetLeft, y: n.offsetTop, w: n.offsetWidth, h: n.offsetHeight }));
+    const inside = (r, x, y, pad = 0) => x > r.x - pad && x < r.x + r.w + pad && y > r.y - pad && y < r.y + r.h + pad;
+    const lineHits = [];
+    stage.querySelectorAll(".map-edges-over .map-cross-edge").forEach((g) => {
+      const path = g.querySelector(".map-edge-line");
+      const len = path.getTotalLength();
+      const ends = [g.dataset.from, g.dataset.to];
+      for (let i = 1; i < 40; i += 1) {
+        const p = path.getPointAtLength(len * i / 40);
+        const hit = rects.find((r) => !ends.includes(r.key) && inside(r, p.x, p.y));
+        if (hit) { lineHits.push([ends.join(">"), hit.key]); break; }
+      }
+    });
+    const labelHits = [];
+    stage.querySelectorAll(".map-edges-over .map-edge-label").forEach((text) => {
+      const b = text.getBBox();
+      const hit = rects.find((r) => b.x < r.x + r.w && r.x < b.x + b.width && b.y < r.y + r.h && r.y < b.y + b.height);
+      if (hit) labelHits.push([text.textContent, hit.key]);
+    });
+    const world = stage.querySelector(".map-world");
+    const order = [...world.children].map((c) => c.getAttribute("class"));
+    return {
+      gravity: kinds("Gravity"), heat: kinds("motion into heat"), rough: kinds("rough surfaces"), action: kinds("Every action"),
+      heatParent: (box("motion into heat")?.dataset.key || "").split("/").slice(-2, -1)[0] || "",
+      links: stage.querySelectorAll(".map-edges-over .map-edge-link").length,
+      labels: stage.querySelectorAll(".map-edges-over .map-edge-label").length,
+      lineHits, labelHits,
+      overAfterNodes: order.indexOf("map-edges map-edges-over") > order.indexOf("map-nodes"),
+      treeUnder: stage.querySelectorAll(".map-edges:not(.map-edges-over) .map-edge-tree").length > 0 && !stage.querySelector(".map-edges-over .map-edge-tree"),
+      status: stage.querySelector(".map-status")?.textContent || ""
+    };
+  }`, RICH_NOTES);
+  check("bold, coloured and underlined words in bullets are boxes, nested under their item", rich.gravity === "kind-item" && rich.heat === "kind-term has-ink" && rich.rough === "kind-term" && /^item:friction/.test(rich.heatParent), JSON.stringify(rich));
+  check("...a coloured word's box wears its colour, on a line of its own too", rich.action === "kind-term has-ink", JSON.stringify(rich));
+  check("the links and their labels are drawn over the boxes, the tree's lines under them", rich.overAfterNodes && rich.treeUnder && rich.links >= 4 && rich.labels >= 4, JSON.stringify(rich));
+  check("every link goes round the boxes between its ends", rich.lineHits.length === 0, JSON.stringify(rich.lineHits));
+  check("...and every label sits clear of every box", rich.labelHits.length === 0, JSON.stringify(rich.labelHits));
+  check("the status counts the items and terms as well as the headings", /headings · \d+ items and terms · \d+ links/.test(rich.status), rich.status);
+  const richOverlap = await page.evaluate(`() => {
+    const r = [...document.querySelectorAll("#notesMapStage .map-node")].map((n) => n.getBoundingClientRect());
+    for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) {
+      const a = r[i], b = r[j];
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return [i, j];
+    }
+    return null;
+  }`);
+  check("...and no two of its boxes overlap", richOverlap === null, JSON.stringify(richOverlap));
+  await page.evaluate(`() => document.querySelector('#notesMapStage [data-map-action="fit"]').click()`);
+  await settle(200);
+  await snap("map-rich.png");
 
   // ── A Map past what a Canvas page is set up at ──
   const big = await page.evaluate(`async () => {

@@ -43,10 +43,10 @@ import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
 import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
 import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
 import { addMapLink, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
-import { crossPath, layoutMap, treePath } from "./map-layout.js?v=__BUILD__";
+import { layoutMap, routeCross, treePath } from "./map-layout.js?v=__BUILD__";
 import {
   MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ROOT,
-  MAP_LEAF_KINDS, MAP_ROOT_KEY, mapSubtreeKeys, notesMapModel
+  MAP_LEAF_KINDS, MAP_ROOT_KEY, mapSubtreeKeys, mapSummaryShown, notesMapModel
 } from "./map-model.js?v=__BUILD__";
 
 const MAP_PREFS_KEY = "recall:notes-map-v1";
@@ -127,6 +127,7 @@ const mapUi = {
   viewport: null,
   world: null,
   svg: null,
+  svgOver: null,
   nodeLayer: null,
   empty: null,
   status: null,
@@ -227,14 +228,19 @@ function mapBuildStage() {
   if (typeof ResizeObserver === "function") new ResizeObserver(() => mapOnViewportResize()).observe(mapUi.viewport);
   mapUi.world = document.createElement("div");
   mapUi.world.className = "map-world";
+  // Two layers of lines: the tree's under the boxes, and the links and
+  // mentions — with their arrowheads and labels — OVER them, so a box never
+  // hides one (routeCross takes them round the boxes in the first place).
   mapUi.svg = document.createElementNS(MAP_SVG_NS, "svg");
   mapUi.svg.setAttribute("class", "map-edges");
-  mapUi.svg.innerHTML = `<defs>
+  mapUi.svgOver = document.createElementNS(MAP_SVG_NS, "svg");
+  mapUi.svgOver.setAttribute("class", "map-edges map-edges-over");
+  mapUi.svgOver.innerHTML = `<defs>
     <marker id="mapArrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="map-arrow-head"/></marker>
   </defs>`;
   mapUi.nodeLayer = document.createElement("div");
   mapUi.nodeLayer.className = "map-nodes";
-  mapUi.world.append(mapUi.svg, mapUi.nodeLayer);
+  mapUi.world.append(mapUi.svg, mapUi.nodeLayer, mapUi.svgOver);
   mapUi.viewport.appendChild(mapUi.world);
 
   mapUi.empty = document.createElement("div");
@@ -331,6 +337,11 @@ function mapNodeElement(node, model, visible) {
   box.dataset.key = node.key;
   if (node.key === model.centerKey) box.classList.add("is-center");
   if (node.color) box.dataset.color = node.color;
+  // Coloured words: the box wears their colour.
+  if (node.ink) {
+    box.classList.add("has-ink");
+    box.style.setProperty("--map-ink", node.ink);
+  }
   if (node.kind === MAP_KIND_ROOT) {
     // The hub the top headings meet at: the Notes' opening sentence if they
     // have one, else a dot. Never the file's name (src/notes/map-model.js).
@@ -350,7 +361,7 @@ function mapNodeElement(node, model, visible) {
   title.className = "map-node-title";
   title.innerHTML = mapTitleHtml(node.title);
   box.appendChild(title);
-  if (mapPrefs.summaries && node.summary) {
+  if (mapPrefs.summaries && mapSummaryShown(node, model, visible)) {
     const summary = document.createElement("div");
     summary.className = "map-node-summary";
     summary.textContent = node.summary;
@@ -374,6 +385,18 @@ function mapNodeElement(node, model, visible) {
   box.appendChild(handle);
   if (node.key === mapPickedKey) box.classList.add("is-picked");
   return box;
+}
+
+// "32 headings · 54 items and terms · 3 links · 2 mentions".
+function mapStatusText(model, links, mentions) {
+  const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+  const others = model.nodes.filter((n) => MAP_LEAF_KINDS.includes(n.kind)).length;
+  return [
+    plural(model.headingCount, "heading", "headings"),
+    others ? plural(others, "item or term", "items and terms") : "",
+    plural(links, "link", "links"),
+    mapPrefs.mentions ? plural(mentions, "mention", "mentions") : ""
+  ].filter(Boolean).join(" · ");
 }
 
 function mapPaintMap({ refit = false } = {}) {
@@ -416,7 +439,7 @@ function mapPaintMap({ refit = false } = {}) {
   }
   const links = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_LINK).length;
   const mentions = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_MENTION).length;
-  mapUi.status.textContent = `${model.headingCount} heading${model.headingCount === 1 ? "" : "s"} · ${links} link${links === 1 ? "" : "s"}${mapPrefs.mentions ? ` · ${mentions} mention${mentions === 1 ? "" : "s"}` : ""}`;
+  mapUi.status.textContent = mapStatusText(model, links, mentions);
 
   if (refit || !mapView.fitted) mapFitView();
   else mapApplyView();
@@ -440,6 +463,18 @@ function mapSvgEl(name, attrs) {
   return node;
 }
 
+// A label's size before it is drawn, for routeCross to find it a clear place:
+// measured in the label's own type (.map-edge-label, 11px, 600).
+let mapMeasureCtx = null;
+function mapLabelSize(words) {
+  if (!mapMeasureCtx) {
+    mapMeasureCtx = document.createElement("canvas").getContext("2d");
+    if (mapMeasureCtx) mapMeasureCtx.font = `600 11px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
+  }
+  const w = mapMeasureCtx ? mapMeasureCtx.measureText(words).width : words.length * 6.5;
+  return { w: Math.ceil(w) + 8, h: 16 };
+}
+
 function mapPaintEdges() {
   const { model, layout, visible } = mapCurrent;
   const { minX, minY, maxX, maxY } = layout.bounds;
@@ -447,12 +482,19 @@ function mapPaintEdges() {
   const y0 = minY - MAP_ARC_ROOM;
   const w = maxX - minX + MAP_ARC_ROOM * 2;
   const h = maxY - minY + MAP_ARC_ROOM * 2;
-  mapUi.svg.setAttribute("viewBox", `${x0} ${y0} ${w} ${h}`);
-  mapUi.svg.style.left = `${x0}px`;
-  mapUi.svg.style.top = `${y0}px`;
-  mapUi.svg.setAttribute("width", String(w));
-  mapUi.svg.setAttribute("height", String(h));
-  [...mapUi.svg.querySelectorAll(":scope > g")].forEach((g) => g.remove());
+  [mapUi.svg, mapUi.svgOver].forEach((svg) => {
+    svg.setAttribute("viewBox", `${x0} ${y0} ${w} ${h}`);
+    svg.style.left = `${x0}px`;
+    svg.style.top = `${y0}px`;
+    svg.setAttribute("width", String(w));
+    svg.setAttribute("height", String(h));
+    [...svg.querySelectorAll(":scope > g")].forEach((g) => g.remove());
+  });
+  // Every box drawn, for the lines to go round and the labels to keep off.
+  const boxes = [];
+  layout.pos.forEach((p, key) => { if (visible(key)) boxes.push(p); });
+  const placedLabels = [];
+  const routedPairs = new Map();
   const tree = mapSvgEl("g", { class: "map-tree" });
   const cross = mapSvgEl("g", { class: "map-cross" });
   const labels = mapSvgEl("g", { class: "map-labels" });
@@ -487,20 +529,27 @@ function mapPaintEdges() {
     if (!a || !b) return;
     const index = drawn.length;
     drawn.push({ ...edge, drawnFrom: from, drawnTo: to, via });
-    const { d, mid } = crossPath(a, b, { bend: edge.kind === MAP_EDGE_MENTION ? 0.16 : 0.24 });
+    const labelled = edge.kind === MAP_EDGE_LINK && edge.label;
+    const pair = from < to ? `${from}\u0000${to}` : `${to}\u0000${from}`;
+    const avoid = routedPairs.get(pair) || [];
+    const routed = routeCross(a, b, { boxes, labels: placedLabels, labelSize: labelled ? mapLabelSize(edge.label) : null, avoid });
+    routedPairs.set(pair, [...avoid, routed.cubic]);
+    const { d } = routed;
+    const mid = routed.label || routed.mid;
     const cls = `map-edge-${edge.kind}${via ? " is-via" : ""}`;
     const group = mapSvgEl("g", { class: `map-cross-edge ${cls}`, "data-edge": index, "data-from": from, "data-to": to });
     group.appendChild(mapSvgEl("path", { d, class: "map-edge-hit" }));
     group.appendChild(mapSvgEl("path", { d, class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) }));
     cross.appendChild(group);
-    if (edge.kind === MAP_EDGE_LINK && edge.label) {
+    if (labelled) {
       const text = mapSvgEl("text", { x: mid[0], y: mid[1], class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "middle" });
       text.textContent = edge.label;
       labels.appendChild(text);
     }
   });
   mapCurrent.edges = drawn;
-  mapUi.svg.append(tree, cross, labels);
+  mapUi.svg.append(tree);
+  mapUi.svgOver.append(cross, labels);
   // A label's backing: a box behind its words, so the line under it does not
   // strike them through. Measured after they are in the document.
   labels.querySelectorAll("text").forEach((text) => {
@@ -981,7 +1030,7 @@ function mapPaintStatusOnly() {
   if (!mapCurrent.model) return;
   const links = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_LINK).length;
   const mentions = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_MENTION).length;
-  mapUi.status.textContent = `${mapCurrent.model.headingCount} heading${mapCurrent.model.headingCount === 1 ? "" : "s"} · ${links} link${links === 1 ? "" : "s"}${mapPrefs.mentions ? ` · ${mentions} mention${mentions === 1 ? "" : "s"}` : ""}`;
+  mapUi.status.textContent = mapStatusText(mapCurrent.model, links, mentions);
 }
 
 let mapGhost = null;
@@ -991,7 +1040,7 @@ function mapDrawLinkGhost(fromKey, clientX, clientY) {
   if (!p) return;
   if (!mapGhost) {
     mapGhost = mapSvgEl("path", { class: "map-link-ghost", "marker-end": "url(#mapArrowHead)" });
-    mapUi.svg.appendChild(mapGhost);
+    mapUi.svgOver.appendChild(mapGhost);
   }
   const [x, y] = mapToWorld(clientX, clientY);
   const [sx, sy] = [p.x + p.w, p.y + p.h / 2];
