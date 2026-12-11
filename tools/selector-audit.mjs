@@ -41,6 +41,7 @@ const ALLOWED = [
   ["extensions-browser-check.mjs", "#closing", "the extension's fixture web page"],
   ["canvas-blocks-check.mjs", '[data-hw-action="add-text"]', "asserts the old Text row is gone"],
   ["canvas-blocks-check.mjs", '[data-pdf-block="turnme"]', "a Block id the check writes"],
+  ["notes-map-browser-check.mjs", '[data-key="energy"]', "a Map box's key, made from a heading in the check's own Notes"],
   ["canvas-blocks-check.mjs", '[data-pdf-block="tallme"]', "a Block id the check writes"],
   ["canvas-blocks-check.mjs", '[data-pdf-block="shot-carry"]', "a Block id the check writes"],
   ["handwriting-check.mjs", "#focusTabs", "asserts the old focus-mode tab strip is gone"],

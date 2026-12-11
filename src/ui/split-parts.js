@@ -25,7 +25,9 @@ import { state } from "../core/state.js?v=__BUILD__";
 
 // The view modes that are parts, in tab order. "document" is the PDFs tab and
 // "handwriting" the Canvas tab (NOMENCLATURE.md: the stored names stay).
-export const SPLIT_PART_MODES = ["cards", "notes", "document", "handwriting"];
+// "map" is the Map (src/notes/map-view.js): not a part of the file but a view
+// of its Notes, which is what it is most often put beside.
+export const SPLIT_PART_MODES = ["cards", "notes", "map", "document", "handwriting"];
 
 export function isDocumentPartMode(mode) {
   return mode === "document" || mode === "handwriting";

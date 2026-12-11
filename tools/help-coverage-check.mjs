@@ -51,6 +51,9 @@ const FEATURES = [
   ["Callouts", "src/render/callouts.js", ["Callouts", "[!tip]-", "Callout shape"]],
   ["Your own callouts", "src/notes/callout-editor.js", ["Your own callouts", "New callout…", "/recipe Pasta", "logo"]],
   ["Section lines in Notes", "src/notes/section-lines.js", ["Section lines"]],
+  ["The Map of the Notes", "src/notes/map-view.js", ["◇ Map", "beside the Notes", "Reset layout", "Leaves", "Summaries", "Mentions"]],
+  ["Links drawn on the Map", "src/notes/map-edit.js", ["[[#Heading]]", "→ handle", "Make it a link", "Delete link"]],
+  ["The Map to the Canvas", "src/notes/map-to-canvas.js", ["The Map, to draw on", "To the Canvas"]],
   ["The middle mouse button pans a page", "src/documents/middle-pan.js", ["middle mouse button", "drag"]],
   ["Copied Blocks, shapes and ink paste at the mouse", "src/documents/canvas-selection.js", ["where the mouse is", "lassoed ink"]],
   ["Insert → Paste blocks", "src/documents/block-place.js", ["Paste blocks"]],
@@ -87,7 +90,7 @@ const RETIRED = [
 
 // [file text, file name, phrases it must hold]
 const OWNED = [
-  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page"]],
+  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js"]],
   [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage"]]
 ];
 

@@ -39,10 +39,10 @@ export const DECK_TAB_KEY = "recall:deckTab-v1";
 // one you are most likely to reopen.
 export const DECK_TAB_MAX_DECKS = 300;
 
-// The four the tab row offers. An unknown string is refused rather than stored:
+// The tabs the tab row offers. An unknown string is refused rather than stored:
 // this value is handed straight to setViewMode, and "highlights" — a mode this
 // app used to have — must not come back out of a bag written by an older build.
-const KNOWN_TABS = new Set(["cards", "notes", "document", "handwriting"]);
+const KNOWN_TABS = new Set(["cards", "notes", "map", "document", "handwriting"]);
 
 // ── The key, and why it is not currentDeckKey() ────────────────────────────
 //

@@ -1,0 +1,633 @@
+// ── The Map's model: the Notes as boxes and lines ─────────────────────────
+//
+// The Map (src/notes/map-view.js) is the Notes drawn as boxes and lines,
+// made again from the Markdown every time it is shown. Nothing of it is stored
+// but where the reader dragged boxes and which branches are folded
+// (meta.notesMap), so it can never disagree with the text.
+//
+// What becomes a box:
+//   root      the file itself — its title, with whatever comes before the first
+//             heading as its own text
+//   heading   every heading (ATX "## Title", or setext "Title" over === / ---),
+//             nested under the nearest shallower heading before it
+//   item      a top-level list item in a heading's own text (its first line)
+//   term      a **bold** term in a heading's own text, outside list items
+//   mark      a highlight (<mark>…</mark>), outside list items
+// "Own text" is what lies between a heading and the next heading of any level.
+//
+// What becomes a line:
+//   tree      a box to the box it sits under
+//   link      a [[#…]] link (or [[This file#…]]): from the item, term or
+//             highlight on the line holding it, or from its section's heading,
+//             to the heading — or failing that the item, term or highlight —
+//             whose words it names. "→ causes [[#Inflation]]" labels it "causes".
+//   mention   a heading's title found, word for word, in another section's own
+//             text. Not between a section and its own ancestors or descendants,
+//             not where a link already joins the two, at most MAP_MENTION_CAP_PER_SECTION
+//             from one section, and not for a title so common that more than
+//             MAP_MENTION_COMMON_SHARE of the sections use it.
+//
+// Pure: no DOM, no state. Offsets are into the string it is given, which is
+// the reader-facing body (readerNotesBody, src/format/notes-fence.js) — a
+// prefix of state.notes, so they mean the same in both.
+
+export const MAP_ROOT_KEY = "root";
+
+export const MAP_KIND_ROOT = "root";
+export const MAP_KIND_HEADING = "heading";
+export const MAP_KIND_ITEM = "item";
+export const MAP_KIND_TERM = "term";
+export const MAP_KIND_MARK = "mark";
+export const MAP_LEAF_KINDS = [MAP_KIND_ITEM, MAP_KIND_TERM, MAP_KIND_MARK];
+
+export const MAP_EDGE_TREE = "tree";
+export const MAP_EDGE_LINK = "link";
+export const MAP_EDGE_MENTION = "mention";
+
+// The most leaves one section shows; the rest are counted on the section
+// (`moreLeaves`) rather than drawn — a glossary section of 80 bold words is
+// not something a picture of the whole note can hold.
+export const MAP_LEAVES_PER_SECTION = 12;
+
+export const MAP_TITLE_MAX = 80;
+export const MAP_SUMMARY_MAX = 140;
+export const MAP_LABEL_MAX_WORDS = 5;
+export const MAP_LABEL_MAX_CHARS = 40;
+
+export const MAP_MENTION_CAP_PER_SECTION = 5;
+export const MAP_MENTION_MIN_CHARS = 4;
+export const MAP_MENTION_MAX_WORDS = 6;
+export const MAP_MENTION_COMMON_SHARE = 0.4;
+export const MAP_MENTION_TOTAL_CAP = 400;
+
+// A Map this many boxes or more opens folded (src/notes/map-view.js): leaves
+// hidden and only the first MAP_BIG_OPEN_LEVELS levels of headings open.
+export const MAP_BIG_NODES = 300;
+export const MAP_BIG_OPEN_LEVELS = 3;
+
+// Titles that every note has and that therefore say nothing when another
+// section uses the word.
+const MAP_MENTION_STOP_TITLES = new Set([
+  "introduction", "intro", "summary", "overview", "conclusion", "conclusions", "notes", "note",
+  "examples", "example", "definition", "definitions", "background", "references", "contents",
+  "questions", "question", "answer", "answers", "exercises", "exercise", "practice", "review",
+  "theory", "method", "methods", "results", "discussion", "appendix", "index", "glossary",
+  "key points", "key terms", "keywords", "takeaways", "todo", "misc", "other", "general"
+]);
+
+const MAP_ATX_RE = /^[ \t]{0,3}(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
+const MAP_FENCE_RE = /^[ \t]{0,3}(`{3,}|~{3,})/;
+const MAP_SETEXT_H1_RE = /^[ \t]{0,3}=+[ \t]*$/;
+const MAP_SETEXT_H2_RE = /^[ \t]{0,3}-+[ \t]*$/;
+const MAP_LIST_RE = /^([ \t]*)([-*+]|\d{1,9}[.)])[ \t]+(.*)$/;
+const MAP_TASK_RE = /^\[[ xX]\][ \t]+/;
+export const MAP_ARROW_LINE_RE = /^[ \t]*(?:[-*+][ \t]+)?(?:→|->|⇒|=>)/;
+const MAP_BOLD_RE = /(\*\*|__)(?=\S)([^\n]*?\S)\1/g;
+const MAP_MARK_RE = /<mark\b[^>]*>([\s\S]*?)<\/mark>/gi;
+const MAP_MARK_COLOR_RE = /data-color="([^"]*)"/i;
+export const MAP_LINK_RE = /\[\[([^[\]\n|]+?)(?:\|([^[\]\n]*?))?\]\]/g;
+const MAP_ARROW_RE = /(→|->|⇒|=>)/g;
+
+// ── Small text helpers ────────────────────────────────────────────────────
+
+// What a reader sees of a line of Markdown: the words, without the marks.
+// notesAnchorPlainText (src/notes/anchor-text.js) is the app's own; this one is
+// the same rules plus [[links]] read as their label, kept here so the model
+// stays a leaf with no imports.
+export function mapPlainText(src) {
+  return String(src || "")
+    .replace(/\[\[([^[\]\n|]+?)(?:\|[^[\]\n]*?)?\]\]/g, (m, title) => title.replace(/^#/, ""))
+    .replace(/`([^`]*)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
+    .replace(/\{\{(?:c\d+::)?|\}\}/g, "")
+    .replace(/<\/?[a-z][^>]*>/gi, "")
+    .replace(/\$([^$\n]+)\$/g, "$1")
+    .replace(/[*_~]+/g, "")
+    .replace(/^[ \t]*(?:#{1,6}|>)[ \t]*/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function mapCut(text, max) {
+  const value = String(text || "");
+  if (value.length <= max) return value;
+  const slice = value.slice(0, max - 1);
+  const space = slice.lastIndexOf(" ");
+  return `${(space > max * 0.6 ? slice.slice(0, space) : slice).trimEnd()}…`;
+}
+
+// The same slug the fold keys use (foldKeyFor, src/notes/chapters.js).
+export function mapSlug(text) {
+  return String(text || "").toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-") || "section";
+}
+
+function mapUniqueKey(base, used) {
+  let key = base;
+  let n = 2;
+  while (used.has(key)) { key = `${base}-${n}`; n += 1; }
+  used.add(key);
+  return key;
+}
+
+// The id the rendered heading is given (slugifyHeading, src/notes/toc.js),
+// which is one of the three forms a [[#…]] fragment is matched against.
+function mapTocIdFor(text, used) {
+  const base = String(text || "")
+    .toLowerCase()
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/\s+/g, "-")
+    .replace(/-+/g, "-") || "section";
+  let slug = `toc-${base}`;
+  let n = 2;
+  while (used.has(slug)) slug = `toc-${base}-${n++}`;
+  used.add(slug);
+  return slug;
+}
+
+// Words for matching a mention: lower case, letters and digits only.
+function mapMentionWords(text) {
+  return String(text || "").toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+// ── Lines ─────────────────────────────────────────────────────────────────
+
+// Every line with where it starts and ends, and whether it is inside a code
+// fence (where nothing is a heading, an item, a term or a link).
+function mapScanLines(text) {
+  const lines = [];
+  let start = 0;
+  let fence = null;
+  while (start <= text.length) {
+    let end = text.indexOf("\n", start);
+    if (end === -1) end = text.length;
+    const raw = text.slice(start, end).replace(/\r$/, "");
+    const open = MAP_FENCE_RE.exec(raw);
+    let inFence = Boolean(fence);
+    if (fence) {
+      if (open && open[1][0] === fence[0] && open[1].length >= fence.length && !raw.slice(open[0].length).trim()) fence = null;
+    } else if (open) {
+      fence = open[1];
+      inFence = true;
+    }
+    lines.push({ start, end, text: raw, fence: inFence });
+    if (end === text.length) break;
+    start = end + 1;
+  }
+  return lines;
+}
+
+function mapIsBlank(line) {
+  return !line || !line.text.trim();
+}
+
+// A line that can be the words of a setext heading: ordinary paragraph text.
+function mapSetextCandidate(line, prev) {
+  if (!line || line.fence || mapIsBlank(line)) return false;
+  if (prev && !mapIsBlank(prev) && !prev.fence && !MAP_ATX_RE.test(prev.text)) return false;
+  const t = line.text;
+  return !/^[ \t]{4}/.test(t) && !MAP_LIST_RE.test(t) && !/^[ \t]*(>|\||<|#|\$\$|!\[)/.test(t) && !MAP_ARROW_LINE_RE.test(t)
+    && !MAP_SETEXT_H2_RE.test(t) && !MAP_SETEXT_H1_RE.test(t);
+}
+
+// The headings, in order: { level, raw (the Markdown of the title), lineIndex,
+// start (offset of the heading's first line), end (offset after its last) }.
+function mapScanHeadings(lines) {
+  const out = [];
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.fence) continue;
+    const atx = MAP_ATX_RE.exec(line.text);
+    if (atx && /^[ \t]{0,3}#/.test(line.text)) {
+      const raw = (atx[2] || "").trim();
+      if (raw) out.push({ level: atx[1].length, raw, lineIndex: i, lastLine: i, start: line.start, end: line.end });
+      continue;
+    }
+    const next = lines[i + 1];
+    if (next && !next.fence && (MAP_SETEXT_H1_RE.test(next.text) || (MAP_SETEXT_H2_RE.test(next.text) && next.text.trim().length >= 2))
+      && mapSetextCandidate(line, lines[i - 1])) {
+      out.push({ level: MAP_SETEXT_H1_RE.test(next.text) ? 1 : 2, raw: line.text.trim(), lineIndex: i, lastLine: i + 1, start: line.start, end: next.end });
+      i += 1;
+    }
+  }
+  return out;
+}
+
+// ── Links ─────────────────────────────────────────────────────────────────
+
+// The fragment a [[…]] link names in THIS note, or null when it points
+// somewhere else (another note, a quick note, a whole note with no heading).
+// `selfNames`: this file's title and ids, lower case, for [[This file#Part]].
+export function sameNoteFragment(title, target, selfNames = []) {
+  const names = new Set((selfNames || []).map((name) => String(name || "").trim().toLowerCase()).filter(Boolean));
+  const t = String(title || "").trim();
+  const g = target == null ? "" : String(target).trim();
+  if (g) {
+    if (g.startsWith("#")) return g.slice(1).trim() || null;
+    const hash = g.indexOf("#");
+    if (hash > 0 && names.has(g.slice(0, hash).trim().toLowerCase())) return g.slice(hash + 1).trim() || null;
+    if (hash === -1 && t.startsWith("#") && names.has(g.toLowerCase())) return t.slice(1).trim() || null;
+    return null;
+  }
+  const hash = t.indexOf("#");
+  if (hash === -1) return null;
+  const before = t.slice(0, hash).trim();
+  if (before && !names.has(before.toLowerCase())) return null;
+  return t.slice(hash + 1).trim() || null;
+}
+
+// Whether `fragment` names this heading, in any of the three forms a link is
+// written in (matchesHeadingFragment, src/notes/note-links.js): the rendered
+// id, the id without its "toc-", or the words of the heading.
+function mapHeadingMatchesFragment(node, fragment) {
+  const f = fragment.trim();
+  if (!f) return false;
+  if (node.tocId === f || node.tocId === `toc-${f}`) return true;
+  return node.plain.toLowerCase() === f.toLowerCase();
+}
+
+// The label of a link: the words between an arrow and the link on its line,
+// or "" when no arrow comes before it.
+export function linkLabelBefore(lineText, column) {
+  const before = String(lineText || "").slice(0, column);
+  let lastArrow = -1;
+  let arrowLength = 0;
+  MAP_ARROW_RE.lastIndex = 0;
+  let m;
+  while ((m = MAP_ARROW_RE.exec(before))) { lastArrow = m.index; arrowLength = m[0].length; }
+  if (lastArrow === -1) return "";
+  const between = before.slice(lastArrow + arrowLength);
+  if (/\]\]/.test(between)) return "";
+  const words = mapPlainText(between).split(" ").filter(Boolean);
+  if (!words.length || words.length > MAP_LABEL_MAX_WORDS) return words.length ? mapCut(words.slice(0, MAP_LABEL_MAX_WORDS).join(" "), MAP_LABEL_MAX_CHARS) : "";
+  return mapCut(words.join(" "), MAP_LABEL_MAX_CHARS);
+}
+
+// ── The model ─────────────────────────────────────────────────────────────
+
+let mapCachedSource = null;
+let mapCachedOptionsKey = "";
+let mapCachedModel = null;
+
+// The Map of `source`. Cached on the string and the options, as
+// headingSectionsFor is: a repaint asks for the same text many times.
+//
+// options:
+//   title       the file's title, the root box's words
+//   selfNames   names this file goes by, for [[This file#Part]] links
+export function notesMapModel(source, { title = "", selfNames = [] } = {}) {
+  const text = String(source || "");
+  const optionsKey = JSON.stringify([title, selfNames]);
+  if (text === mapCachedSource && optionsKey === mapCachedOptionsKey && mapCachedModel) return mapCachedModel;
+  mapCachedModel = buildMapModel(text, { title, selfNames });
+  mapCachedSource = text;
+  mapCachedOptionsKey = optionsKey;
+  return mapCachedModel;
+}
+
+export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
+  const lines = mapScanLines(text);
+  const headings = mapScanHeadings(lines);
+  const usedKeys = new Set([MAP_ROOT_KEY]);
+  const usedToc = new Set();
+  const nodes = [];
+  const byKey = new Map();
+
+  const add = (node) => {
+    nodes.push(node);
+    byKey.set(node.key, node);
+    return node;
+  };
+
+  const rootTitle = String(title || "").trim() || "Notes";
+  const root = add({
+    key: MAP_ROOT_KEY, kind: MAP_KIND_ROOT, level: 0, parent: null, children: [],
+    title: rootTitle, plain: mapPlainText(rootTitle), summary: "", moreLeaves: 0,
+    start: 0, end: 0, ownFrom: 0, ownTo: headings.length ? headings[0].lineIndex : lines.length,
+    offset: 0, line: 0, headingIndex: -1, tocId: "", color: ""
+  });
+
+  // Headings, nested by level: the parent is the nearest heading before with a
+  // shallower level, or the root.
+  const stack = [];
+  headings.forEach((h, index) => {
+    while (stack.length && stack[stack.length - 1].level >= h.level) stack.pop();
+    const parent = stack.length ? stack[stack.length - 1] : root;
+    const plain = mapPlainText(h.raw);
+    const node = add({
+      key: mapUniqueKey(mapSlug(plain), usedKeys),
+      kind: MAP_KIND_HEADING,
+      level: h.level,
+      parent: parent.key,
+      children: [],
+      title: mapCut(h.raw, MAP_TITLE_MAX * 2),
+      plain,
+      summary: "",
+      moreLeaves: 0,
+      start: h.start,
+      end: h.end,
+      ownFrom: h.lastLine + 1,
+      ownTo: index + 1 < headings.length ? headings[index + 1].lineIndex : lines.length,
+      offset: h.start,
+      line: h.lineIndex,
+      headingIndex: index,
+      tocId: mapTocIdFor(plain, usedToc),
+      color: ""
+    });
+    parent.children.push(node.key);
+    stack.push(node);
+  });
+
+  const sections = nodes.slice();
+
+  // Each section's own text: its summary and its leaves.
+  const leafOfLine = new Map(); // line index → [leaf nodes on it], for link sources
+  const sectionOfLine = new Array(lines.length).fill(MAP_ROOT_KEY);
+  sections.forEach((section) => {
+    for (let i = section.ownFrom; i < section.ownTo; i += 1) sectionOfLine[i] = section.key;
+    if (section.kind === MAP_KIND_HEADING) {
+      for (let i = section.line; i < section.ownFrom; i += 1) sectionOfLine[i] = section.key;
+    }
+    section.summary = mapSummaryOf(lines, section.ownFrom, section.ownTo);
+    const leaves = mapLeavesOf(text, lines, section);
+    const kept = leaves.slice(0, MAP_LEAVES_PER_SECTION);
+    section.moreLeaves = leaves.length - kept.length;
+    const leafKeys = kept.map((leaf) => {
+      const node = add({
+        key: mapUniqueKey(`${section.key}/${leaf.kind}:${mapSlug(leaf.plain).slice(0, 40)}`, usedKeys),
+        kind: leaf.kind,
+        level: section.level + 1,
+        parent: section.key,
+        children: [],
+        title: leaf.title,
+        plain: leaf.plain,
+        summary: "",
+        moreLeaves: 0,
+        start: leaf.start,
+        end: leaf.end,
+        ownFrom: leaf.line,
+        ownTo: leaf.line + 1,
+        offset: leaf.start,
+        line: leaf.line,
+        headingIndex: -1,
+        tocId: "",
+        color: leaf.color || ""
+      });
+      const onLine = leafOfLine.get(leaf.line) || [];
+      onLine.push(node);
+      leafOfLine.set(leaf.line, onLine);
+      return node.key;
+    });
+    // Leaves first: in the text they come before the section's sub-headings.
+    section.children = [...leafKeys, ...section.children];
+  });
+
+  const edges = [];
+  nodes.forEach((node) => {
+    if (node.parent) edges.push({ kind: MAP_EDGE_TREE, from: node.parent, to: node.key });
+  });
+
+  // ── Links ──
+  const headingNodes = nodes.filter((node) => node.kind === MAP_KIND_HEADING);
+  const leafNodes = nodes.filter((node) => MAP_LEAF_KINDS.includes(node.kind));
+  const names = [rootTitle, ...(selfNames || [])];
+  const resolveFragment = (fragment) => {
+    const heading = headingNodes.find((node) => mapHeadingMatchesFragment(node, fragment));
+    if (heading) return heading;
+    const wanted = fragment.trim().toLowerCase();
+    return leafNodes.find((node) => node.plain.toLowerCase() === wanted) || null;
+  };
+  const linked = new Set();
+  lines.forEach((line, lineIndex) => {
+    if (line.fence || !line.text.includes("[[")) return;
+    MAP_LINK_RE.lastIndex = 0;
+    let m;
+    while ((m = MAP_LINK_RE.exec(line.text))) {
+      const fragment = sameNoteFragment(m[1], m[2], names);
+      if (!fragment) continue;
+      const target = resolveFragment(fragment);
+      if (!target) continue;
+      const arrowLine = MAP_ARROW_LINE_RE.test(line.text);
+      const leaves = arrowLine ? [] : (leafOfLine.get(lineIndex) || []);
+      // The item on the line, or the first term or highlight on it before the
+      // link, or the section.
+      const item = leaves.find((leaf) => leaf.kind === MAP_KIND_ITEM);
+      const before = leaves.filter((leaf) => leaf.kind !== MAP_KIND_ITEM && leaf.start < line.start + m.index);
+      const source = item || before[0] || byKey.get(sectionOfLine[lineIndex]) || root;
+      if (!source || source.key === target.key) continue;
+      const pair = `${source.key}\u0000${target.key}`;
+      const at = line.start + m.index;
+      const edge = {
+        kind: MAP_EDGE_LINK,
+        from: source.key,
+        to: target.key,
+        label: linkLabelBefore(line.text, m.index),
+        at,
+        end: at + m[0].length,
+        raw: m[0]
+      };
+      if (linked.has(pair)) {
+        const first = edges.find((e) => e.kind === MAP_EDGE_LINK && e.from === source.key && e.to === target.key);
+        if (first) (first.more = first.more || []).push({ at: edge.at, end: edge.end, raw: edge.raw });
+        continue;
+      }
+      linked.add(pair);
+      edges.push(edge);
+    }
+  });
+
+  // ── Mentions ──
+  edges.push(...mapMentionEdges({ lines, sections, byKey, edges, sectionOfLine }));
+
+  const model = { nodes, edges, byKey, big: nodes.length >= MAP_BIG_NODES, headingCount: headings.length };
+  return model;
+}
+
+// The first sentence of the first paragraph of a section's own text.
+function mapSummaryOf(lines, from, to) {
+  let i = from;
+  for (; i < to; i += 1) {
+    const line = lines[i];
+    if (line.fence || mapIsBlank(line)) continue;
+    const t = line.text;
+    if (MAP_LIST_RE.test(t) || MAP_ARROW_LINE_RE.test(t) || /^[ \t]*(>|\||<|\$\$|!\[|\[\^)/.test(t) || /^[ \t]{4}/.test(t)
+      || MAP_SETEXT_H1_RE.test(t) || MAP_SETEXT_H2_RE.test(t) || /^[ \t]*([*_-][ \t]*){3,}$/.test(t)) {
+      // Skip past this block to the next blank line.
+      while (i + 1 < to && !mapIsBlank(lines[i + 1]) && !lines[i + 1].fence) i += 1;
+      continue;
+    }
+    const parts = [];
+    for (let j = i; j < to && !mapIsBlank(lines[j]) && !lines[j].fence; j += 1) parts.push(lines[j].text);
+    const plain = mapPlainText(parts.join(" "));
+    if (!plain) continue;
+    const sentence = /^(.{20,}?[.!?])(?:\s|$)/.exec(plain);
+    return mapCut(sentence ? sentence[1] : plain, MAP_SUMMARY_MAX);
+  }
+  return "";
+}
+
+// The leaves of a section, in the order they are written: its top-level list
+// items, then within the lines that are not items, its highlights and bold
+// terms. A highlight or a bold word inside an item is the item's own business.
+function mapLeavesOf(text, lines, section) {
+  const out = [];
+  const seen = new Set();
+  let baseIndent = null;
+  for (let i = section.ownFrom; i < section.ownTo; i += 1) {
+    const line = lines[i];
+    if (line.fence || mapIsBlank(line)) continue;
+    const list = MAP_LIST_RE.exec(line.text);
+    if (list) {
+      const indent = list[1].replace(/\t/g, "    ").length;
+      if (baseIndent == null || indent < baseIndent) baseIndent = indent;
+      if (indent > baseIndent) continue;
+      if (MAP_ARROW_LINE_RE.test(line.text)) continue;
+      // The item's words without a trailing "→ … [[#X]]": that is a line, not words.
+      const words = list[3].replace(MAP_TASK_RE, "").replace(/\s*(?:→|->|⇒|=>)[^\n]*\[\[[^\n]*$/, "");
+      const plain = mapPlainText(words);
+      if (!plain) continue;
+      const dedupe = `item:${plain.toLowerCase()}`;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      out.push({ kind: MAP_KIND_ITEM, title: mapCut(words.trim(), MAP_TITLE_MAX * 2), plain: mapCut(plain, MAP_TITLE_MAX), start: line.start, end: line.end, line: i });
+      continue;
+    }
+    if (/^[ \t]+\S/.test(line.text) && baseIndent != null) continue; // a list item's continuation
+    if (MAP_ARROW_LINE_RE.test(line.text)) continue;
+    baseIndent = null;
+    const found = [];
+    MAP_MARK_RE.lastIndex = 0;
+    let m;
+    while ((m = MAP_MARK_RE.exec(line.text))) {
+      const plain = mapPlainText(m[1]);
+      if (plain) found.push({ kind: MAP_KIND_MARK, at: m.index, title: mapCut(plain, MAP_TITLE_MAX), plain: mapCut(plain, MAP_TITLE_MAX), color: MAP_MARK_COLOR_RE.exec(m[0])?.[1] || "" });
+    }
+    MAP_BOLD_RE.lastIndex = 0;
+    while ((m = MAP_BOLD_RE.exec(line.text))) {
+      const plain = mapPlainText(m[2]);
+      if (plain && plain.length >= 2 && plain.length <= 60) found.push({ kind: MAP_KIND_TERM, at: m.index, title: mapCut(m[2], MAP_TITLE_MAX * 2), plain });
+    }
+    found.sort((a, b) => a.at - b.at).forEach((leaf) => {
+      const dedupe = `${leaf.kind === MAP_KIND_MARK ? "mark" : "term"}:${leaf.plain.toLowerCase()}`;
+      if (seen.has(dedupe)) return;
+      seen.add(dedupe);
+      out.push({ kind: leaf.kind, title: leaf.title, plain: leaf.plain, color: leaf.color || "", start: line.start + leaf.at, end: line.end, line: i });
+    });
+  }
+  return out;
+}
+
+// ── Mentions ──────────────────────────────────────────────────────────────
+
+function mapMentionEdges({ lines, sections, byKey, edges, sectionOfLine }) {
+  const headings = sections.filter((node) => node.kind === "heading");
+  if (headings.length < 2) return [];
+  // The titles that can be mentioned, by their words joined with one space.
+  const titles = new Map();
+  headings.forEach((node) => {
+    const words = mapMentionWords(node.plain);
+    const joined = words.join(" ");
+    if (!words.length || words.length > MAP_MENTION_MAX_WORDS || joined.length < MAP_MENTION_MIN_CHARS) return;
+    if (MAP_MENTION_STOP_TITLES.has(joined) || /^\d+$/.test(joined)) return;
+    if (!titles.has(joined)) titles.set(joined, []);
+    titles.get(joined).push(node);
+  });
+  if (!titles.size) return [];
+  const ancestors = (key) => {
+    const out = new Set();
+    let node = byKey.get(key);
+    while (node && node.parent) { out.add(node.parent); node = byKey.get(node.parent); }
+    return out;
+  };
+  const sectionOfNode = (key) => {
+    let node = byKey.get(key);
+    while (node && node.kind !== "heading" && node.kind !== "root") node = byKey.get(node.parent);
+    return node ? node.key : null;
+  };
+  // Pairs a link already joins, as sections, either way round.
+  const joined = new Set();
+  edges.forEach((edge) => {
+    if (edge.kind !== MAP_EDGE_LINK) return;
+    const a = sectionOfNode(edge.from);
+    const b = sectionOfNode(edge.to);
+    if (a && b) { joined.add(`${a}\u0000${b}`); joined.add(`${b}\u0000${a}`); }
+  });
+  // Each section's mentions: target key → { at, end } of the first.
+  const found = new Map();
+  const users = new Map(); // title → sections using it
+  for (let i = 0; i < lines.length; i += 1) {
+    const line = lines[i];
+    if (line.fence || mapIsBlank(line)) continue;
+    const from = sectionOfLine[i];
+    const section = byKey.get(from);
+    if (!section || (section.kind === "heading" && i < section.ownFrom)) continue;
+    // The words of the line, with where each is, links taken out.
+    const textOnly = line.text.replace(MAP_LINK_RE, (m) => " ".repeat(m.length));
+    const re = /[\p{L}\p{N}]+/gu;
+    const tokens = [];
+    let m;
+    while ((m = re.exec(textOnly))) tokens.push({ w: m[0].toLowerCase(), at: m.index, end: m.index + m[0].length });
+    for (let a = 0; a < tokens.length; a += 1) {
+      let joinedWords = "";
+      for (let n = 1; n <= MAP_MENTION_MAX_WORDS && a + n - 1 < tokens.length; n += 1) {
+        joinedWords = n === 1 ? tokens[a].w : `${joinedWords} ${tokens[a + n - 1].w}`;
+        const targets = titles.get(joinedWords);
+        if (!targets) continue;
+        if (!users.has(joinedWords)) users.set(joinedWords, new Set());
+        users.get(joinedWords).add(from);
+        targets.forEach((target) => {
+          if (!found.has(from)) found.set(from, new Map());
+          const mine = found.get(from);
+          if (!mine.has(target.key)) mine.set(target.key, { at: line.start + tokens[a].at, end: line.start + tokens[a + n - 1].end, words: joinedWords });
+        });
+      }
+    }
+  }
+  const sectionCount = sections.length;
+  const out = [];
+  for (const [from, targets] of found) {
+    const fromAncestors = ancestors(from);
+    const candidates = [];
+    for (const [to, where] of targets) {
+      if (to === from || fromAncestors.has(to) || ancestors(to).has(from)) continue;
+      if (joined.has(`${from}\u0000${to}`)) continue;
+      const share = (users.get(where.words)?.size || 0) / sectionCount;
+      if (sectionCount >= 5 && share > MAP_MENTION_COMMON_SHARE) continue;
+      candidates.push({ kind: MAP_EDGE_MENTION, from, to, label: "", at: where.at, end: where.end, words: where.words });
+    }
+    // Longer titles say more: those first.
+    candidates.sort((x, y) => y.words.length - x.words.length || x.at - y.at);
+    out.push(...candidates.slice(0, MAP_MENTION_CAP_PER_SECTION));
+  }
+  // A mention both ways is one line.
+  const seenPairs = new Set();
+  return out.filter((edge) => {
+    const key = [edge.from, edge.to].sort().join("\u0000");
+    if (seenPairs.has(key)) return false;
+    seenPairs.add(key);
+    return true;
+  }).slice(0, MAP_MENTION_TOTAL_CAP);
+}
+
+// ── Asking the model ──────────────────────────────────────────────────────
+
+// Keys of `key` and everything under it.
+export function mapSubtreeKeys(model, key) {
+  const out = [];
+  const walk = (k) => {
+    const node = model.byKey.get(k);
+    if (!node) return;
+    out.push(k);
+    node.children.forEach(walk);
+  };
+  walk(key);
+  return out;
+}
+
+// The text a [[#…]] link to `node` is written with: the heading's words, or the
+// leaf's. sanitizeNoteLinkLabel's rule (src/notes/link-picker.js): no brackets,
+// no pipes, no line breaks.
+export function mapLinkTargetText(node) {
+  return String(node?.plain || "").replace(/[[\]|\n]+/g, " ").replace(/\s+/g, " ").trim();
+}

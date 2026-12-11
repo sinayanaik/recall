@@ -142,7 +142,8 @@ import { detectStyleProfile, resetStyleProfile, setCanvasTypeChangedHook, trackK
 import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, setSectionStyleSiblings, toggleSectionStyle } from "./ui/style-popover.js?v=__BUILD__";
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
-import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setHandwritingViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
+import { showNotesMap } from "./notes/map-view.js?v=__BUILD__";
+import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
 import { DOCUMENT_NOTE_HANDLERS, applyDocumentRecordChanges, documentHighlightById, documentHighlightNote, documentHighlights, flashDocumentRegion, initDocumentMarkMenu, repairDocumentHighlightQuads, repairDocumentHighlightText, setDocumentHighlightAdjust, setDocumentHighlightsWrittenHook, setDocumentShapeTextEditor } from "./documents/pdf-highlights.js?v=__BUILD__";
 import { canAdjustDocumentHighlight, startDocumentHighlightAdjust } from "./documents/pdf-highlight-adjust.js?v=__BUILD__";
 import { CANVAS_REF_ID, pdfRegionRefForRecord, pdfRegionRefMarkdown, remapCanvasRefs } from "./documents/pdf-region-embed.js?v=__BUILD__";
@@ -2741,6 +2742,9 @@ el.quickNotesBoardBtn?.addEventListener("click", () => openQuickNotesBoard());
 // ends, and src/handwriting/board.js must not be pulled into view-mode.js or
 // pdf-view.js — both of which it reaches.
 setHandwritingViewHook(() => enterHandwritingView());
+// The Map (src/notes/map-view.js): painted when its tab is pressed or it is
+// opened beside another part.
+setMapViewHook((options) => showNotesMap(options));
 // ── What a theme change has to redraw ────────────────────────────────────
 //
 // Everything else the theme touches is CSS or markdown that can be rebuilt. Ink
@@ -3521,7 +3525,9 @@ document.addEventListener("keydown", (event) => {
     nudgeInkSelection(dx * step, dy * step);
     return;
   }
-  const inNotesSurface = state.viewMode === "notes"
+  // The Map's links are written into the Notes (src/notes/map-edit.js), so on
+  // the Map too Ctrl+Z takes back the Notes' last change.
+  const inNotesSurface = (state.viewMode === "notes" || state.viewMode === "map")
     && (event.target === el.notesEdit || !event.target.matches("input, textarea"));
   if ((event.ctrlKey || event.metaKey) && inNotesSurface && (event.key === "z" || event.key === "Z")) {
     event.preventDefault();

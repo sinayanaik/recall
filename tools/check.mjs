@@ -414,6 +414,7 @@ const checks = [
   // overlapping, onto new pages when it is full; a card is one row with room
   // for its arrow; a drop's top-left corner is where it was let go. No browser.
   ["canvas-feed   ", ["node", ["tools/canvas-feed-check.mjs"], ROOT]],
+  ["notes-map     ", ["node", ["tools/notes-map-check.mjs"], ROOT]],
   // Markdown → PDF (src/documents/md-pdf/): every word is real text in the
   // PDF, in order; bookmarks and links; the page-break planner (smart, paper,
   // one long page, two columns, a new page per heading, breaks placed by hand);
@@ -777,6 +778,10 @@ const checks = [
     // Canvas, onto new pages; the picker ticks only what is new; a drag from
     // beside lands where it is let go; the toast's Undo takes a batch back.
     ["canvas-feed-ui", ["node", ["tools/canvas-feed-browser-check.mjs"], ROOT]],
+    // The Map of the Notes: drawn beside them, a press jumps into the Notes, a
+    // link dragged between two boxes is written into the Notes and Ctrl+Z takes
+    // it back, folds and moved boxes are kept on the file, To the Canvas copies it.
+    ["notes-map-ui  ", ["node", ["tools/notes-map-browser-check.mjs"], ROOT]],
     // Recall Drag to Canvas (recall-canvas-drag/), loaded unpacked: a part of
     // a web page picked with Alt, dragged by its ⠿ grip with real input onto a
     // Canvas page on another origin — Blocks with its pictures stored from the

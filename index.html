@@ -200,6 +200,7 @@
     <link rel="stylesheet" href="styles/b2-notes-live.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b3-callout-editor.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b4-mermaid-builder.css?v=__BUILD__">
+    <link rel="stylesheet" href="styles/b5-notes-map.css?v=__BUILD__">
 
     <!-- ── Module preloads ────────────────────────────────────────────────
          The app is ~130 ES modules and the browser discovers them by PARSING
@@ -524,6 +525,11 @@
     <link rel="modulepreload" href="src/notes/callout-store.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/callout-editor.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/mermaid-builder.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/notes/map-model.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/notes/map-layout.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/notes/map-edit.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/notes/map-view.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/notes/map-to-canvas.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/live/live-language.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/live/live-specs.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/live/live-markup.js?v=__BUILD__">
@@ -1028,6 +1034,9 @@
                    that has to survive (see styles/37-document-chrome.css). -->
               <button class="is-active" type="button" data-view-mode="cards"><span class="vm-ico" aria-hidden="true">&#9634;</span><span class="vm-label">Cards</span></button>
               <button type="button" data-view-mode="notes"><span class="vm-ico" aria-hidden="true">&#128221;</span><span class="vm-label">Notes</span></button>
+              <!-- ◇ Map: the Notes as boxes and lines (src/notes/map-view.js). A
+                   view of the Notes, so it sits beside their tab. -->
+              <button type="button" data-view-mode="map" title="Map — the Notes as boxes and lines"><span class="vm-ico" aria-hidden="true">&#9671;</span><span class="vm-label">Map</span></button>
               <!-- Only a deck with meta.pdf ever shows this (see
                    refreshDocumentTab) — it is not a third empty tab on every
                    deck in the library, it is the surface a PDF deck opens on. -->
@@ -1694,6 +1703,12 @@
                The divider is a real <div role="separator">, not a CSS resize
                grip: it has to be draggable in one axis at one width and the
                other axis at another, and to be reachable by keyboard. -->
+          <!-- ◇ Map: the Notes drawn as boxes and lines (src/notes/map-view.js),
+               made again from the Notes' words every time it is shown. A view
+               of the Notes, not a fifth part of the file: it has no data of its
+               own but where boxes were dragged (meta.notesMap). Its tools and
+               its picture are built into it when it first opens. -->
+          <div class="map-stage" id="notesMapStage" hidden aria-label="Map of the Notes"></div>
           <div class="split-divider" id="splitDivider" hidden role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize the panes" title="Drag to resize — double-press to go back to 3:2"><span aria-hidden="true"></span></div>
           <aside class="highlight-cycle" id="highlightCycle" hidden aria-label="Highlights, beside what they are on">
             <div class="hc-head">
@@ -2001,6 +2016,7 @@
           </div>
           <button class="reading-rail-btn" type="button" data-rail-group="Views" data-view-mode="cards" title="Cards" aria-label="Cards"><span class="rr-ico" aria-hidden="true">&#9634;</span><span class="rr-label">Cards</span></button>
           <button class="reading-rail-btn" type="button" data-rail-group="Views" data-view-mode="notes" title="Notes" aria-label="Notes"><span class="rr-ico" aria-hidden="true">&#128221;</span><span class="rr-label">Notes</span></button>
+          <button class="reading-rail-btn" type="button" data-rail-group="Views" data-view-mode="map" title="Map" aria-label="Map"><span class="rr-ico" aria-hidden="true">&#9671;</span><span class="rr-label">Map</span></button>
           <button class="reading-rail-btn" type="button" data-rail-group="Views" data-view-mode="document" hidden title="PDF" aria-label="PDF"><span class="rr-ico" aria-hidden="true">&#128196;</span><span class="rr-label">PDF</span></button>
           <button class="reading-rail-btn" type="button" data-rail-group="Views" data-view-mode="handwriting" hidden title="Canvas" aria-label="Canvas"><span class="rr-ico" aria-hidden="true">&#9998;</span><span class="rr-label">Canvas</span></button>
           <button class="reading-rail-btn" type="button" data-rail-group="Views" data-rail-action="side-by-side" id="readingRailSplitBtn" title="Side by side" aria-label="Side by side"><span class="rr-ico" aria-hidden="true"><svg class="split-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M12 5v14"/></svg></span><span class="rr-label">Side by side</span></button>
@@ -2570,6 +2586,9 @@
               <li><strong>...and what you marked, beside what you marked it in</strong> — that drawer's <strong>Highlights</strong> half lists every highlight in this note, and <strong>Side by side</strong> at the top of it splits the panel: the note on one side, its highlights with their notes on the other, <strong>◀ ▶</strong> to walk through them. Drag the divider to resize the two — they start at 3:2 and stack top-and-bottom on a phone</li>
               <li><strong>Numbered headings</strong> — headings are numbered the way a paper is: <strong>1</strong>, <strong>1.1</strong>, <strong>1.2</strong>, <strong>1.2.1</strong>, and so on, in the note, in the contents drawer and in the highlights lists. The numbers follow the note as you write it — add or move a section and everything after it renumbers itself — and they are never typed into your text, so the Markdown stays exactly as you wrote it. Your top headings are <strong>1, 2, 3</strong> whether they are <code>#</code> or <code>##</code>, and a heading that skips a level (a <code>###</code> straight under a <code>#</code>) is still <strong>1.1</strong>. PDF, Word and HTML exports of the notes keep the numbers. Turn them off with the <strong>◐</strong> beside <strong>⇓</strong> on the Notes tab: <strong>Headings → Number headings</strong></li>
               <li><strong>Section lines</strong> — the text under each heading is set one small step in, with a thin line down its left side, so you can see at a glance how deep in the note you are, the way replies hang under the comment they answer. Click a line to fold that section, the same as the ▾ on its heading. A note whose only big heading is its title leaves the title out, so the whole note isn't pushed in one step for nothing. Turn them off, or set the step, the line's thickness, position, colour and strength, with the <strong>◐</strong> on the Notes tab: <strong>Section lines</strong></li>
+              <li><strong>See the whole note at once: the ◇ Map</strong> — the <strong>◇ Map</strong> tab, beside Notes, draws the note as boxes and lines: the file in the middle, a box for every heading around it, and under each heading its list items, <strong>bold</strong> terms and highlights as smaller boxes, with the section's first sentence under its title. Nothing to build — it is drawn again from the note every time you write, so it is never out of date. Open it <strong>beside the Notes</strong> (the split button by the tabs) and press any box to jump to it in the note. Drag the background to move round, pinch or Ctrl+wheel to zoom, <strong>Fit</strong> (or F) to see all of it; drag a box to move it and its branch (<strong>Reset layout</strong> puts them all back), and double-press a heading's box to fold or open its branch. <strong>Leaves</strong>, <strong>Summaries</strong> and <strong>Mentions</strong> at the top turn those off for a plainer Map</li>
+              <li><strong>Lines that loop back</strong> — a solid arrow is a link: write <code>[[#Heading]]</code> anywhere in a section (with words before it on a <code>→</code> line for its label: <code>→ explains [[#Heat engines]]</code>) and the Map draws an arrow from that section, or from the list item it sits in, to that heading. Or draw one on the Map: drag a box's small <strong>→</strong> handle onto any other box, give the link a label if you like, and the link is written into the note for you, so the note stays the only copy; Ctrl+Z takes it back out. Press a line for <strong>Label…</strong>, <strong>Show in the Notes</strong> or <strong>Delete link</strong>. A faint dashed line is a mention — one section names another heading in its text — and <strong>Make it a link</strong> turns it into a real one. A heading's name used by almost every section is not drawn as a mention, so they don't swamp the Map</li>
+              <li><strong>The Map, to draw on</strong> — <strong>To the Canvas</strong> on the Map copies it, as drawn, onto a Canvas page as Blocks and connectors, to move, colour and write over by hand. It is a copy: the Map goes on following the note, and the Canvas page stays as you leave it</li>
               <li><strong>Highlights from some sections only</strong> — the <strong>All sections ▾</strong> button above the highlights (in the drawer's <strong>Highlights</strong> half and at the top of <strong>Side by side</strong>) opens a checklist shaped like the contents, with how many highlights each section holds. Tick one or more sections — a section brings its subsections with it — and the list, the counter and <strong>◀ ▶</strong> keep to them. The drawer and the side-by-side pane share the choice, and it goes back to all sections when you close side by side or open another file. On a PDF the sections are the PDF's own contents, or its pages when it has none. <strong>Export highlights</strong> has the same checklist, so you can export just one chapter</li>
               <li>Notes save, sync, and export together with the rest of the file — or skip notes entirely and make cards directly, as before</li>
               <li><strong>Let the text come to you</strong> — <strong>⋯ → Teleprompter</strong> (or <strong>&#9654; Teleprompter</strong> on the <strong>‹</strong> tab at the right edge) scrolls the notes by themselves, under a soft band that marks the line to read. The bar at the foot sets the speed in words a minute (it starts at your own reading speed once Recall has measured it), the text size with <strong>A− A+</strong>, and everything else under <strong>⚙</strong>: spacing, width, font, where the band sits and how many lines tall it is, how much the rest is dimmed, a countdown, and keeping the screen on. <strong>Touch the text and it stops</strong> — select, highlight, open a highlight, make a card, exactly as usual — then <strong>&#9654; Resume</strong> carries on from wherever the text is. Turn on <em>Carry on by itself</em> and it resumes a few seconds after you stop touching it. Going to Cards, a PDF or Home pauses it; <strong>✕</strong>, <kbd>Esc</kbd> or Back puts the normal Notes text back, on the same line</li>

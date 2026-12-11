@@ -1,0 +1,1159 @@
+// ── The Map: the Notes as boxes and lines ─────────────────────────────────
+//
+// A view of the Notes (◇ Map, beside the Notes' tab), drawn again from their
+// words every time they change: the headings as a tree around the file's
+// title, their items, bold terms and highlights as small boxes, and lines for
+// the [[#…]] links between them and for a heading named in another section.
+// See src/notes/map-model.js for what becomes what, src/notes/map-layout.js
+// for where it goes, and src/notes/map-edit.js for a link drawn here becoming a
+// link in the Notes.
+//
+// What the reader does on it:
+//   press a box        the Notes go there (opened beside the Map if they are
+//                      not on screen), and the box is picked
+//   double-press       folds the box's branch, or opens it
+//   drag a box         moves it and its branch; kept (meta.notesMap.off)
+//   drag its → handle  onto another box: a link, written into the Notes
+//   L, then a box      the same from the keyboard: a link from the picked box
+//   press a line       a link: Label…, Show in the Notes, Delete link;
+//                      a dashed one (a mention): Make it a link, Show in the Notes
+//   drag the paper     pans; the wheel pans, Ctrl+wheel or a pinch zooms
+//   F, +, −, 0         fit, zoom in, zoom out, reset the zoom
+//
+// Kept for each file, in meta.notesMap: `off` (each dragged box's nudge) and
+// `fold` (the folded branches). Kept on this device: which boxes are drawn
+// (Leaves, Summaries, Mentions), recall:notes-map-v1.
+
+import { el } from "../core/dom.js?v=__BUILD__";
+import { state } from "../core/state.js?v=__BUILD__";
+import { escapeHtml } from "../core/text.js?v=__BUILD__";
+import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
+import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
+import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
+import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
+import { showToast } from "../ui/feedback.js?v=__BUILD__";
+import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
+import { openSplitPart, setViewMode } from "../ui/view-mode.js?v=__BUILD__";
+import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
+import { revealNoteAnchor } from "./anchors.js?v=__BUILD__";
+import { rawEditorValueFor } from "./notes-edit-split.js?v=__BUILD__";
+import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
+import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
+import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
+import { addMapLink, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
+import { crossPath, layoutMap, treePath } from "./map-layout.js?v=__BUILD__";
+import {
+  MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ROOT,
+  MAP_LEAF_KINDS, MAP_ROOT_KEY, mapSubtreeKeys, notesMapModel
+} from "./map-model.js?v=__BUILD__";
+
+const MAP_PREFS_KEY = "recall:notes-map-v1";
+const MAP_SVG_NS = "http://www.w3.org/2000/svg";
+const MAP_MIN_SCALE = 0.12;
+const MAP_MAX_SCALE = 2.5;
+const MAP_DRAG_SLOP = 4;
+const MAP_WATCH_MS = 400;
+const MAP_REPAINT_DEBOUNCE_MS = 220;
+
+// ── This device's choices ─────────────────────────────────────────────────
+
+function mapReadPrefs() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(MAP_PREFS_KEY) || "{}");
+    return {
+      leaves: raw.leaves !== false,
+      summaries: raw.summaries !== false,
+      mentions: raw.mentions !== false
+    };
+  } catch {
+    return { leaves: true, summaries: true, mentions: true };
+  }
+}
+
+let mapPrefs = mapReadPrefs();
+
+function mapWritePrefs() {
+  try { localStorage.setItem(MAP_PREFS_KEY, JSON.stringify(mapPrefs)); } catch { /* private mode */ }
+}
+
+// ── This file's choices (meta.notesMap) ───────────────────────────────────
+
+function mapMeta() {
+  const raw = state.meta?.notesMap;
+  return raw && typeof raw === "object" ? raw : null;
+}
+
+function mapOffsets() {
+  const off = mapMeta()?.off;
+  return off && typeof off === "object" ? off : {};
+}
+
+// The folded branches: the file's own, or — a Map never folded by hand — the
+// deep ones of a big Map.
+function mapFolds(model) {
+  const fold = mapMeta()?.fold;
+  if (Array.isArray(fold)) return new Set(fold);
+  if (!model.big) return new Set();
+  return new Set(model.nodes
+    .filter((node) => node.kind === MAP_KIND_HEADING && node.level >= MAP_BIG_OPEN_LEVELS
+      && node.children.some((k) => model.byKey.get(k)?.kind === MAP_KIND_HEADING))
+    .map((node) => node.key));
+}
+
+let mapMetaSaveTimer = 0;
+
+// Written to the file, the keys the Notes no longer have dropped.
+function mapWriteMapMeta(patch, model) {
+  const known = model ? new Set(model.nodes.map((node) => node.key)) : null;
+  const next = { v: 1, ...(mapMeta() || {}), ...patch };
+  if (known && next.off) {
+    next.off = Object.fromEntries(Object.entries(next.off).filter(([key, value]) => known.has(key)
+      && Array.isArray(value) && (Math.round(value[0]) || Math.round(value[1]))).map(([key, value]) => [key, [Math.round(value[0]), Math.round(value[1])]]));
+    if (!Object.keys(next.off).length) delete next.off;
+  }
+  if (known && Array.isArray(next.fold)) next.fold = next.fold.filter((key) => known.has(key));
+  state.meta = { ...(state.meta || {}), notesMap: next };
+  clearTimeout(mapMetaSaveTimer);
+  mapMetaSaveTimer = setTimeout(() => { saveDeckToLibrary({ silent: true }).catch(() => {}); }, 300);
+}
+
+// ── What is on screen ─────────────────────────────────────────────────────
+
+const mapUi = {
+  built: false,
+  stage: null,
+  viewport: null,
+  world: null,
+  svg: null,
+  nodeLayer: null,
+  empty: null,
+  status: null,
+  popover: null,
+  toggles: {}
+};
+
+const mapView = { scale: 1, tx: 0, ty: 0, deckKey: "", fitted: false };
+
+let mapCurrent = {
+  source: null,
+  model: null,
+  layout: null,
+  sizes: new Map(),
+  visible: () => true,
+  edges: [],
+  folds: new Set()
+};
+
+let mapPickedKey = null;
+let mapLinkFromKey = null; // L pressed: the next box pressed is where the link goes
+let mapWatchTimer = 0;
+let mapRepaintTimer = 0;
+let mapWatchedNotes = null;
+let mapWatchedTitle = null;
+
+function mapDeckKey() {
+  return `${state.deckId || ""}|${state.localDeckId || ""}`;
+}
+
+function mapNotesBody() {
+  return readerNotesBody(state.notes || "");
+}
+
+function mapSelfNames() {
+  return [state.deckTitle, state.deckId, state.localDeckId].filter(Boolean);
+}
+
+function mapCurrentModel() {
+  return notesMapModel(mapNotesBody(), { title: state.deckTitle || "Notes", selfNames: mapSelfNames() });
+}
+
+// ── Building the stage ────────────────────────────────────────────────────
+
+function mapButton(label, title, action, { toggle = null } = {}) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "map-tool";
+  b.textContent = label;
+  b.title = title;
+  b.dataset.mapAction = action;
+  if (toggle) {
+    b.setAttribute("aria-pressed", mapPrefs[toggle] ? "true" : "false");
+    mapUi.toggles[toggle] = b;
+  }
+  return b;
+}
+
+function mapBuildStage() {
+  const stage = el.notesMapStage;
+  if (!stage || mapUi.built) return Boolean(stage);
+  mapUi.built = true;
+  mapUi.stage = stage;
+  stage.tabIndex = -1;
+
+  const head = document.createElement("div");
+  head.className = "map-head";
+  const tools = document.createElement("div");
+  tools.className = "map-tools";
+  tools.append(
+    mapButton("Leaves", "Show each heading's items, bold terms and highlights", "toggle:leaves", { toggle: "leaves" }),
+    mapButton("Summaries", "Show the first sentence of each section under its heading", "toggle:summaries", { toggle: "summaries" }),
+    mapButton("Mentions", "Show dashed lines where a section names another heading", "toggle:mentions", { toggle: "mentions" })
+  );
+  const sep = document.createElement("span");
+  sep.className = "map-tools-sep";
+  const tools2 = document.createElement("div");
+  tools2.className = "map-tools";
+  tools2.append(
+    mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all"),
+    mapButton("Open all", "Open every folded branch", "open-all"),
+    mapButton("Fit", "Fit the whole Map on screen (F)", "fit"),
+    mapButton("−", "Zoom out (−)", "zoom-out"),
+    mapButton("＋", "Zoom in (+)", "zoom-in"),
+    mapButton("Reset layout", "Put every box you dragged back where the Map puts it", "reset-layout"),
+    mapButton("To the Canvas", "Copy the Map onto a new Canvas page as Blocks and connectors you can draw on", "to-canvas")
+  );
+  mapUi.status = document.createElement("span");
+  mapUi.status.className = "map-status";
+  mapUi.status.setAttribute("aria-live", "polite");
+  head.append(tools, sep, tools2, mapUi.status);
+
+  mapUi.viewport = document.createElement("div");
+  mapUi.viewport.className = "map-viewport";
+  mapUi.world = document.createElement("div");
+  mapUi.world.className = "map-world";
+  mapUi.svg = document.createElementNS(MAP_SVG_NS, "svg");
+  mapUi.svg.setAttribute("class", "map-edges");
+  mapUi.svg.innerHTML = `<defs>
+    <marker id="mapArrowHead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" class="map-arrow-head"/></marker>
+  </defs>`;
+  mapUi.nodeLayer = document.createElement("div");
+  mapUi.nodeLayer.className = "map-nodes";
+  mapUi.world.append(mapUi.svg, mapUi.nodeLayer);
+  mapUi.viewport.appendChild(mapUi.world);
+
+  mapUi.empty = document.createElement("div");
+  mapUi.empty.className = "map-empty";
+  mapUi.empty.hidden = true;
+
+  mapUi.popover = document.createElement("div");
+  mapUi.popover.className = "map-popover";
+  mapUi.popover.hidden = true;
+
+  stage.append(head, mapUi.viewport, mapUi.empty, mapUi.popover);
+
+  head.addEventListener("click", mapOnToolClick);
+  mapWireViewport();
+  stage.addEventListener("keydown", mapOnKeyDown);
+  return true;
+}
+
+// ── Titles ────────────────────────────────────────────────────────────────
+
+// A box's words as HTML: bold, italics, code and maths drawn, links read as
+// their words, nothing else. Never the Notes' full renderer — a Map of three
+// hundred boxes would be three hundred Markdown renders on every keystroke.
+function mapTitleHtml(markdown) {
+  const raw = String(markdown || "")
+    .replace(/<\/?mark\b[^>]*>/gi, "")
+    .replace(/<[^>]+>/g, "")
+    .replace(/\[\[([^[\]\n|]+?)(?:\|[^[\]\n]*?)?\]\]/g, (m, title) => title.replace(/^#/, ""))
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
+    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
+  const parts = [];
+  // Maths first, out of the way of the emphasis rules.
+  const re = /\$([^$\n]+)\$/g;
+  let last = 0;
+  let m;
+  while ((m = re.exec(raw))) {
+    parts.push({ text: raw.slice(last, m.index) });
+    parts.push({ tex: m[1] });
+    last = m.index + m[0].length;
+  }
+  parts.push({ text: raw.slice(last) });
+  return parts.map((part) => {
+    if (part.tex != null) {
+      try {
+        if (window.katex) return window.katex.renderToString(part.tex, { throwOnError: false, displayMode: false });
+      } catch { /* drawn as its source below */ }
+      return `<code>${escapeHtml(part.tex)}</code>`;
+    }
+    return escapeHtml(part.text)
+      .replace(/`([^`]+)`/g, "<code>$1</code>")
+      .replace(/(\*\*|__)(?=\S)(.+?\S)\1/g, "<strong>$2</strong>")
+      .replace(/(^|[^*\w])[*_](?=\S)([^*_]+?\S)[*_](?![*\w])/g, "$1<em>$2</em>")
+      .replace(/~~(.+?)~~/g, "<s>$1</s>");
+  }).join("");
+}
+
+// ── Painting ──────────────────────────────────────────────────────────────
+
+// What is drawn: a box under a folded branch is not, nor a leaf with Leaves off.
+function mapVisibilityFor(model, folds) {
+  const hidden = new Set();
+  folds.forEach((key) => {
+    if (!model.byKey.has(key)) return;
+    mapSubtreeKeys(model, key).slice(1).forEach((k) => hidden.add(k));
+  });
+  return (key) => {
+    if (hidden.has(key)) return false;
+    const node = model.byKey.get(key);
+    if (!node) return false;
+    if (!mapPrefs.leaves && MAP_LEAF_KINDS.includes(node.kind)) return false;
+    return true;
+  };
+}
+
+// The nearest box drawn at or above `key`.
+function mapDrawnAncestor(model, visible, key) {
+  let node = model.byKey.get(key);
+  while (node && !visible(node.key)) node = model.byKey.get(node.parent);
+  return node ? node.key : null;
+}
+
+function mapHiddenCount(model, visible, key) {
+  const node = model.byKey.get(key);
+  if (!node) return 0;
+  return mapSubtreeKeys(model, key).slice(1).filter((k) => !visible(k)
+    && (mapPrefs.leaves || !MAP_LEAF_KINDS.includes(model.byKey.get(k)?.kind))).length;
+}
+
+function mapNodeElement(node, model, visible) {
+  const box = document.createElement("div");
+  box.className = `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}`;
+  box.dataset.key = node.key;
+  if (node.color) box.dataset.color = node.color;
+  const title = document.createElement("div");
+  title.className = "map-node-title";
+  title.innerHTML = mapTitleHtml(node.title);
+  box.appendChild(title);
+  if (mapPrefs.summaries && node.summary) {
+    const summary = document.createElement("div");
+    summary.className = "map-node-summary";
+    summary.textContent = node.summary;
+    box.appendChild(summary);
+  }
+  const folded = mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
+  const more = (mapPrefs.leaves ? node.moreLeaves : 0) + folded;
+  if (more) {
+    const badge = document.createElement("span");
+    badge.className = "map-node-more";
+    badge.textContent = folded ? `+${more}` : `+${more} more`;
+    badge.title = folded ? `${more} folded — double-press to open` : `${more} more in the Notes`;
+    box.appendChild(badge);
+  }
+  // Every box can be where a link starts — the file's own too.
+  const handle = document.createElement("span");
+  handle.className = "map-node-link";
+  handle.title = "Drag onto another box to link them";
+  handle.setAttribute("aria-hidden", "true");
+  handle.textContent = "→";
+  box.appendChild(handle);
+  if (node.key === mapPickedKey) box.classList.add("is-picked");
+  return box;
+}
+
+function mapPaintMap({ refit = false } = {}) {
+  if (!mapBuildStage()) return;
+  const source = mapNotesBody();
+  const model = mapCurrentModel();
+  const folds = mapFolds(model);
+  mapCurrent.folds = folds;
+  const visible = mapVisibilityFor(model, folds);
+  if (mapView.deckKey !== mapDeckKey()) {
+    mapView.deckKey = mapDeckKey();
+    mapView.fitted = false;
+    mapPickedKey = null;
+    mapLinkFromKey = null;
+  }
+  mapClosePopover();
+
+  // The boxes, then their sizes as drawn.
+  mapUi.nodeLayer.replaceChildren();
+  const elements = new Map();
+  model.nodes.forEach((node) => {
+    if (!visible(node.key)) return;
+    const box = mapNodeElement(node, model, visible);
+    elements.set(node.key, box);
+    mapUi.nodeLayer.appendChild(box);
+  });
+  const sizes = new Map();
+  elements.forEach((box, key) => sizes.set(key, { w: box.offsetWidth || 120, h: box.offsetHeight || 28 }));
+  const layout = layoutMap(model, sizes, { visible, offsets: mapOffsets() });
+  mapCurrent = { source, model, layout, sizes, visible, folds, edges: [], elements };
+  mapPositionNodes();
+  mapPaintEdges();
+
+  const empty = model.nodes.length <= 1;
+  mapUi.empty.hidden = !empty;
+  if (empty) {
+    mapUi.empty.innerHTML = source.trim()
+      ? "<p>Nothing to draw yet.</p><p>Give the Notes a few <strong># headings</strong> — each becomes a box — and link one to another with <strong>[[#Heading]]</strong>.</p>"
+      : "<p>The Notes are empty.</p><p>Write in the Notes and the Map draws itself from your headings, lists and bold words.</p>";
+  }
+  const links = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_LINK).length;
+  const mentions = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_MENTION).length;
+  mapUi.status.textContent = `${model.headingCount} heading${model.headingCount === 1 ? "" : "s"} · ${links} link${links === 1 ? "" : "s"}${mapPrefs.mentions ? ` · ${mentions} mention${mentions === 1 ? "" : "s"}` : ""}`;
+
+  if (refit || !mapView.fitted) mapFitView();
+  else mapApplyView();
+}
+
+function mapPositionNodes() {
+  const { layout, elements } = mapCurrent;
+  elements.forEach((box, key) => {
+    const p = layout.pos.get(key);
+    if (!p) { box.hidden = true; return; }
+    box.style.left = `${p.x}px`;
+    box.style.top = `${p.y}px`;
+  });
+}
+
+const MAP_ARC_ROOM = 220;
+
+function mapSvgEl(name, attrs) {
+  const node = document.createElementNS(MAP_SVG_NS, name);
+  Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+  return node;
+}
+
+function mapPaintEdges() {
+  const { model, layout, visible } = mapCurrent;
+  const { minX, minY, maxX, maxY } = layout.bounds;
+  const x0 = minX - MAP_ARC_ROOM;
+  const y0 = minY - MAP_ARC_ROOM;
+  const w = maxX - minX + MAP_ARC_ROOM * 2;
+  const h = maxY - minY + MAP_ARC_ROOM * 2;
+  mapUi.svg.setAttribute("viewBox", `${x0} ${y0} ${w} ${h}`);
+  mapUi.svg.style.left = `${x0}px`;
+  mapUi.svg.style.top = `${y0}px`;
+  mapUi.svg.setAttribute("width", String(w));
+  mapUi.svg.setAttribute("height", String(h));
+  [...mapUi.svg.querySelectorAll(":scope > g")].forEach((g) => g.remove());
+  const tree = mapSvgEl("g", { class: "map-tree" });
+  const cross = mapSvgEl("g", { class: "map-cross" });
+  const labels = mapSvgEl("g", { class: "map-labels" });
+  const drawn = [];
+  const seen = new Set();
+  model.edges.forEach((edge) => {
+    if (edge.kind === MAP_EDGE_TREE) {
+      if (!visible(edge.to) || !visible(edge.from)) return;
+      const a = layout.pos.get(edge.from);
+      const b = layout.pos.get(edge.to);
+      if (!a || !b) return;
+      const node = model.byKey.get(edge.to);
+      tree.appendChild(mapSvgEl("path", {
+        d: treePath(a, b),
+        class: `map-edge-tree${MAP_LEAF_KINDS.includes(node?.kind) ? " is-leaf" : ""}`,
+        "data-from": edge.from,
+        "data-to": edge.to
+      }));
+      return;
+    }
+    if (edge.kind === MAP_EDGE_MENTION && !mapPrefs.mentions) return;
+    // An end that is folded away goes to the box it is folded into.
+    const from = mapDrawnAncestor(model, visible, edge.from);
+    const to = mapDrawnAncestor(model, visible, edge.to);
+    if (!from || !to || from === to) return;
+    const via = from !== edge.from || to !== edge.to;
+    const pairKey = `${edge.kind}\u0000${from}\u0000${to}`;
+    if (via && seen.has(pairKey)) return;
+    seen.add(pairKey);
+    const a = layout.pos.get(from);
+    const b = layout.pos.get(to);
+    if (!a || !b) return;
+    const index = drawn.length;
+    drawn.push({ ...edge, drawnFrom: from, drawnTo: to, via });
+    const { d, mid } = crossPath(a, b, { bend: edge.kind === MAP_EDGE_MENTION ? 0.16 : 0.24 });
+    const cls = `map-edge-${edge.kind}${via ? " is-via" : ""}`;
+    const group = mapSvgEl("g", { class: `map-cross-edge ${cls}`, "data-edge": index, "data-from": from, "data-to": to });
+    group.appendChild(mapSvgEl("path", { d, class: "map-edge-hit" }));
+    group.appendChild(mapSvgEl("path", { d, class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) }));
+    cross.appendChild(group);
+    if (edge.kind === MAP_EDGE_LINK && edge.label) {
+      const text = mapSvgEl("text", { x: mid[0], y: mid[1], class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "middle" });
+      text.textContent = edge.label;
+      labels.appendChild(text);
+    }
+  });
+  mapCurrent.edges = drawn;
+  mapUi.svg.append(tree, cross, labels);
+  // A label's backing: a box behind its words, so the line under it does not
+  // strike them through. Measured after they are in the document.
+  labels.querySelectorAll("text").forEach((text) => {
+    try {
+      const b = text.getBBox();
+      const rect = mapSvgEl("rect", { x: b.x - 4, y: b.y - 1, width: b.width + 8, height: b.height + 2, rx: 4, class: "map-edge-label-bg", "data-edge": text.dataset.edge });
+      labels.insertBefore(rect, text);
+    } catch { /* not laid out */ }
+  });
+}
+
+// ── Pan and zoom ──────────────────────────────────────────────────────────
+
+function mapApplyView() {
+  mapUi.world.style.transform = `translate(${mapView.tx}px, ${mapView.ty}px) scale(${mapView.scale})`;
+  mapUi.stage?.style.setProperty("--map-scale", String(mapView.scale));
+}
+
+// The smallest zoom the Map opens at by itself: below it the words are too
+// small to read, so a Map too big for its pane opens at this zoom on the file's
+// box instead, to be moved round. Fit (F) still shows the whole of it.
+const MAP_READABLE_SCALE = 0.8;
+
+function mapFitView({ whole = false } = {}) {
+  const rect = mapUi.viewport.getBoundingClientRect();
+  const { minX, minY, maxX, maxY } = mapCurrent.layout?.bounds || { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  const bw = Math.max(1, maxX - minX);
+  const bh = Math.max(1, maxY - minY);
+  if (!rect.width || !rect.height) { mapApplyView(); return; }
+  const pad = 32;
+  const scale = Math.max(MAP_MIN_SCALE, Math.min(1.1, (rect.width - pad * 2) / bw, (rect.height - pad * 2) / bh));
+  const root = mapCurrent.model?.nodes.find((node) => node.kind === MAP_KIND_ROOT);
+  const at = root && mapCurrent.layout?.pos.get(root.key);
+  if (!whole && scale < MAP_READABLE_SCALE && at) {
+    mapView.scale = MAP_READABLE_SCALE;
+    mapView.tx = rect.width / 2 - (at.x + at.w / 2) * MAP_READABLE_SCALE;
+    mapView.ty = rect.height / 2 - (at.y + at.h / 2) * MAP_READABLE_SCALE;
+  } else {
+    mapView.scale = scale;
+    mapView.tx = rect.width / 2 - (minX + bw / 2) * scale;
+    mapView.ty = rect.height / 2 - (minY + bh / 2) * scale;
+  }
+  mapView.fitted = true;
+  mapApplyView();
+}
+
+function mapZoomAt(factor, clientX = null, clientY = null) {
+  const rect = mapUi.viewport.getBoundingClientRect();
+  const px = clientX == null ? rect.width / 2 : clientX - rect.left;
+  const py = clientY == null ? rect.height / 2 : clientY - rect.top;
+  const next = Math.max(MAP_MIN_SCALE, Math.min(MAP_MAX_SCALE, mapView.scale * factor));
+  const k = next / mapView.scale;
+  mapView.tx = px - (px - mapView.tx) * k;
+  mapView.ty = py - (py - mapView.ty) * k;
+  mapView.scale = next;
+  mapView.fitted = true;
+  mapApplyView();
+}
+
+// A point on the screen in Map units.
+function mapToWorld(clientX, clientY) {
+  const rect = mapUi.viewport.getBoundingClientRect();
+  return [(clientX - rect.left - mapView.tx) / mapView.scale, (clientY - rect.top - mapView.ty) / mapView.scale];
+}
+
+// ── Pointers ──────────────────────────────────────────────────────────────
+
+let mapGesture = null;
+const mapPointers = new Map();
+let mapLastPress = null;
+const MAP_DOUBLE_PRESS_MS = 380;
+
+function mapNodeKeyAt(clientX, clientY) {
+  const hit = document.elementFromPoint(clientX, clientY);
+  return hit?.closest?.(".map-node")?.dataset.key || null;
+}
+
+function mapWireViewport() {
+  const vp = mapUi.viewport;
+  vp.addEventListener("pointerdown", mapOnPointerDown);
+  vp.addEventListener("pointermove", mapOnPointerMove);
+  vp.addEventListener("pointerup", mapOnPointerUp);
+  vp.addEventListener("pointercancel", mapOnPointerCancel);
+  vp.addEventListener("wheel", mapOnWheel, { passive: false });
+  vp.addEventListener("pointerover", (event) => {
+    const box = event.target.closest?.(".map-node");
+    if (box) mapLightNode(box.dataset.key);
+  });
+  vp.addEventListener("pointerout", (event) => {
+    const box = event.target.closest?.(".map-node");
+    if (box && !box.contains(event.relatedTarget)) mapLightNode(null);
+  });
+  // The middle mapButton's own paste and autoscroll (Linux) stay out of it.
+  vp.addEventListener("auxclick", (event) => { if (event.button === 1) event.preventDefault(); });
+  vp.addEventListener("mousedown", (event) => { if (event.button === 1) event.preventDefault(); });
+}
+
+function mapOnPointerDown(event) {
+  if (event.button !== 0 && event.button !== 1) return;
+  mapClosePopover();
+  mapPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (mapPointers.size === 2) {
+    // A pinch: whatever the first finger started stands down.
+    const [a, b] = [...mapPointers.values()];
+    mapGesture = { kind: "pinch", dist: Math.hypot(a.x - b.x, a.y - b.y) || 1, scale: mapView.scale, mid: [(a.x + b.x) / 2, (a.y + b.y) / 2] };
+    mapRemoveLinkGhost();
+    return;
+  }
+  const handle = event.target.closest?.(".map-node-link");
+  const box = event.target.closest?.(".map-node");
+  const edge = event.target.closest?.(".map-cross-edge, .map-edge-label, .map-edge-label-bg");
+  mapUi.viewport.setPointerCapture?.(event.pointerId);
+  if (handle && box && event.button === 0) {
+    mapGesture = { kind: "link", from: box.dataset.key, x: event.clientX, y: event.clientY, moved: false };
+    event.preventDefault();
+    return;
+  }
+  if (box && event.button === 0) {
+    mapGesture = { kind: "box", key: box.dataset.key, x: event.clientX, y: event.clientY, moved: false, start: [...(mapOffsets()[box.dataset.key] || [0, 0])] };
+    return;
+  }
+  if (edge && event.button === 0) {
+    mapGesture = { kind: "edge", index: Number(edge.dataset.edge), x: event.clientX, y: event.clientY, moved: false, tx: mapView.tx, ty: mapView.ty };
+    return;
+  }
+  mapGesture = { kind: "pan", x: event.clientX, y: event.clientY, tx: mapView.tx, ty: mapView.ty, moved: false };
+}
+
+function mapOnPointerMove(event) {
+  if (mapPointers.has(event.pointerId)) mapPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+  if (!mapGesture) return;
+  if (mapGesture.kind === "pinch") {
+    if (mapPointers.size < 2) return;
+    const [a, b] = [...mapPointers.values()];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y) || 1;
+    const mid = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    mapZoomAt((mapGesture.scale * dist / mapGesture.dist) / mapView.scale, mid[0], mid[1]);
+    mapView.tx += mid[0] - mapGesture.mid[0];
+    mapView.ty += mid[1] - mapGesture.mid[1];
+    mapGesture.mid = mid;
+    mapApplyView();
+    return;
+  }
+  const dx = event.clientX - mapGesture.x;
+  const dy = event.clientY - mapGesture.y;
+  if (!mapGesture.moved && Math.hypot(dx, dy) < MAP_DRAG_SLOP) return;
+  mapGesture.moved = true;
+  if (mapGesture.kind === "pan" || mapGesture.kind === "edge") {
+    mapView.tx = mapGesture.tx + dx;
+    mapView.ty = mapGesture.ty + dy;
+    mapView.fitted = true;
+    mapApplyView();
+    mapUi.viewport.classList.add("is-panning");
+  } else if (mapGesture.kind === "box") {
+    const offsets = { ...mapOffsets(), [mapGesture.key]: [mapGesture.start[0] + dx / mapView.scale, mapGesture.start[1] + dy / mapView.scale] };
+    mapCurrent.layout = layoutMap(mapCurrent.model, mapCurrent.sizes, { visible: mapCurrent.visible, offsets });
+    mapGesture.offsets = offsets;
+    mapPositionNodes();
+    mapPaintEdges();
+    mapUi.viewport.classList.add("is-dragging");
+  } else if (mapGesture.kind === "link") {
+    mapDrawLinkGhost(mapGesture.from, event.clientX, event.clientY);
+  }
+}
+
+function mapOnPointerUp(event) {
+  mapPointers.delete(event.pointerId);
+  const g = mapGesture;
+  if (!g) return;
+  if (g.kind === "pinch") {
+    if (mapPointers.size < 2) mapGesture = null;
+    return;
+  }
+  mapGesture = null;
+  mapUi.viewport.classList.remove("is-panning", "is-dragging");
+  if (g.kind === "box") {
+    if (g.moved) {
+      mapWriteMapMeta({ off: g.offsets }, mapCurrent.model);
+      return;
+    }
+    // A second press on the same box soon after is a double-press: it folds.
+    // Counted here, not left to dblclick, which a captured pointer does not
+    // always deliver to the box.
+    const now = performance.now();
+    if (mapLastPress && mapLastPress.key === g.key && now - mapLastPress.at < MAP_DOUBLE_PRESS_MS) {
+      mapLastPress = null;
+      mapToggleFold(g.key);
+      return;
+    }
+    mapLastPress = { key: g.key, at: now };
+    mapPressNode(g.key);
+    return;
+  }
+  if (g.kind === "link") {
+    mapRemoveLinkGhost();
+    const to = g.moved ? mapNodeKeyAt(event.clientX, event.clientY) : null;
+    if (!g.moved) {
+      // A press on the handle alone: the same as L with this box picked.
+      mapPick(g.from);
+      mapStartLinkFrom(g.from);
+      return;
+    }
+    if (to && to !== g.from) mapAskLabelThenLink(g.from, to, event.clientX, event.clientY);
+    return;
+  }
+  if (g.kind === "edge" && !g.moved) {
+    mapOpenEdgeMenu(g.index, event.clientX, event.clientY);
+    return;
+  }
+  if (g.kind === "pan" && !g.moved) {
+    // A press on bare paper puts down what was picked and ends an L.
+    if (mapLinkFromKey) mapCancelLinkMode();
+    mapPick(null);
+  }
+}
+
+function mapOnPointerCancel(event) {
+  mapPointers.delete(event.pointerId);
+  mapGesture = null;
+  mapRemoveLinkGhost();
+  mapUi.viewport.classList.remove("is-panning", "is-dragging");
+}
+
+function mapOnWheel(event) {
+  event.preventDefault();
+  mapClosePopover();
+  if (event.ctrlKey || event.metaKey) {
+    mapZoomAt(Math.exp(-event.deltaY * 0.0022), event.clientX, event.clientY);
+    return;
+  }
+  const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? mapUi.viewport.clientHeight : 1;
+  mapView.tx -= (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) * unit;
+  mapView.ty -= (event.shiftKey && !event.deltaX ? 0 : event.deltaY) * unit;
+  mapView.fitted = true;
+  mapApplyView();
+}
+
+function mapOnKeyDown(event) {
+  if (event.target.matches?.("input, textarea")) return;
+  if (event.ctrlKey || event.metaKey || event.altKey) return;
+  const key = event.key;
+  if (key === "Escape") {
+    if (!mapUi.popover.hidden) mapClosePopover();
+    else if (mapLinkFromKey) mapCancelLinkMode();
+    else mapPick(null);
+    event.preventDefault();
+    event.stopPropagation();
+  } else if (key === "f" || key === "F") {
+    mapFitView({ whole: true });
+    event.preventDefault();
+  } else if (key === "+" || key === "=") {
+    mapZoomAt(1.2);
+    event.preventDefault();
+  } else if (key === "-" || key === "_") {
+    mapZoomAt(1 / 1.2);
+    event.preventDefault();
+  } else if (key === "0") {
+    mapZoomAt(1 / mapView.scale);
+    event.preventDefault();
+  } else if ((key === "l" || key === "L") && mapPickedKey) {
+    mapStartLinkFrom(mapPickedKey);
+    event.preventDefault();
+  } else if (key === "Enter" && mapPickedKey) {
+    mapRevealInNotes(mapPickedKey);
+    event.preventDefault();
+  } else if (key === " " && mapPickedKey) {
+    mapToggleFold(mapPickedKey);
+    event.preventDefault();
+  }
+}
+
+// ── Lighting what a box is tied to ────────────────────────────────────────
+
+function mapLightNode(key) {
+  const world = mapUi.world;
+  if (!world) return;
+  world.classList.toggle("has-lit", Boolean(key));
+  world.querySelectorAll(".is-lit").forEach((node) => node.classList.remove("is-lit"));
+  if (!key) return;
+  const tied = new Set([key]);
+  world.querySelectorAll(".map-cross-edge").forEach((g) => {
+    if (g.dataset.from === key || g.dataset.to === key) {
+      g.classList.add("is-lit");
+      tied.add(g.dataset.from);
+      tied.add(g.dataset.to);
+    }
+  });
+  world.querySelectorAll(".map-edge-tree").forEach((path) => {
+    if (path.dataset.from === key || path.dataset.to === key) path.classList.add("is-lit");
+  });
+  tied.forEach((k) => mapCurrent.elements?.get(k)?.classList.add("is-lit"));
+}
+
+// ── Picking, folding, going to the Notes ──────────────────────────────────
+
+function mapPick(key) {
+  mapPickedKey = key;
+  mapCurrent.elements?.forEach((box, k) => box.classList.toggle("is-picked", k === key));
+}
+
+function mapPressNode(key) {
+  if (mapLinkFromKey) {
+    const from = mapLinkFromKey;
+    mapCancelLinkMode();
+    if (key !== from) {
+      const box = mapCurrent.elements?.get(key)?.getBoundingClientRect();
+      mapAskLabelThenLink(from, key, box ? box.left + box.width / 2 : null, box ? box.top : null);
+    }
+    return;
+  }
+  mapPick(key);
+  mapRevealInNotes(key);
+}
+
+function mapToggleFold(key) {
+  const node = mapCurrent.model?.byKey.get(key);
+  if (!node || !node.children.length) return;
+  const folds = new Set(mapCurrent.folds);
+  if (folds.has(key)) folds.delete(key);
+  else folds.add(key);
+  mapWriteMapMeta({ fold: [...folds] }, mapCurrent.model);
+  mapPaintMap();
+}
+
+function mapFoldAll(fold) {
+  const model = mapCurrent.model;
+  if (!model) return;
+  const keys = fold
+    ? model.nodes.filter((node) => node.kind === MAP_KIND_HEADING && node.children.length).map((node) => node.key)
+    : [];
+  mapWriteMapMeta({ fold: keys }, model);
+  mapPaintMap({ refit: true });
+}
+
+const mapNextFrame = () => new Promise((resolve) => requestAnimationFrame(() => resolve()));
+
+// The Notes, on screen: beside the Map if there is room, else in its place.
+async function mapBringNotesUp() {
+  if (isPartShown("notes")) return true;
+  if (!openSplitPart("notes")) setViewMode("notes");
+  await mapNextFrame();
+  await mapNextFrame();
+  return isPartShown("notes");
+}
+
+async function mapRevealInNotes(key, { offset = null } = {}) {
+  const model = mapCurrent.model;
+  const node = model?.byKey.get(key);
+  if (!node) return;
+  if (!(await mapBringNotesUp())) return;
+  const source = mapNotesBody();
+  if (node.kind === MAP_KIND_HEADING && offset == null && !isNotesEditing()) {
+    const headings = ensureNotesHeadingIds();
+    const sameWords = headings.filter((h) => String(h.text || "").trim().toLowerCase() === node.plain.toLowerCase());
+    const heading = headings.find((h) => h.id === node.tocId) || sameWords[0] || null;
+    if (heading) {
+      const landed = await scrollNotesHeadingIntoView(heading);
+      flashNotesHeading(landed || heading);
+      return;
+    }
+  }
+  const at = offset != null ? offset : node.start;
+  if (node.kind === MAP_KIND_ROOT && offset == null) {
+    revealNoteAnchor({ offset: 0, source: source.slice(0, 60), text: notesAnchorPlainText(source.slice(0, 120)).slice(0, 60) }, { flash: false });
+    return;
+  }
+  let end = source.indexOf("\n", at);
+  if (end === -1) end = source.length;
+  const line = source.slice(at, Math.min(end, at + 120));
+  const text = notesAnchorPlainText(line).slice(0, 80);
+  if (!text && !line.trim()) return;
+  revealNoteAnchor({ offset: at, source: line, text }, { flash: true });
+}
+
+// ── Links ─────────────────────────────────────────────────────────────────
+
+function mapStartLinkFrom(key) {
+  mapLinkFromKey = key;
+  mapUi.stage.classList.add("is-linking");
+  const node = mapCurrent.model?.byKey.get(key);
+  mapUi.status.textContent = `Link from “${node?.plain || ""}” — press the box it goes to (Esc to stop)`;
+  mapUi.stage.focus({ preventScroll: true });
+}
+
+function mapCancelLinkMode() {
+  mapLinkFromKey = null;
+  mapUi.stage?.classList.remove("is-linking");
+  mapPaintStatusOnly();
+}
+
+function mapPaintStatusOnly() {
+  if (!mapCurrent.model) return;
+  const links = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_LINK).length;
+  const mentions = mapCurrent.edges.filter((edge) => edge.kind === MAP_EDGE_MENTION).length;
+  mapUi.status.textContent = `${mapCurrent.model.headingCount} heading${mapCurrent.model.headingCount === 1 ? "" : "s"} · ${links} link${links === 1 ? "" : "s"}${mapPrefs.mentions ? ` · ${mentions} mention${mentions === 1 ? "" : "s"}` : ""}`;
+}
+
+let mapGhost = null;
+
+function mapDrawLinkGhost(fromKey, clientX, clientY) {
+  const p = mapCurrent.layout?.pos.get(fromKey);
+  if (!p) return;
+  if (!mapGhost) {
+    mapGhost = mapSvgEl("path", { class: "map-link-ghost", "marker-end": "url(#mapArrowHead)" });
+    mapUi.svg.appendChild(mapGhost);
+  }
+  const [x, y] = mapToWorld(clientX, clientY);
+  const [sx, sy] = [p.x + p.w, p.y + p.h / 2];
+  mapGhost.setAttribute("d", `M${sx} ${sy} L${x} ${y}`);
+  const over = mapNodeKeyAt(clientX, clientY);
+  mapCurrent.elements?.forEach((box, k) => box.classList.toggle("is-link-target", k === over && k !== fromKey));
+}
+
+function mapRemoveLinkGhost() {
+  mapGhost?.remove();
+  mapGhost = null;
+  mapCurrent.elements?.forEach((box) => box.classList.remove("is-link-target"));
+}
+
+// Writes `next` (the Notes' body) as the Notes, one undo step.
+function mapWriteNotesBody(next, label) {
+  const body = mapNotesBody();
+  const full = state.notes || "";
+  if (next == null || next === body) return false;
+  if (!full.startsWith(body)) {
+    showToast("The Notes changed under the Map — try again", "error");
+    return false;
+  }
+  const whole = next + full.slice(body.length);
+  if (isNotesEditing() && el.notesEdit) {
+    // The editor is open (Source or Live editing): it is where the Notes are,
+    // so the change goes into it, and Live editing follows the text box.
+    pushNotesUndo(label);
+    state.notes = whole;
+    el.notesEdit.value = rawEditorValueFor(whole);
+    el.notesEdit.dispatchEvent(new Event("input", { bubbles: true }));
+  } else {
+    const config = renderTargetConfig("notes");
+    pushNotesUndo(label);
+    config.setSource(whole);
+    if (isPartShown("notes")) config.rerender();
+  }
+  scheduleDeckAutosave();
+  mapWatchedNotes = state.notes;
+  mapPaintMap();
+  return true;
+}
+
+function mapLinkToast(message) {
+  showToast(message, "success", { action: { label: "Undo", onClick: () => { undoNotes().then(() => mapPaintMap()); } } });
+}
+
+function mapMakeLink(fromKey, toKey, label) {
+  const model = mapCurrentModel();
+  const added = addMapLink(mapNotesBody(), model, fromKey, toKey, label);
+  if (!added) {
+    showToast("Those two cannot be linked", "info");
+    return;
+  }
+  if (mapWriteNotesBody(added.text, "Link")) {
+    const to = model.byKey.get(toKey);
+    mapLinkToast(`Linked to “${to?.plain || ""}” in the Notes`);
+  }
+}
+
+// ── The small popover: a label to type, or a line's menu ─────────────────
+
+function mapPlacePopover(clientX, clientY) {
+  const stage = mapUi.stage.getBoundingClientRect();
+  mapUi.popover.hidden = false;
+  const w = mapUi.popover.offsetWidth;
+  const h = mapUi.popover.offsetHeight;
+  const x = Math.max(8, Math.min(stage.width - w - 8, (clientX ?? stage.left + stage.width / 2) - stage.left - w / 2));
+  const y = Math.max(8, Math.min(stage.height - h - 8, (clientY ?? stage.top + stage.height / 2) - stage.top + 12));
+  mapUi.popover.style.left = `${x}px`;
+  mapUi.popover.style.top = `${y}px`;
+}
+
+function mapClosePopover() {
+  if (!mapUi.popover || mapUi.popover.hidden) return;
+  mapUi.popover.hidden = true;
+  mapUi.popover.replaceChildren();
+}
+
+function mapLabelForm({ title, value = "", submit, clientX, clientY }) {
+  mapClosePopover();
+  const form = document.createElement("form");
+  form.className = "map-label-form";
+  const caption = document.createElement("div");
+  caption.className = "map-popover-title";
+  caption.textContent = title;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.value = value;
+  input.placeholder = "Label (optional): causes, needs, part of…";
+  input.maxLength = 60;
+  const row = document.createElement("div");
+  row.className = "map-popover-row";
+  const ok = document.createElement("button");
+  ok.type = "submit";
+  ok.className = "map-tool is-primary";
+  ok.textContent = "Link";
+  const cancel = document.createElement("button");
+  cancel.type = "button";
+  cancel.className = "map-tool";
+  cancel.textContent = "Cancel";
+  cancel.addEventListener("click", () => mapClosePopover());
+  row.append(ok, cancel);
+  form.append(caption, input, row);
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const words = input.value.trim();
+    mapClosePopover();
+    submit(words);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); mapClosePopover(); mapUi.stage.focus({ preventScroll: true }); }
+  });
+  mapUi.popover.appendChild(form);
+  mapPlacePopover(clientX, clientY);
+  input.focus({ preventScroll: true });
+  input.select();
+}
+
+function mapAskLabelThenLink(fromKey, toKey, clientX, clientY) {
+  const model = mapCurrent.model;
+  const from = model?.byKey.get(fromKey);
+  const to = model?.byKey.get(toKey);
+  if (!from || !to) return;
+  if (to.kind === MAP_KIND_ROOT) {
+    showToast("A link goes to a heading, an item, a term or a highlight — not to the file itself", "info");
+    return;
+  }
+  mapLabelForm({
+    title: `“${from.plain}” → “${to.plain}”`,
+    submit: (label) => mapMakeLink(fromKey, toKey, label),
+    clientX,
+    clientY
+  });
+}
+
+function mapMenuButton(label, run) {
+  const b = document.createElement("button");
+  b.type = "button";
+  b.className = "md-menu-item";
+  b.textContent = label;
+  b.addEventListener("click", () => { mapClosePopover(); run(); });
+  return b;
+}
+
+function mapOpenEdgeMenu(index, clientX, clientY) {
+  const edge = mapCurrent.edges[index];
+  if (!edge) return;
+  const model = mapCurrent.model;
+  const from = model.byKey.get(edge.from);
+  const to = model.byKey.get(edge.to);
+  mapClosePopover();
+  const menu = document.createElement("div");
+  menu.className = "map-edge-menu";
+  const caption = document.createElement("div");
+  caption.className = "map-popover-title";
+  caption.textContent = edge.kind === MAP_EDGE_LINK
+    ? `“${from?.plain || ""}” → ${edge.label ? `${edge.label} → ` : ""}“${to?.plain || ""}”`
+    : `“${from?.plain || ""}” names “${to?.plain || ""}”`;
+  menu.appendChild(caption);
+  if (edge.kind === MAP_EDGE_LINK) {
+    menu.append(
+      mapMenuButton("Label…", () => mapLabelForm({
+        title: "The link's label",
+        value: edge.label || "",
+        submit: (label) => {
+          const next = relabelMapLink(mapNotesBody(), edge, label);
+          if (next == null) showToast("That link is no longer in the Notes", "info");
+          else mapWriteNotesBody(next, "Label");
+        },
+        clientX,
+        clientY
+      })),
+      mapMenuButton("Show in the Notes", () => mapRevealInNotes(edge.from, { offset: edge.at })),
+      mapMenuButton("Delete link", () => {
+        const next = removeMapLink(mapNotesBody(), edge);
+        if (next == null) { showToast("That link is no longer in the Notes", "info"); return; }
+        if (mapWriteNotesBody(next, "Delete link")) mapLinkToast("Link taken out of the Notes");
+      })
+    );
+  } else {
+    menu.append(
+      mapMenuButton("Make it a link", () => mapAskLabelThenLink(edge.from, edge.to, clientX, clientY)),
+      mapMenuButton("Show in the Notes", () => mapRevealInNotes(edge.from, { offset: edge.at }))
+    );
+  }
+  mapUi.popover.appendChild(menu);
+  mapPlacePopover(clientX, clientY);
+}
+
+// ── The tools ─────────────────────────────────────────────────────────────
+
+function mapOnToolClick(event) {
+  const target = event.target.closest?.("[data-map-action]");
+  if (!target) return;
+  const action = target.dataset.mapAction;
+  if (action.startsWith("toggle:")) {
+    const name = action.slice(7);
+    mapPrefs[name] = !mapPrefs[name];
+    mapWritePrefs();
+    mapUi.toggles[name]?.setAttribute("aria-pressed", mapPrefs[name] ? "true" : "false");
+    mapPaintMap({ refit: name === "leaves" });
+    return;
+  }
+  if (action === "fold-all") mapFoldAll(true);
+  else if (action === "open-all") mapFoldAll(false);
+  else if (action === "fit") mapFitView({ whole: true });
+  else if (action === "zoom-in") mapZoomAt(1.2);
+  else if (action === "zoom-out") mapZoomAt(1 / 1.2);
+  else if (action === "reset-layout") {
+    mapWriteMapMeta({ off: {} }, mapCurrent.model);
+    mapPaintMap({ refit: true });
+  } else if (action === "to-canvas") {
+    mapCopyToCanvas();
+  }
+}
+
+async function mapCopyToCanvas() {
+  if (!mapCurrent.model || mapCurrent.model.nodes.length <= 1) {
+    showToast("Nothing on the Map to copy yet", "info");
+    return;
+  }
+  const { copyMapToCanvas } = await import("./map-to-canvas.js?v=__BUILD__");
+  await copyMapToCanvas({
+    model: mapCurrent.model,
+    visible: mapCurrent.visible,
+    offsets: mapOffsets(),
+    showMentions: mapPrefs.mentions,
+    showSummaries: mapPrefs.summaries
+  });
+}
+
+// ── Keeping up with the Notes ─────────────────────────────────────────────
+
+function mapWatchNotes() {
+  clearInterval(mapWatchTimer);
+  mapWatchTimer = setInterval(() => {
+    if (!isPartShown("map") || document.visibilityState === "hidden") {
+      if (!isPartShown("map")) clearInterval(mapWatchTimer);
+      return;
+    }
+    if (state.notes === mapWatchedNotes && state.deckTitle === mapWatchedTitle && mapView.deckKey === mapDeckKey()) return;
+    mapWatchedNotes = state.notes;
+    mapWatchedTitle = state.deckTitle;
+    clearTimeout(mapRepaintTimer);
+    mapRepaintTimer = setTimeout(() => {
+      // Not under a hand that is dragging or drawing a line.
+      if (mapGesture) return;
+      mapPaintMap();
+    }, MAP_REPAINT_DEBOUNCE_MS);
+  }, MAP_WATCH_MS);
+}
+
+// The Map's tab pressed, or the Map opened beside another part.
+export function showNotesMap() {
+  if (!mapBuildStage()) return;
+  mapWatchedNotes = state.notes;
+  mapWatchedTitle = state.deckTitle;
+  mapPaintMap();
+  mapWatchNotes();
+  // A size it was drawn at while hidden is no size: fit once it has one.
+  if (!mapView.fitted) requestAnimationFrame(() => mapFitView());
+}
+
+// For tools/notes-map-browser-check.mjs: what is drawn, in Map units.
+export function notesMapSnapshot() {
+  if (!mapCurrent.model) return null;
+  return {
+    nodes: [...(mapCurrent.elements?.keys() || [])],
+    edges: mapCurrent.edges.map((edge) => ({ kind: edge.kind, from: edge.from, to: edge.to, label: edge.label || "" })),
+    view: { ...mapView }
+  };
+}
+
+export const notesMapForCheck = { mapMakeLink, removeLink: (edge) => mapWriteNotesBody(removeMapLink(mapNotesBody(), edge), "Delete link"), mapPaintMap, mapRevealInNotes };

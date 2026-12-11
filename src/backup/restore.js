@@ -819,6 +819,7 @@ export const META_KEY_LABELS = {
   pdfTocByPdfId: "PDF contents",
   pdfUserToc: "PDF bookmarks and contents edits",
   pdfBlocks: "blocks on the pages",
+  notesMap: "the Map's layout",
   deletedBlockIds: "deleted blocks",
   deletedPdfIds: "removed PDFs",
   pdfActiveId: "open PDF",
