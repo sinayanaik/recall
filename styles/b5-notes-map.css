@@ -556,3 +556,31 @@
     animation-delay: 0.8s;
   }
 }
+
+/* ── A jump from the Map into the Notes ─────────────────────────────────── */
+
+/* What a pressed box is in the Notes — its bullet, its words, its paragraph —
+   lit for a moment and not selected (mapFlashTarget, src/notes/map-view.js).
+   On the element, so it moves with the Notes while they scroll there. */
+.map-jump-target {
+  border-radius: 4px;
+  animation: map-jump-target 1.6s ease-out;
+}
+
+@keyframes map-jump-target {
+  0%, 30% {
+    background-color: color-mix(in srgb, var(--accent) 30%, transparent);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 38%, transparent);
+  }
+  100% {
+    background-color: transparent;
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-jump-target {
+    animation: none;
+    background-color: color-mix(in srgb, var(--accent) 22%, transparent);
+  }
+}

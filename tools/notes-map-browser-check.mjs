@@ -95,6 +95,46 @@ Mass times velocity.
 **Kinetic** and **potential** trade places. → see also [[#Forces]]
 `;
 
+// Every kind of box, for the jump: bullets numbered, ticked and quoted, words
+// set apart in bold, colour, underline and highlight, maths and a link in a
+// bullet, the same bullet under two headings, and a bullet at the far end of a
+// long note.
+const JUMP_FILLER = Array.from({ length: 70 }, (_, i) => `## Part ${i + 1}\n\nBackground paragraph number ${i + 1}, long enough to take some room on the screen and push what follows further down the note.\n`).join("\n");
+const JUMP_NOTES = `# Forces
+
+Forces push and pull. **Inertia** keeps things as they are.
+
+- **Gravity:** pulls masses together → causes [[#Orbits]]
+- **Friction** — resists sliding, turning <span style="color: #2563eb;">motion into heat</span>
+  - stronger on <u>rough surfaces</u>
+- Tension in a rope
+- Worked example
+
+1. **Newton's first law:** a body keeps its motion
+2. Second law with $F = ma$ in it
+
+- [ ] Revise the third law
+
+> - Quoted bullet about drag
+
+<span style="color: #dc2626;">Every action</span> has an equal and opposite reaction.
+
+# Orbits
+
+An orbit is a fall that keeps missing. <mark data-color="green">Kepler</mark> found the shape.
+
+- Ellipses
+- Worked example
+
+# Background
+
+${JUMP_FILLER}
+
+# Far away
+
+- **Deep bullet:** at the very end of the note
+`;
+
 const API_SRC = `async () => {
   const paths = [
     "/src/handwriting/board.js?v=__BUILD__",
@@ -110,6 +150,7 @@ const API_SRC = `async () => {
     "/src/notes/notes-view.js?v=__BUILD__",
     "/src/notes/notes-history.js?v=__BUILD__",
     "/src/notes/map-view.js?v=__BUILD__",
+    "/src/notes/notes-editor.js?v=__BUILD__",
     "/src/notes/map-model.js?v=__BUILD__",
     "/src/library/local-library.js?v=__BUILD__"
   ];
@@ -665,6 +706,133 @@ try {
   const moreMenu = await page.evaluate(`() => { const p = document.querySelector("#notesMapStage .map-popover"); return p.hidden ? null : { items: [...p.querySelectorAll(".md-menu-item")].map((b) => b.textContent.trim()), caption: p.querySelector(".map-popover-title")?.textContent || "" }; }`);
   check("...and ⋯ holds them, under the Map's counts", moreMenu && moreMenu.items.includes("To the Canvas") && moreMenu.items.includes("Reset layout") && moreMenu.items.includes("Fit") && /headings/.test(moreMenu.caption), JSON.stringify(moreMenu));
   await snap("map-phone-more.png");
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
+  await settle(600);
+
+
+  // ── Every box goes to its place in the Notes, lit and not selected ──
+  // Headings always did; a bullet, a word set apart in one, a coloured or
+  // underlined word, a numbered, ticked or quoted bullet went nowhere, because
+  // the Notes were searched for "- Gravity…" or a half-stripped tag.
+  const jumpCase = `async ({ key, scrollTo }) => {
+    const { api, settle } = window.__recall;
+    const view = document.getElementById("notesView");
+    view.querySelectorAll(".map-jump-target, .notes-heading-flash").forEach((n) => n.classList.remove("map-jump-target", "notes-heading-flash"));
+    view.scrollTop = scrollTo === "end" ? view.scrollHeight : 0;
+    await settle(120);
+    await api.notesMapForCheck.mapRevealInNotes(key);
+    await settle(1100);
+    const model = api.notesMapModel(api.state.notes, { title: api.state.deckTitle });
+    const node = model.byKey.get(key);
+    let up = node && model.byKey.get(node.parent);
+    while (up && up.kind !== "heading" && up.parent) up = model.byKey.get(up.parent);
+    const lit = view.querySelector(".map-jump-target") || view.querySelector(".notes-heading-flash");
+    const norm = (t) => String(t || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+    const vr = view.getBoundingClientRect();
+    const r = lit?.getBoundingClientRect();
+    const heads = [...view.querySelectorAll("h1, h2, h3")];
+    const under = lit ? heads.filter((h) => h === lit || (h.compareDocumentPosition(lit) & Node.DOCUMENT_POSITION_FOLLOWING)).pop() : null;
+    const sel = window.getSelection();
+    return {
+      key, kind: node?.kind, plain: node?.plain,
+      tag: lit?.tagName || "",
+      html: lit ? lit.outerHTML.slice(0, 160) : "",
+      // Up to its first maths: KaTeX draws "F = ma" as other words.
+      words: Boolean(lit && norm(lit.textContent).includes(norm(String(node?.plain || "").split(/[=$]/)[0]))),
+      inView: Boolean(r && r.height && r.top >= vr.top - 2 && r.top <= vr.bottom - Math.min(r.height, 20)),
+      section: node?.kind === "heading" ? true : norm(under?.textContent) === norm(up?.plain),
+      selected: Boolean(sel && sel.rangeCount && !sel.isCollapsed),
+      strip: !document.getElementById("selectionFloat").hidden
+    };
+  }`;
+  const jumpKeys = await page.evaluate(`async (t) => {
+    const { api, settle } = window.__recall;
+    api.closeSplitPart?.();
+    api.setViewMode("notes");
+    await settle(300);
+    api.commitNotesEditIfActive();
+    api.state.notes = t;
+    await api.renderNotesView();
+    await settle(600);
+    api.openSplitPart("map");
+    await settle(1200);
+    const model = api.notesMapModel(api.state.notes, { title: api.state.deckTitle });
+    return model.nodes.filter((n) => n.kind !== "root" && !(n.key.startsWith("background/") )).map((n) => n.key);
+  }`, JUMP_NOTES);
+  const jumpKinds = new Set();
+  const jumpMisses = [];
+  for (const [i, key] of jumpKeys.entries()) {
+    const got = await page.evaluate(jumpCase, { key, scrollTo: i % 2 ? "end" : "top" });
+    jumpKinds.add(got.kind);
+    const shape = got.kind === "item" ? got.tag === "LI"
+      : got.kind === "term" || got.kind === "mark" ? ["STRONG", "B", "EM", "U", "MARK", "SPAN", "A"].includes(got.tag)
+        : true;
+    if (!(got.words && got.inView && got.section && shape && !got.selected && !got.strip)) jumpMisses.push(got);
+  }
+  check("every box — headings, bullets, words set apart — takes the Notes to it and lights it", jumpKeys.length >= 20 && ["heading", "item", "term", "mark"].every((k) => jumpKinds.has(k)) && jumpMisses.length === 0, JSON.stringify({ boxes: jumpKeys.length, misses: jumpMisses }));
+  // A real press on a bullet's box and on a coloured word's — the long
+  // Background folded away, so Fit shows them at a size that can be pressed.
+  await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.state.meta.notesMap = { ...(api.state.meta.notesMap || {}), fold: ["background"] };
+    api.notesMapForCheck.mapPaintMap({ refit: true });
+    await settle(300);
+  }`);
+  for (const words of ["Gravity", "motion into heat"]) {
+    await page.evaluate(`() => { document.getElementById("notesView").scrollTop = 0; document.querySelectorAll(".map-jump-target").forEach((n) => n.classList.remove("map-jump-target")); document.querySelector('#notesMapStage [data-map-action="fit"]').click(); }`);
+    await settle(200);
+    const box = await boxAt(words);
+    const hit = box && await page.evaluate(`(p) => { const n = document.elementFromPoint(p.x, p.y); return (n?.closest(".map-node")?.dataset.key || n?.className || "") + " | reading:" + document.getElementById("notesMapStage").classList.contains("is-reading") + " split:" + window.__recall.api.state.splitPart + " focus:" + window.__recall.api.state.viewMode; }`, box);
+    if (!box) { check(`a press on the ${words} box lights it in the Notes`, false, "no box"); continue; }
+    await mouse("mouseMoved", box.x, box.y);
+    await mouse("mousePressed", box.x, box.y, 1);
+    await mouse("mouseReleased", box.x, box.y, 0);
+    await settle(400);
+    if (words === "motion into heat") await snap("map-jump-word.png");
+    await settle(700);
+    const pressed = await page.evaluate(`() => { const lit = document.querySelector("#notesView .map-jump-target"); const sel = window.getSelection(); return { lit: lit?.textContent.trim().slice(0, 60) || "", tag: lit?.tagName || "", selected: Boolean(sel && sel.rangeCount && !sel.isCollapsed), picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "", menu: document.querySelector("#notesMapStage .map-popover")?.hidden === false }; }`);
+    check(`a press on the "${words}" box lights its place in the Notes, selecting nothing`, pressed.lit.toLowerCase().includes(words.toLowerCase()) && !pressed.selected, JSON.stringify({ ...pressed, hit }));
+  }
+  // Writing in the Notes: the caret goes to the word, and only the word is lit.
+  const inEditor = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.enterNotesEditing();
+    await settle(500);
+    const model = api.notesMapModel(api.state.notes, { title: api.state.deckTitle });
+    const node = model.nodes.find((n) => n.plain === "Inertia");
+    await api.notesMapForCheck.mapRevealInNotes(node.key);
+    await settle(150);
+    const edit = document.getElementById("notesEdit");
+    const band = document.querySelector(".map-jump-flash")?.getBoundingClientRect();
+    const lineStart = api.state.notes.lastIndexOf("\\n", node.start) + 1;
+    const lineEnd = api.state.notes.indexOf("\\n", node.start);
+    const line = api.liveSelectionRect?.(lineStart, lineEnd);
+    const out = { caret: edit.selectionStart, at: node.start, collapsed: edit.selectionStart === edit.selectionEnd, live: api.isLiveNotesEditing?.(), band: band ? Math.round(band.width) : null, lineW: line ? Math.round(line.width) : null, strip: !document.getElementById("selectionFloat").hidden };
+    api.commitNotesEditIfActive();
+    await settle(400);
+    return out;
+  }`);
+  check("writing in the Notes, a word's box puts the caret at it and lights the word, selecting nothing", inEditor.caret === inEditor.at && inEditor.collapsed && !inEditor.strip && (!inEditor.live || (inEditor.band != null && inEditor.lineW != null && inEditor.band < inEditor.lineW * 0.6)), JSON.stringify(inEditor));
+  // A phone, the Map alone, the Notes not drawn yet: the first press lands.
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 412, height: 900, deviceScaleFactor: 1, mobile: true });
+  const firstPress = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.closeSplitPart?.();
+    api.setViewMode("map");
+    await settle(900);
+    const model = api.notesMapModel(api.state.notes, { title: api.state.deckTitle });
+    const node = model.nodes.find((n) => n.plain === "Deep bullet");
+    document.getElementById("notesView").scrollTop = 0;
+    await api.notesMapForCheck.mapRevealInNotes(node.key);
+    await settle(1300);
+    const view = document.getElementById("notesView");
+    const lit = view.querySelector(".map-jump-target");
+    const vr = view.getBoundingClientRect();
+    const r = lit?.getBoundingClientRect();
+    return { focus: api.state.viewMode, lit: lit?.textContent.trim().slice(0, 40) || "", inView: Boolean(r && r.top >= vr.top - 2 && r.bottom <= vr.bottom + 2) };
+  }`);
+  await snap("map-jump-phone.png");
+  check("on a phone, from the Map alone, the first press lands on a bullet at the far end of a long note", firstPress.focus === "notes" && /Deep bullet/.test(firstPress.lit) && firstPress.inView, JSON.stringify(firstPress));
   await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
   await settle(600);
 

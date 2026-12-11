@@ -527,5 +527,47 @@ must("a cross line leaves and reaches the boxes' edges", () => {
   return onEdge(a, x1, y1) && onEdge(b, x2, y2) && Array.isArray(mid) || d;
 });
 
+
+// ── What a press on a box searches the Notes for ──
+// The words as a reader sees them: never a bullet's "- ", "1. " or "[ ] ", a
+// quote's ">", half a colour or underline tag, or a [[#link]]'s brackets.
+const JUMP = `- **Gravity:** pulls masses together → causes [[#Orbits]]
+- **Friction** — resists, turning <span style="color: #2563eb;">motion into heat</span>
+  - stronger on <u>rough surfaces</u>
+1. Step one with $x^2$ in it
+- [ ] Revise the third law
+> - Quoted bullet about drag
+`;
+const jumpLine = (n) => JUMP.split("\n").slice(0, n).join("\n").length + (n ? 1 : 0);
+const needles = (n, extra = {}) => model.mapJumpNeedles(JUMP, { start: jumpLine(n), plain: "", title: "", ...extra });
+must("a bullet is searched for without its marker, a [[#link]] as its words", () => {
+  const got = needles(0);
+  return got[0] === "Gravity: pulls masses together → causes Orbits" && got.includes("Gravity: pulls masses together → causes") || got;
+});
+must("a coloured word is searched for without its tag", () => {
+  const at = JUMP.indexOf("<span");
+  const got = model.mapJumpNeedles(JUMP, { start: at, plain: "motion into heat" });
+  return got[0] === "motion into heat" || got;
+});
+must("a sub-bullet's underlined words, a numbered, a ticked and a quoted bullet", () => {
+  const got = [needles(2)[0], needles(3), needles(4)[0], needles(5)[0]];
+  return got[0] === "stronger on rough surfaces" && got[1].includes("Step one with") && got[2] === "Revise the third law" && got[3] === "Quoted bullet about drag" || got;
+});
+must("...and last of all the box's own words", () => {
+  const got = needles(0, { plain: "Gravity", title: "**Gravity**" });
+  return got[got.length - 1] === "Gravity" || got;
+});
+must("a word set apart on a bullet's own line starts where it is written, after the marker", () => {
+  const text = "# Forces\n\n- **Friction** — turning <span style=\"color: #2563eb;\">motion into heat</span>\n- [ ] Task with **bold word** in it\n";
+  const m = build(text);
+  const at = (plain) => text.slice(node(m, plain).start, node(m, plain).start + 6);
+  return at("motion into heat") === "<span " && at("bold word") === "**bold" || [at("motion into heat"), at("bold word")];
+});
+must("the words set apart at a place end after their closing mark", () => {
+  const at = JUMP.indexOf("<span");
+  const bold = JUMP.indexOf("**Gravity");
+  return JUMP.slice(at, model.mapJumpWordEnd(JUMP, at)).endsWith("heat</span>") && JUMP.slice(bold, model.mapJumpWordEnd(JUMP, bold)) === "**Gravity:**" && model.mapJumpWordEnd(JUMP, 0) === -1;
+});
+
 console.log(`CHECK: ${ran} checks · ${failures} failed`);
 process.exit(failures ? 1 : 0);

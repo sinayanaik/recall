@@ -37,7 +37,8 @@ import { openSplitPart, setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
 import { revealNotesCaretAt } from "./caret-line.js?v=__BUILD__";
 import { isLiveNotesEditing, liveRevealAt, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
-import { revealNoteAnchor } from "./anchors.js?v=__BUILD__";
+import { findRenderedNoteRange, revealNoteAnchor, revealRenderedNoteRange } from "./anchors.js?v=__BUILD__";
+import { NOTES_BLOCK_SELECTOR, notesBlockForRawOffset } from "./raw-offset.js?v=__BUILD__";
 import { rawEditorValueFor } from "./notes-edit-split.js?v=__BUILD__";
 import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
 import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
@@ -45,8 +46,9 @@ import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } 
 import { addMapLink, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
 import { layoutMap, routeCross, treePath } from "./map-layout.js?v=__BUILD__";
 import {
-  MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ROOT,
-  MAP_LEAF_KINDS, MAP_ROOT_KEY, mapSubtreeKeys, mapSummaryShown, notesMapModel
+  MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ITEM,
+  MAP_KIND_MARK, MAP_KIND_ROOT, MAP_KIND_TERM, MAP_LEAF_KINDS, MAP_ROOT_KEY, mapJumpNeedles, mapJumpWordEnd,
+  mapSubtreeKeys, mapSummaryShown, notesMapModel
 } from "./map-model.js?v=__BUILD__";
 
 const MAP_PREFS_KEY = "recall:notes-map-v1";
@@ -1126,37 +1128,129 @@ async function mapBringNotesUp() {
   return isPartShown("notes");
 }
 
+// A press on a box: the Notes brought up and taken to it, the spot lit for a
+// moment — and NOT selected (a selection is the reader's, and brings its strip
+// and toolbar up over the very words they asked to see).
+//
+// Every kind of box, not only headings. A heading is found by its id, as the
+// contents list finds it. Anything else — a bullet, the words set apart in one,
+// a line under a heading — is found by searching what the Notes show for the
+// words mapJumpNeedles gives (src/notes/map-model.js), nearest to where the box
+// is written, so the same bullet under two headings lands on the right one.
+// The Notes may only just have been brought up and still be drawing, so the
+// search is kept up for a while before it falls back to the block at that
+// place, and says so if even that is missing — it never quietly does nothing.
+const MAP_JUMP_WAIT_MS = 1500;
+const MAP_JUMP_RETRY_MS = 80;
+const MAP_JUMP_FLASH_MS = 1600;
+const MAP_JUMP_WORD_SELECTOR = "strong, b, em, i, u, mark, span[style], a";
+const mapJumpTimers = new WeakMap();
+let mapJumpSeq = 0;
+
 async function mapRevealInNotes(key, { offset = null } = {}) {
   const model = mapCurrent.model;
   const node = model?.byKey.get(key);
   if (!node) return;
+  const seq = ++mapJumpSeq;
   if (!(await mapBringNotesUp())) return;
+  if (seq !== mapJumpSeq) return;
   const source = mapNotesBody();
-  if (node.kind === MAP_KIND_HEADING && offset == null && !isNotesEditing()) {
+  const editing = isNotesEditing() && el.notesEdit;
+  if (node.kind === MAP_KIND_HEADING && offset == null && !editing) {
     const headings = ensureNotesHeadingIds();
     const sameWords = headings.filter((h) => String(h.text || "").trim().toLowerCase() === node.plain.toLowerCase());
     const heading = headings.find((h) => h.id === node.tocId) || sameWords[0] || null;
     if (heading) {
+      mapClearNotesSelection();
       const landed = await scrollNotesHeadingIntoView(heading);
       flashNotesHeading(landed || heading);
       return;
     }
   }
-  const at = offset != null ? offset : node.start;
   if (node.kind === MAP_KIND_ROOT && offset == null) {
     revealNoteAnchor({ offset: 0, source: source.slice(0, 60), text: notesAnchorPlainText(source.slice(0, 120)).slice(0, 60) }, { flash: false });
     return;
   }
-  let end = source.indexOf("\n", at);
-  if (end === -1) end = source.length;
-  if (isNotesEditing() && el.notesEdit) {
-    mapJumpInEditor(at, end);
+  // A link's own place (offset): the line it is written on.
+  const at = offset != null ? source.lastIndexOf("\n", Math.max(0, offset - 1)) + 1 : node.start;
+  let lineEnd = source.indexOf("\n", at);
+  if (lineEnd === -1) lineEnd = source.length;
+  if (editing) {
+    const wordEnd = offset == null && node.kind !== MAP_KIND_ITEM ? mapJumpWordEnd(source, at) : -1;
+    mapJumpInEditor(at, wordEnd > at ? wordEnd : lineEnd);
     return;
   }
-  const line = source.slice(at, Math.min(end, at + 120));
-  const text = notesAnchorPlainText(line).slice(0, 80);
-  if (!text && !line.trim()) return;
-  revealNoteAnchor({ offset: at, source: line, text }, { flash: true });
+  const target = offset != null ? { start: at, plain: "", title: "", kind: "line" } : node;
+  const range = await mapFindInNotes(target, at, seq);
+  if (seq !== mapJumpSeq) return;
+  if (!range) {
+    showToast("Couldn't find that in the Notes");
+    return;
+  }
+  mapClearNotesSelection();
+  revealRenderedNoteRange(range, { flash: false });
+  mapFlashTarget(mapJumpTargetFor(range, target));
+}
+
+async function mapFindInNotes(node, at, seq) {
+  const needles = mapJumpNeedles(mapNotesBody(), node);
+  const until = performance.now() + MAP_JUMP_WAIT_MS;
+  for (;;) {
+    if (seq !== mapJumpSeq) return null;
+    const view = el.notesView;
+    if (view && !view.hidden) {
+      for (const text of needles) {
+        const range = findRenderedNoteRange({ text }, at);
+        if (range && view.contains(range.startContainer)) return range;
+      }
+    }
+    if (performance.now() >= until) break;
+    await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve, MAP_JUMP_RETRY_MS)));
+  }
+  // Not found as words: the block written at that place, as the Notes drew it.
+  const view = el.notesView;
+  const block = view && !view.hidden ? notesBlockForRawOffset(view, state.notes || "", at) : null;
+  if (!block?.isConnected || !view.contains(block)) return null;
+  const range = document.createRange();
+  range.selectNodeContents(block);
+  return range;
+}
+
+// What lights up: the words set apart for a word's box, the bullet for a
+// bullet's, else the paragraph (or cell, or quote) the words are in.
+function mapJumpTargetFor(range, node) {
+  const view = el.notesView;
+  const from = range.startContainer.nodeType === Node.TEXT_NODE ? range.startContainer.parentElement : range.startContainer;
+  if (!view || !from || !view.contains(from)) return null;
+  const inside = (found) => (found && found !== view && view.contains(found) ? found : null);
+  const block = inside(from.closest(NOTES_BLOCK_SELECTOR));
+  if (node.kind === MAP_KIND_TERM || node.kind === MAP_KIND_MARK) {
+    const word = inside(from.closest(MAP_JUMP_WORD_SELECTOR));
+    if (word && (!block || block.contains(word))) return word;
+  }
+  if (node.kind === MAP_KIND_ITEM) {
+    const item = inside(from.closest("li"));
+    if (item) return item;
+  }
+  return block || inside(from);
+}
+
+function mapFlashTarget(target) {
+  if (!target) return;
+  target.classList.remove("map-jump-target");
+  // A second press on the same box starts the flash again.
+  void target.offsetWidth;
+  target.classList.add("map-jump-target");
+  clearTimeout(mapJumpTimers.get(target));
+  mapJumpTimers.set(target, setTimeout(() => target.classList.remove("map-jump-target"), MAP_JUMP_FLASH_MS));
+}
+
+// A selection left in the Notes would put its strip over the spot.
+function mapClearNotesSelection() {
+  const sel = window.getSelection?.();
+  if (!sel || !sel.rangeCount) return;
+  const view = el.notesView;
+  if (view && sel.anchorNode && view.contains(sel.anchorNode)) sel.removeAllRanges();
 }
 
 // A jump into the editor (Source or Live editing): the caret at the start of
@@ -1177,8 +1271,8 @@ function mapJumpInEditor(at, lineEnd) {
   }
 }
 
-// The brief band over a line in Live editing, as the Source editor's caret
-// line flashes on a jump.
+// The brief band over a line (or the words of a word's box) in Live editing,
+// as the Source editor's caret line flashes on a jump.
 function mapFlashLiveLine(from, to) {
   const rect = liveSelectionRect(from, to);
   if (!rect || !rect.height) return;
