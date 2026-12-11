@@ -549,10 +549,13 @@ function mapFitView({ whole = false } = {}) {
 }
 
 // The pane changed size — side by side opened or closed, the divider dragged,
-// the Canvas brought up beside by To the Canvas. A view that was fitted is
-// fitted again, the same way; one the reader moved keeps its middle in the
-// middle. Before this the Map kept its old offsets and its boxes slid out of a
-// pane that had shrunk under them, and the Map looked empty.
+// the Canvas brought up beside by To the Canvas, or a pane that was 0 rows
+// tall given its height. A Map never fitted (it was first drawn into a pane
+// with no height) is fitted now; a view that was fitted is fitted again, the
+// same way; one the reader moved keeps its middle in the middle — unless that
+// leaves no box in the pane, and then it is fitted too. Before this the Map
+// kept its old offsets and its boxes slid out of a pane that had changed
+// under them, and the Map looked empty.
 let mapViewportSize = null;
 
 function mapOnViewportResize() {
@@ -560,15 +563,31 @@ function mapOnViewportResize() {
   if (!rect || !rect.width || !rect.height) return; // hidden: fitted when next shown
   const was = mapViewportSize;
   mapViewportSize = { w: rect.width, h: rect.height };
-  if (!was || (Math.abs(was.w - rect.width) < 1 && Math.abs(was.h - rect.height) < 1)) return;
-  if (!mapCurrent.model || !mapView.fitted) return;
+  if (!mapCurrent.model) return;
+  if (!mapView.fitted) {
+    mapFitView();
+    return;
+  }
+  if (was && Math.abs(was.w - rect.width) < 1 && Math.abs(was.h - rect.height) < 1) return;
   if (mapView.fitMode) {
     mapFitView({ whole: mapView.fitMode === "whole" });
     return;
   }
-  mapView.tx += (rect.width - was.w) / 2;
-  mapView.ty += (rect.height - was.h) / 2;
-  mapApplyView();
+  if (was) {
+    mapView.tx += (rect.width - was.w) / 2;
+    mapView.ty += (rect.height - was.h) / 2;
+    mapApplyView();
+  }
+  if (!mapAnythingInView(rect)) mapFitView();
+}
+
+// Whether any of the Map's drawing is inside the pane, by its laid-out bounds.
+function mapAnythingInView(rect) {
+  const b = mapCurrent.layout?.bounds;
+  if (!b) return true;
+  const { tx, ty, scale } = mapView;
+  return tx + b.maxX * scale > 0 && tx + b.minX * scale < rect.width
+    && ty + b.maxY * scale > 0 && ty + b.minY * scale < rect.height;
 }
 
 function mapZoomAt(factor, clientX = null, clientY = null) {
