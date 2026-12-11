@@ -194,6 +194,30 @@ const mouse = (type, x, y, buttons = 0) => page.call("Input.dispatchMouseEvent",
 });
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// A real press at the middle of what `selector` finds.
+async function pressAt(selector) {
+  const r = await page.evaluate(`(sel) => { const n = document.querySelector(sel); if (!n) return null; const r = n.getBoundingClientRect(); return r.width ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null; }`, selector);
+  if (!r) return false;
+  await mouse("mouseMoved", r.x, r.y);
+  await mouse("mousePressed", r.x, r.y, 1);
+  await mouse("mouseReleased", r.x, r.y, 0);
+  return true;
+}
+
+// A tool of the Map's row, by a real press: on the row when it is there, else
+// through ⋯ (a narrow row folds the rarer tools into it).
+async function pressMapTool(action, menuWords) {
+  if (await pressAt(`#notesMapStage .map-head [data-map-action="${action}"]`)) return true;
+  if (!(await pressAt('#notesMapStage .map-head [data-map-action="more"]'))) return false;
+  await settle(150);
+  const r = await page.evaluate(`(words) => { const b = [...document.querySelectorAll("#notesMapStage .map-popover .md-menu-item")].find((n) => n.textContent.trim() === words); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`, menuWords);
+  if (!r) return false;
+  await mouse("mouseMoved", r.x, r.y);
+  await mouse("mousePressed", r.x, r.y, 1);
+  await mouse("mouseReleased", r.x, r.y, 0);
+  return true;
+}
+
 // The centre of a box on screen, by the words in it.
 const boxAt = (words) => page.evaluate(`(words) => {
   const box = [...document.querySelectorAll("#notesMapStage .map-node")].find((n) => n.querySelector(".map-node-title")?.textContent.trim() === words);
@@ -355,10 +379,7 @@ try {
   // A real press: it moves the focus to the Map first (initSplitPartsFocus),
   // as the reader's own does, and the Canvas then takes the Notes' place.
   const drawnBefore = await page.evaluate(`() => window.__recall.api.notesMapSnapshot().nodes.length`);
-  const toCanvas = await page.evaluate(`() => { const r = document.querySelector('#notesMapStage [data-map-action="to-canvas"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`);
-  await mouse("mouseMoved", toCanvas.x, toCanvas.y);
-  await mouse("mousePressed", toCanvas.x, toCanvas.y, 1);
-  await mouse("mouseReleased", toCanvas.x, toCanvas.y, 0);
+  await pressMapTool("to-canvas", "To the Canvas");
   const copied = await page.evaluate(`async () => {
     const { api, settle } = window.__recall;
     for (let i = 0; i < 100 && !api.documentBlocks().some((b) => String(b.from || "").startsWith("map:")); i += 1) await settle(100);
@@ -552,6 +573,100 @@ try {
   }`);
   const grownTo = big.box ? Math.max(Math.abs(big.box[2] - big.box[0]), Math.abs(big.box[3] - big.box[1])) : 0;
   check("a Map bigger than a page is set up at goes on a page that grows to hold it", big.onPage === big.drawn && big.fit === "grow" && grownTo > 3370, JSON.stringify({ ...big, grownTo }));
+
+  // ── Read (👁) and arrange (✎), on the top bar's pill ──
+  await page.evaluate(`async (t) => {
+    const { api, settle } = window.__recall;
+    api.closeSplitPart?.();
+    api.state.notes = t;
+    api.setViewMode("map");
+    await settle(1400);
+    document.querySelector('#notesMapStage [data-map-action="fit"]').click();
+    await settle(200);
+  }`, RICH_NOTES);
+  const pillOf = () => page.evaluate(`() => {
+    const p = document.getElementById("editNotesBtn");
+    return { editing: p.classList.contains("is-editing"), label: p.getAttribute("aria-label"), title: p.title, map: "mapPill" in p.dataset, notesEditor: !document.getElementById("notesEdit").hidden, reading: document.getElementById("notesMapStage").classList.contains("is-reading") };
+  }`);
+  const arrangeFirst = await pillOf();
+  check("with the Map in focus the ✎ | 👁 pill is the Map's: ✎, arranging, on a mouse", arrangeFirst.map && arrangeFirst.editing && arrangeFirst.label === "Arranging the Map" && !arrangeFirst.reading, JSON.stringify(arrangeFirst));
+  await pressAt("#editNotesBtn");
+  await settle(300);
+  const reading = await pillOf();
+  const stored = await page.evaluate(`() => JSON.parse(localStorage.getItem("recall:notes-map-v1") || "{}").read`);
+  check("pressing it reads the Map (👁), kept on this device — and leaves the Notes' editor as it was", !reading.editing && reading.label === "Reading the Map" && reading.reading && reading.notesEditor === arrangeFirst.notesEditor && stored === true, JSON.stringify({ ...reading, stored, was: arrangeFirst.notesEditor }));
+  const noHandles = await page.evaluate(`() => [...document.querySelectorAll("#notesMapStage .map-node-link")].every((h) => getComputedStyle(h).display === "none")`);
+  check("...with no link handles on the boxes", noHandles);
+  // A real drag on a box: it pans the Map and moves no box.
+  const forcesAt = await boxAt("Forces");
+  const beforeDrag = await page.evaluate(`() => ({ off: JSON.stringify(window.__recall.api.state.meta.notesMap?.off || {}), transform: document.querySelector("#notesMapStage .map-world").style.transform })`);
+  await mouse("mouseMoved", forcesAt.x, forcesAt.y);
+  await mouse("mousePressed", forcesAt.x, forcesAt.y, 1);
+  for (let i = 1; i <= 6; i += 1) await mouse("mouseMoved", forcesAt.x + i * 12, forcesAt.y + i * 8, 1);
+  await mouse("mouseReleased", forcesAt.x + 72, forcesAt.y + 48, 0);
+  await settle(300);
+  const afterDrag = await page.evaluate(`() => ({ off: JSON.stringify(window.__recall.api.state.meta.notesMap?.off || {}), transform: document.querySelector("#notesMapStage .map-world").style.transform })`);
+  check("reading, a drag on a box pans the Map and moves no box", afterDrag.off === beforeDrag.off && afterDrag.transform !== beforeDrag.transform, JSON.stringify({ beforeDrag, afterDrag }));
+  // A press on a link's label: nothing to delete or relabel.
+  await pressAt("#notesMapStage .map-edges-over .map-edge-label");
+  await settle(250);
+  const edgeMenu = await page.evaluate(`() => { const p = document.querySelector("#notesMapStage .map-popover"); return !p.hidden && /Delete link/.test(p.textContent); }`);
+  check("...and a press on a link offers no Delete or Label", !edgeMenu);
+  // A tap on a box, the Map alone: it stays on the Map and offers the Notes.
+  await settle(500);
+  const gravity = await boxAt("Gravity");
+  await mouse("mouseMoved", gravity.x, gravity.y);
+  await mouse("mousePressed", gravity.x, gravity.y, 1);
+  await mouse("mouseReleased", gravity.x, gravity.y, 0);
+  await settle(300);
+  const tapped = await page.evaluate(`() => {
+    const p = document.querySelector("#notesMapStage .map-popover");
+    return { focus: window.__recall.api.state.viewMode, menu: !p.hidden ? [...p.querySelectorAll(".md-menu-item")].map((b) => b.textContent.trim()) : null };
+  }`);
+  check("...a tap on a box with the Map alone stays on the Map, and offers the Notes", tapped.focus === "map" && tapped.menu?.includes("Show in the Notes"), JSON.stringify(tapped));
+  await snap("map-read-tap.png");
+  const shownAt = await page.evaluate(`() => { const b = [...document.querySelectorAll("#notesMapStage .map-popover .md-menu-item")].find((n) => n.textContent.trim() === "Show in the Notes"); const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`);
+  await mouse("mouseMoved", shownAt.x, shownAt.y);
+  await mouse("mousePressed", shownAt.x, shownAt.y, 1);
+  await mouse("mouseReleased", shownAt.x, shownAt.y, 0);
+  await settle(1200);
+  const inNotes = await page.evaluate(`() => ({ notes: window.__recall.api.state.viewMode === "notes" || window.__recall.api.state.splitPart === "notes" })`);
+  check("...and Show in the Notes brings them up", inNotes.notes, JSON.stringify(inNotes));
+  // The focus on the Notes: the pill is the Notes' own again.
+  await page.evaluate(`async () => { const { api, settle } = window.__recall; api.closeSplitPart?.(); api.setViewMode("notes"); await settle(500); }`);
+  const notesPill = await pillOf();
+  check("with the focus on the Notes the pill is the Notes' own again", !notesPill.map && notesPill.label === "Edit notes" && notesPill.editing === notesPill.notesEditor && notesPill.title === (notesPill.notesEditor ? "Back to preview" : "Edit notes"), JSON.stringify(notesPill));
+  // Back to arranging, for whatever runs after.
+  await page.evaluate(`async () => { const { api, settle } = window.__recall; api.setViewMode("map"); await settle(800); }`);
+  await pressAt("#editNotesBtn");
+  await settle(300);
+  const arranged = await pillOf();
+  check("pressed again on the Map, it arranges (✎)", arranged.editing && !arranged.reading && arranged.notesEditor === notesPill.notesEditor, JSON.stringify(arranged));
+
+  // ── The row of tools: one line, the rest in ⋯ when narrow ──
+  const headOf = () => page.evaluate(`() => {
+    const head = document.querySelector("#notesMapStage .map-head");
+    const more = head.querySelector('[data-map-action="more"]');
+    const toCanvas = head.querySelector('[data-map-action="to-canvas"]');
+    const mr = more.getBoundingClientRect();
+    const hr = head.getBoundingClientRect();
+    const fold = head.querySelector('[data-map-action="fold-all"]').getBoundingClientRect();
+    return { moreIn: mr.width > 0 && mr.right <= hr.right + 1 && mr.left >= hr.left, foldIn: fold.right <= hr.right && fold.width > 0, h: Math.round(head.getBoundingClientRect().height), compact: head.classList.contains("is-compact"), tight: head.classList.contains("is-tight"), more: getComputedStyle(more).display !== "none", toCanvas: getComputedStyle(toCanvas).display !== "none", wraps: head.scrollWidth > head.clientWidth + 1 };
+  }`);
+  const wide = await headOf();
+  check("a wide Map has every tool on its one row, and no ⋯", !wide.compact && !wide.tight && !wide.more && wide.toCanvas && wide.h < 50, JSON.stringify(wide));
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 412, height: 900, deviceScaleFactor: 1, mobile: true });
+  await settle(900);
+  const narrow = await headOf();
+  check("on a phone the tools are one row — Leaves to Fold all and ⋯ in sight, the rest folded into ⋯", narrow.compact && narrow.more && narrow.moreIn && narrow.foldIn && !narrow.toCanvas && narrow.h < 50, JSON.stringify(narrow));
+  await snap("map-phone-row.png");
+  await pressAt('#notesMapStage .map-head [data-map-action="more"]');
+  await settle(250);
+  const moreMenu = await page.evaluate(`() => { const p = document.querySelector("#notesMapStage .map-popover"); return p.hidden ? null : { items: [...p.querySelectorAll(".md-menu-item")].map((b) => b.textContent.trim()), caption: p.querySelector(".map-popover-title")?.textContent || "" }; }`);
+  check("...and ⋯ holds them, under the Map's counts", moreMenu && moreMenu.items.includes("To the Canvas") && moreMenu.items.includes("Reset layout") && moreMenu.items.includes("Fit") && /headings/.test(moreMenu.caption), JSON.stringify(moreMenu));
+  await snap("map-phone-more.png");
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
+  await settle(600);
 
   const errs = await page.evaluate(`() => window.__errs`);
   check("no errors on the page", !errs.length, JSON.stringify(errs.slice(0, 4)));

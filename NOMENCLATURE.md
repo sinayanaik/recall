@@ -317,7 +317,13 @@ item's box — with the section's opening (first sentence, first list items, or 
 quote's or callout's words) as its **summary**. A list item that opens with a
 lead ("**Term:** …") is titled with the lead, the rest its summary. Boxes are
 packed by their outlines and never overlap; links and mentions are routed round
-the boxes and drawn over them, their labels where no box is. It is a view of the Notes, not a fifth part: it is
+the boxes and drawn over them, their labels where no box is.
+
+While the Map is the part in focus, the **✎ | 👁** pill in the top bar
+(`#editNotesBtn`, the Notes' own) is the Map's: **reading** (👁) — nothing on
+the Map can be moved, a drag pans, a tap shows — or **arranging** (✎) — boxes
+drag, links are drawn. Kept on each device (`mapPrefs.read`); a touch screen
+starts reading. `paintMapEditPill` / `toggleMapReadMode` in `map-view.js`. It is a view of the Notes, not a fifth part: it is
 drawn again from the Notes every time they change, and nothing is kept in it
 but where boxes were moved to and which were folded.
 

@@ -142,8 +142,8 @@ import { detectStyleProfile, resetStyleProfile, setCanvasTypeChangedHook, trackK
 import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, setSectionStyleSiblings, toggleSectionStyle } from "./ui/style-popover.js?v=__BUILD__";
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
-import { showNotesMap } from "./notes/map-view.js?v=__BUILD__";
-import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
+import { mapOwnsEditPill, paintMapEditPill, showNotesMap, toggleMapReadMode } from "./notes/map-view.js?v=__BUILD__";
+import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setEditPillHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
 import { DOCUMENT_NOTE_HANDLERS, applyDocumentRecordChanges, documentHighlightById, documentHighlightNote, documentHighlights, flashDocumentRegion, initDocumentMarkMenu, repairDocumentHighlightQuads, repairDocumentHighlightText, setDocumentHighlightAdjust, setDocumentHighlightsWrittenHook, setDocumentShapeTextEditor } from "./documents/pdf-highlights.js?v=__BUILD__";
 import { canAdjustDocumentHighlight, startDocumentHighlightAdjust } from "./documents/pdf-highlight-adjust.js?v=__BUILD__";
 import { CANVAS_REF_ID, pdfRegionRefForRecord, pdfRegionRefMarkdown, remapCanvasRefs } from "./documents/pdf-region-embed.js?v=__BUILD__";
@@ -459,6 +459,12 @@ el.editNotesBtn?.addEventListener("focus", preloadLiveEditing);
 el.editNotesBtn?.addEventListener("touchstart", preloadLiveEditing, { passive: true });
 
 el.editNotesBtn?.addEventListener("click", () => {
+  // While the Map is the part in focus, the pill is the Map's: 👁 reads it, ✎
+  // arranges it (src/notes/map-view.js). The Notes' editor is not opened.
+  if (mapOwnsEditPill()) {
+    toggleMapReadMode();
+    return;
+  }
   if (isNotesEditing()) commitNotesEditIfActive();
   else enterNotesEditing(rawOffsetForCurrentNotesScroll());
 });
@@ -2745,6 +2751,8 @@ setHandwritingViewHook(() => enterHandwritingView());
 // The Map (src/notes/map-view.js): painted when its tab is pressed or it is
 // opened beside another part.
 setMapViewHook((options) => showNotesMap(options));
+// ...and the ✎ | 👁 pill, the Map's while it is in focus, repainted with the tabs.
+setEditPillHook(() => paintMapEditPill());
 // ── What a theme change has to redraw ────────────────────────────────────
 //
 // Everything else the theme touches is CSS or markdown that can be rebuilt. Ink
