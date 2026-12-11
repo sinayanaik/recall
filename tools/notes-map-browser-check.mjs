@@ -214,13 +214,13 @@ try {
   // the file's box; Fit then shows the whole of it.
   const readable = await page.evaluate(`() => {
     const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
-    const root = document.querySelector("#notesMapStage .map-node.kind-root")?.getBoundingClientRect();
+    const root = document.querySelector("#notesMapStage .map-node.is-center")?.getBoundingClientRect();
     const scale = Number(getComputedStyle(document.getElementById("notesMapStage")).getPropertyValue("--map-scale"));
     const rootIn = !!root && root.left >= vp.left && root.right <= vp.right && root.top >= vp.top && root.bottom <= vp.bottom;
     return { scale, rootIn };
   }`);
   await snap("map-beside-notes.png");
-  check("the Map opens readable, on the file's box", readable.rootIn && readable.scale >= 0.8 - 1e-6, JSON.stringify(readable));
+  check("the Map opens readable, on its centre", readable.rootIn && readable.scale >= 0.8 - 1e-6, JSON.stringify(readable));
   await page.evaluate(`() => document.querySelector('#notesMapStage [data-map-action="fit"]').click()`);
   await settle(100);
   const fitted = await page.evaluate(`() => {
@@ -243,7 +243,7 @@ try {
     const edit = document.getElementById("notesEdit");
     if (edit && !edit.hidden) {
       const at = window.__recall.api.state.notes.indexOf("# Work");
-      return { visible: Math.abs(edit.selectionStart - at) <= 2, caret: edit.selectionStart, at, picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "" };
+      return { visible: Math.abs(edit.selectionStart - at) <= 2, collapsed: edit.selectionStart === edit.selectionEnd, pill: !document.getElementById("selectionFloat").hidden, caret: edit.selectionStart, at, picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "" };
     }
     const view = document.getElementById("notesView");
     const h = [...view.querySelectorAll("h1")].find((x) => x.textContent.trim() === "Work");
@@ -252,6 +252,7 @@ try {
     return { top: view.scrollTop, visible: Boolean(r && r.top >= vr.top - 2 && r.bottom <= vr.bottom + 2), picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "" };
   }`);
   check("pressing a box scrolls the Notes to its heading, and picks the box", jumped.visible && jumped.picked === "work", JSON.stringify(jumped));
+  check("...with the caret there, nothing selected, and no selection strip", jumped.collapsed !== false && !jumped.pill, JSON.stringify(jumped));
 
   // ── A link drawn by dragging the → handle ──
   const from = await boxAt("Carnot cycle");
@@ -323,9 +324,15 @@ try {
   check("a dragged box's nudge is kept on the file", Array.isArray(dragged) && dragged[0] > 20 && dragged[1] > 10, JSON.stringify(dragged));
 
   // ── To the Canvas ──
+  // A real press: it moves the focus to the Map first (initSplitPartsFocus),
+  // as the reader's own does, and the Canvas then takes the Notes' place.
+  const drawnBefore = await page.evaluate(`() => window.__recall.api.notesMapSnapshot().nodes.length`);
+  const toCanvas = await page.evaluate(`() => { const r = document.querySelector('#notesMapStage [data-map-action="to-canvas"]').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`);
+  await mouse("mouseMoved", toCanvas.x, toCanvas.y);
+  await mouse("mousePressed", toCanvas.x, toCanvas.y, 1);
+  await mouse("mouseReleased", toCanvas.x, toCanvas.y, 0);
   const copied = await page.evaluate(`async () => {
     const { api, settle } = window.__recall;
-    document.querySelector('#notesMapStage [data-map-action="to-canvas"]').click();
     for (let i = 0; i < 100 && !api.documentBlocks().some((b) => String(b.from || "").startsWith("map:")); i += 1) await settle(100);
     await settle(400);
     const blocks = api.documentBlocks().filter((b) => String(b.from || "").startsWith("map:"));
@@ -343,7 +350,80 @@ try {
     const inView = boxes.filter((b) => b.right > vp.left && b.left < vp.right && b.bottom > vp.top && b.top < vp.bottom).length;
     return { boxes: boxes.length, inView, vp: [vp.width, vp.height], transform: document.querySelector("#notesMapStage .map-world").style.transform };
   }`);
-  check("the Map still shows its boxes beside the Canvas", still.boxes > 0 && still.vp[1] > 100 && still.inView > 0, JSON.stringify(still));
+  check("the Map still shows its boxes beside the Canvas", still.boxes === drawnBefore && still.vp[1] > 100 && still.inView > 0, JSON.stringify({ ...still, drawnBefore }));
+  const centred = await page.evaluate(`() => {
+    const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const c = document.querySelector("#notesMapStage .map-node.is-center")?.getBoundingClientRect();
+    return Boolean(c && c.left >= vp.left && c.right <= vp.right && c.top >= vp.top && c.bottom <= vp.bottom);
+  }`);
+  check("...its centre still in view after its pane changed", centred);
+
+  // ── The × on the divider ──
+  const closer = await page.evaluate(`() => {
+    const { api } = window.__recall;
+    const b = document.getElementById("splitCloseBtn");
+    const r = b.getBoundingClientRect();
+    return { shown: !b.hidden && r.width > 0, label: b.getAttribute("aria-label"), focus: api.state.viewMode, beside: api.state.splitPart, x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  }`);
+  check("side by side has a × that names the part it closes", closer.shown && closer.label === "Close Map — keep Canvas", JSON.stringify(closer));
+  await mouse("mouseMoved", closer.x, closer.y);
+  await mouse("mousePressed", closer.x, closer.y, 1);
+  await mouse("mouseReleased", closer.x, closer.y, 0);
+  await settle(500);
+  const closed = await page.evaluate(`() => ({ beside: window.__recall.api.state.splitPart, focus: window.__recall.api.state.viewMode, mapHidden: document.getElementById("notesMapStage").hidden, xHidden: document.getElementById("splitCloseBtn").hidden })`);
+  check("...and pressing it closes that part and keeps the one in focus", closed.beside == null && closed.focus === "handwriting" && closed.mapHidden && closed.xHidden, JSON.stringify(closed));
+
+  // ── Tab words, or their icons ──
+  const tabs = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    const cut = () => [...document.querySelectorAll("#viewModeToggle [data-view-mode]:not([hidden]) .vm-label")].some((l) => getComputedStyle(l).display !== "none" && l.scrollWidth > l.clientWidth + 1);
+    const iconsOnly = () => document.getElementById("viewModeToggle").classList.contains("is-icons-only");
+    const named = () => [...document.querySelectorAll("#viewModeToggle [data-view-mode]:not([hidden])")].every((b) => b.getAttribute("aria-label"));
+    api.setViewMode("notes");
+    await settle(500);
+    api.openSplitPart("map");
+    await settle(700);
+    const split = { cut: cut(), iconsOnly: iconsOnly(), named: named() };
+    api.closeSplitPart?.();
+    await settle(500);
+    return { split, alone: { cut: cut(), iconsOnly: iconsOnly() } };
+  }`);
+  check("no tab word is cut off: the tabs show icons when the words don't fit", !tabs.split.cut && tabs.split.named && !tabs.alone.cut, JSON.stringify(tabs));
+  check("...and their words when they do", !tabs.alone.iconsOnly, JSON.stringify(tabs));
+
+  // ── A Map past what a Canvas page is set up at ──
+  const big = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    let t = "";
+    for (let a = 1; a <= 6; a += 1) {
+      t += "\\n# Part " + a + "\\n\\n";
+      for (let b = 1; b <= 5; b += 1) {
+        t += "## Topic " + a + "." + b + "\\n\\n";
+        for (let c = 1; c <= 6; c += 1) t += "- **What it is:** a fairly long item number " + c + " with words enough to wrap\\n";
+        t += "\\n";
+      }
+    }
+    api.state.notes = t;
+    api.setViewMode("map");
+    await settle(1200);
+    const before = api.documentBlocks().length;
+    document.querySelector('#notesMapStage [data-map-action="to-canvas"]').click();
+    for (let i = 0; i < 120 && api.documentBlocks().length === before; i += 1) await settle(100);
+    await settle(800);
+    const blocks = api.documentBlocks().filter((b) => String(b.from || "").startsWith("map:"));
+    const pages = new Map();
+    blocks.forEach((b) => pages.set(b.page, (pages.get(b.page) || 0) + 1));
+    const page = Math.max(...pages.keys());
+    // The hub, a dot with no words when the Notes open with a heading, is no Block.
+    const drawn = document.querySelectorAll("#notesMapStage .map-node:not(.is-hub-dot)").length;
+    // The page grows once the hand is off it (scheduleCanvasExtentFit), a
+    // moment after the Blocks land.
+    for (let i = 0; i < 80 && !api.state.meta.notebook?.pageBoxes?.[String(page)]; i += 1) await settle(100);
+    const box = api.state.meta.notebook?.pageBoxes?.[String(page)] || null;
+    return { onPage: pages.get(page) || 0, drawn, page, fit: api.notebookPageSetup(page)?.fit, box, mapShown: !document.getElementById("notesMapStage").hidden };
+  }`);
+  const grownTo = big.box ? Math.max(Math.abs(big.box[2] - big.box[0]), Math.abs(big.box[3] - big.box[1])) : 0;
+  check("a Map bigger than a page is set up at goes on a page that grows to hold it", big.onPage === big.drawn && big.fit === "grow" && grownTo > 3370, JSON.stringify({ ...big, grownTo }));
 
   const errs = await page.evaluate(`() => window.__errs`);
   check("no errors on the page", !errs.length, JSON.stringify(errs.slice(0, 4)));

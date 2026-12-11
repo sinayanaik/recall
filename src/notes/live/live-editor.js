@@ -424,6 +424,10 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
       const right = oneLine ? Math.max(a.right, b.right) : content.right;
       return { top, bottom, left, right, width: right - left, height: bottom - top };
     },
+    revealAt: (offset) => {
+      const at = Math.max(0, Math.min(offset, view.state.doc.length));
+      view.dispatch({ effects: EditorView.scrollIntoView(at, { y: "center" }) });
+    },
     caretRect: (offset) => {
       const at = Math.max(0, Math.min(offset, view.state.doc.length));
       const rect = view.coordsAtPos(at) || view.coordsAtPos(at, -1);

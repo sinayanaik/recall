@@ -7,7 +7,8 @@
 //
 //   • every heading is a box under the nearest shallower heading before it (a
 //     skipped level included), setext headings too, and nothing in a code fence;
-//   • a section's summary is the first sentence of its first paragraph;
+//   • a section's summary is its opening: a paragraph's first sentence, a
+//     list's first item or first items, a quote's or callout's words;
 //   • top-level list items, bold terms and highlights are leaves of their
 //     section — not nested items, not a bold word inside an item;
 //   • a [[#…]] link is a line, found by the heading's id, its id without
@@ -42,7 +43,8 @@ function must(label, fn) {
 
 const { buildMapModel, MAP_ROOT_KEY } = model;
 const build = (text, title = "Physics") => buildMapModel(text, { title });
-const keyOf = (m, plain) => m.nodes.find((n) => n.plain === plain)?.key;
+// "(root)" names the box the headings hang from, which has no words of its own.
+const keyOf = (m, plain) => (plain === "(root)" ? MAP_ROOT_KEY : m.nodes.find((n) => n.plain === plain)?.key);
 const node = (m, plain) => m.nodes.find((n) => n.plain === plain);
 const edgesOf = (m, kind) => m.edges.filter((e) => e.kind === kind);
 const pairs = (m, kind) => edgesOf(m, kind).map((e) => `${m.byKey.get(e.from).plain}>${m.byKey.get(e.to).plain}`);
@@ -99,15 +101,47 @@ must("a setext heading is a heading; a # in a code fence is not", () => {
   return JSON.stringify(headings) === JSON.stringify(["Heat", "Entropy", "Deep", "Work", "Setext Title"]) || JSON.stringify(headings);
 });
 
-must("the root is the file's title", () => {
+must("the file's name is not a box: the root has no words, and its summary is the opening", () => {
   const m = build(NOTE);
-  return m.byKey.get(MAP_ROOT_KEY).plain === "Physics" || m.byKey.get(MAP_ROOT_KEY).plain;
+  const root = m.byKey.get(MAP_ROOT_KEY);
+  return (root.plain === "" && root.title === "" && root.summary === "Intro words before any heading." && m.centerKey === MAP_ROOT_KEY) || JSON.stringify([root.plain, root.summary, m.centerKey]);
+});
+
+must("one top heading and nothing before it is the Map's centre", () => {
+  const one = build("# Configuring environment\n\n## Underlay\n\nx\n\n## Overlay\n\ny\n");
+  const two = build("# A\n\n# B\n");
+  const opened = build("Opening words.\n\n# A\n\n## B\n");
+  const got = [one.byKey.get(one.centerKey)?.plain, two.centerKey, opened.centerKey];
+  return JSON.stringify(got) === JSON.stringify(["Configuring environment", MAP_ROOT_KEY, MAP_ROOT_KEY]) || JSON.stringify(got);
 });
 
 must("a summary is the first sentence of the first paragraph", () => {
   const m = build(NOTE);
   return node(m, "Heat").summary === "Heat is energy in transit." && node(m, "Work").summary === "Work is force times distance."
     || JSON.stringify([node(m, "Heat").summary, node(m, "Work").summary]);
+});
+
+must("a section that opens with a list takes its first item, when it is a sentence", () => {
+  const m = build("# Layers\n\n- \"Workspace\" is a ROS term for where you develop with ROS 2. More here.\n- UNDERLAY: the core install\n\nIn ROS 2, underlay and overlay describe layers.\n");
+  return node(m, "Layers").summary === "\"Workspace\" is a ROS term for where you develop with ROS 2." || node(m, "Layers").summary;
+});
+
+must("short items are joined with · ; numbers and nested items too, only the top level", () => {
+  const m = build("# Forms\n\n1. Kinetic energy\n   - moving\n2. Potential energy\n\n3. Thermal energy\n\nAfter.\n");
+  return node(m, "Forms").summary === "Kinetic energy · Potential energy · Thermal energy" || node(m, "Forms").summary;
+});
+
+must("a callout's title, or its words; a quote's words", () => {
+  const a = build("# A\n\n> [!tip] Source it last\n> body words here\n");
+  const b = build("# B\n\n> [!note]\n> The overlay wins over the underlay. Always.\n");
+  const c = build("# C\n\n> A quote that says something long enough.\n");
+  const got = [node(a, "A").summary, node(b, "B").summary, node(c, "C").summary];
+  return JSON.stringify(got) === JSON.stringify(["Source it last", "The overlay wins over the underlay.", "A quote that says something long enough."]) || JSON.stringify(got);
+});
+
+must("link lines, tables and rules are passed over to the words after them", () => {
+  const m = build("# Heat\n\n→ explains [[#Work]]\n\n---\n\n| a | b |\n|---|---|\n\n- → causes [[#Work]]\n\nHeat flows from hot to cold.\n\n# Work\n\nForce.\n");
+  return node(m, "Heat").summary === "Heat flows from hot to cold." || node(m, "Heat").summary;
 });
 
 must("top-level items are leaves; a nested item is not; a trailing link is not the item's words", () => {
@@ -216,7 +250,7 @@ const roundTrip = (text, from, to, label) => {
   const added = edit.addMapLink(text, m, keyOf(m, from), keyOf(m, to), label);
   if (!added) return "addMapLink refused";
   const m2 = build(added.text);
-  const e = edgesOf(m2, "link").find((x) => m2.byKey.get(x.from).plain === from && m2.byKey.get(x.to).plain === to);
+  const e = edgesOf(m2, "link").find((x) => x.from === keyOf(m2, from) && x.to === keyOf(m2, to));
   if (!e) return `no link found again in ${JSON.stringify(added.text)}`;
   if ((e.label || "") !== (label || "")) return `label ${JSON.stringify(e.label)}`;
   const removed = edit.removeMapLink(added.text, e);
@@ -242,8 +276,8 @@ must("a second link from a heading goes on the line under the first", () => {
 must("an item's link goes at the end of the item, and goes away again", () => roundTrip(SIMPLE, "Conduction", "Entropy", "via"));
 must("a term's link goes at the end of its line, and goes away again", () => roundTrip(SIMPLE, "Order", "Work", ""));
 must("a link from a heading with nothing under it", () => roundTrip("# A\n## B\n\nx\n", "A", "B", "has"));
-must("a link from the file itself, with no words before the first heading", () => roundTrip("# A\n\nx\n\n# B\n", "Physics", "B", ""));
-must("a link from the file itself, under its opening words", () => roundTrip("Opening.\n\n# A\n\nx\n", "Physics", "A", "starts"));
+must("a link from the file itself, with no words before the first heading", () => roundTrip("# A\n\nx\n\n# B\n", "(root)", "B", ""));
+must("a link from the file itself, under its opening words", () => roundTrip("Opening.\n\n# A\n\nx\n", "(root)", "A", "starts"));
 must("a link to a leaf", () => roundTrip(SIMPLE, "Work", "Order", "needs"));
 must("a link to the file itself is refused", () => {
   const m = build(SIMPLE);

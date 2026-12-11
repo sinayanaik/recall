@@ -6,8 +6,13 @@
 // (meta.notesMap), so it can never disagree with the text.
 //
 // What becomes a box:
-//   root      the file itself — its title, with whatever comes before the first
-//             heading as its own text
+//   root      what the headings hang from, with whatever comes before the first
+//             heading as its own text. Not the file's name — the Map is the
+//             Notes, and a file's name is usually its top heading again. When
+//             the Notes have ONE top heading and nothing before it, that
+//             heading is the Map's centre (model.centerKey) and the root is
+//             not drawn; otherwise the root is drawn as a small hub, with the
+//             opening sentence before the first heading if there is one.
 //   heading   every heading (ATX "## Title", or setext "Title" over === / ---),
 //             nested under the nearest shallower heading before it
 //   item      a top-level list item in a heading's own text (its first line)
@@ -300,10 +305,11 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     return node;
   };
 
+  // The file's name: only to know [[This file#X]] for a link to this note.
   const rootTitle = String(title || "").trim() || "Notes";
   const root = add({
     key: MAP_ROOT_KEY, kind: MAP_KIND_ROOT, level: 0, parent: null, children: [],
-    title: rootTitle, plain: mapPlainText(rootTitle), summary: "", moreLeaves: 0,
+    title: "", plain: "", summary: "", moreLeaves: 0,
     start: 0, end: 0, ownFrom: 0, ownTo: headings.length ? headings[0].lineIndex : lines.length,
     offset: 0, line: 0, headingIndex: -1, tocId: "", color: ""
   });
@@ -440,31 +446,118 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
   // ── Mentions ──
   edges.push(...mapMentionEdges({ lines, sections, byKey, edges, sectionOfLine }));
 
-  const model = { nodes, edges, byKey, big: nodes.length >= MAP_BIG_NODES, headingCount: headings.length };
+  // The centre: the one top heading, when there is one and nothing before it.
+  const topHeadings = root.children.filter((key) => byKey.get(key)?.kind === MAP_KIND_HEADING);
+  const centerKey = topHeadings.length === 1 && topHeadings.length === root.children.length && !root.summary
+    ? topHeadings[0]
+    : MAP_ROOT_KEY;
+
+  const model = { nodes, edges, byKey, centerKey, big: nodes.length >= MAP_BIG_NODES, headingCount: headings.length };
   return model;
 }
 
-// The first sentence of the first paragraph of a section's own text.
+// A section's summary: its opening, whatever it is written as.
+//   a paragraph        its first sentence
+//   a list             its first item, when that is a sentence (40 characters
+//                      or more); else its first items, " · " between them
+//   a quote / callout  its words, the callout's [!type] marker off
+// Lines that are links (→ … [[#X]]), tables, pictures, maths, rules and code
+// are passed over to what comes after them.
 function mapSummaryOf(lines, from, to) {
-  let i = from;
-  for (; i < to; i += 1) {
+  const isRule = (t) => /^[ \t]*([*_-][ \t]*){3,}$/.test(t);
+  const blockEnd = (i) => {
+    while (i + 1 < to && !mapIsBlank(lines[i + 1]) && !lines[i + 1].fence) i += 1;
+    return i;
+  };
+  for (let i = from; i < to; i += 1) {
     const line = lines[i];
     if (line.fence || mapIsBlank(line)) continue;
     const t = line.text;
-    if (MAP_LIST_RE.test(t) || MAP_ARROW_LINE_RE.test(t) || /^[ \t]*(>|\||<|\$\$|!\[|\[\^)/.test(t) || /^[ \t]{4}/.test(t)
-      || MAP_SETEXT_H1_RE.test(t) || MAP_SETEXT_H2_RE.test(t) || /^[ \t]*([*_-][ \t]*){3,}$/.test(t)) {
-      // Skip past this block to the next blank line.
-      while (i + 1 < to && !mapIsBlank(lines[i + 1]) && !lines[i + 1].fence) i += 1;
+    if (isRule(t) || MAP_ARROW_LINE_RE.test(t) || /^[ \t]*(\||<|\$\$|!\[|\[\^)/.test(t) || /^[ \t]{4}/.test(t)
+      || MAP_SETEXT_H1_RE.test(t) || MAP_SETEXT_H2_RE.test(t)) {
+      i = blockEnd(i);
+      continue;
+    }
+    if (MAP_LIST_RE.test(t)) {
+      const summary = mapListSummary(lines, i, to);
+      if (summary) return summary;
+      i = blockEnd(i);
+      continue;
+    }
+    if (/^[ \t]*>/.test(t)) {
+      const summary = mapQuoteSummary(lines, i, to);
+      if (summary) return summary;
+      i = blockEnd(i);
       continue;
     }
     const parts = [];
-    for (let j = i; j < to && !mapIsBlank(lines[j]) && !lines[j].fence; j += 1) parts.push(lines[j].text);
+    for (let j = i; j < to && !mapIsBlank(lines[j]) && !lines[j].fence && (j === i || !MAP_LIST_RE.test(lines[j].text)); j += 1) parts.push(lines[j].text);
     const plain = mapPlainText(parts.join(" "));
     if (!plain) continue;
-    const sentence = /^(.{20,}?[.!?])(?:\s|$)/.exec(plain);
-    return mapCut(sentence ? sentence[1] : plain, MAP_SUMMARY_MAX);
+    return mapFirstSentence(plain);
   }
   return "";
+}
+
+// A summary's length: its first sentence, cut to MAP_SUMMARY_MAX.
+function mapFirstSentence(plain) {
+  const sentence = /^(.{20,}?[.!?])(?:\s|$)/.exec(plain);
+  return mapCut(sentence ? sentence[1] : plain, MAP_SUMMARY_MAX);
+}
+
+// The summary of a list starting on line `from`: its first item when that is a
+// sentence, or its first items joined. Items at the list's own depth only; a
+// blank line between items does not end the list, anything else does.
+function mapListSummary(lines, from, to) {
+  const items = [];
+  let base = null;
+  for (let j = from; j < to; j += 1) {
+    const line = lines[j];
+    if (line.fence) break;
+    if (mapIsBlank(line)) {
+      let k = j + 1;
+      while (k < to && mapIsBlank(lines[k])) k += 1;
+      if (k >= to || lines[k].fence || !MAP_LIST_RE.test(lines[k].text)) break;
+      continue;
+    }
+    const list = MAP_LIST_RE.exec(line.text);
+    if (!list) {
+      // A continuation line of the item above, at an indent or lazily.
+      if (items.length && base != null) items[items.length - 1] += ` ${line.text.trim()}`;
+      continue;
+    }
+    const indent = list[1].replace(/\t/g, "    ").length;
+    if (base == null) base = indent;
+    if (indent > base) continue;
+    if (indent < base) break;
+    if (MAP_ARROW_LINE_RE.test(line.text)) continue;
+    items.push(list[3].replace(MAP_TASK_RE, "").replace(/\s*(?:→|->|⇒|=>)[^\n]*\[\[[^\n]*$/, ""));
+  }
+  const plains = items.map((item) => mapPlainText(item)).filter(Boolean);
+  if (!plains.length) return "";
+  if (plains[0].length >= 40 || plains.length === 1) return mapFirstSentence(plains[0]);
+  let joined = plains[0];
+  for (let k = 1; k < plains.length && joined.length < MAP_SUMMARY_MAX; k += 1) joined += ` · ${plains[k]}`;
+  return mapCut(joined, MAP_SUMMARY_MAX);
+}
+
+// The summary of a quote or a callout starting on line `from`: its words, the
+// > marks and a callout's [!type] off. A callout's title is its summary when
+// it has one.
+function mapQuoteSummary(lines, from, to) {
+  const parts = [];
+  for (let j = from; j < to && !mapIsBlank(lines[j]) && !lines[j].fence && /^[ \t]*>/.test(lines[j].text); j += 1) {
+    parts.push(lines[j].text.replace(/^([ \t]*>)+[ \t]?/, ""));
+  }
+  if (!parts.length) return "";
+  const callout = /^\[!([^\]\s]+)\][-+]?[ \t]*(.*)$/.exec(parts[0].trim());
+  if (callout) {
+    const title = mapPlainText(callout[2]);
+    if (title) return mapFirstSentence(title);
+    parts.shift();
+  }
+  const plain = mapPlainText(parts.join(" "));
+  return plain ? mapFirstSentence(plain) : "";
 }
 
 // The leaves of a section, in the order they are written: its top-level list

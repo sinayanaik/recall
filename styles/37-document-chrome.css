@@ -43,10 +43,13 @@
 /* The row carried three tabs plus ☰, the pill and ⋯ in 440px. A PDF deck in
    NOTES view carries four tabs plus all three of those, plus the ⇓ that means
    "export what I am looking at" — 560px is where four full labels and four
-   controls stop overlapping. Still `min(…, 100%)`, so a phone gets the phone
-   behaviour below rather than a row wider than the screen. */
+   controls stop overlapping — and 640px since the Notes' row carries a fifth
+   tab, ◇ Map. Still `min(…, 100%)`, so a phone gets the phone behaviour below
+   rather than a row wider than the screen; and where even that does not hold
+   the words, the tabs show their icons alone (src/ui/view-mode.js
+   fitViewTabLabels). */
 .view-mode-row {
-  width: min(560px, 100%);
+  width: min(640px, 100%);
 }
 
 /* ── The glyphs go before the words do ─────────────────────────────────────

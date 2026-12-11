@@ -268,6 +268,7 @@ export const el = {
   // the same renderHighlightsEditor, somewhere you had to leave the paper to
   // reach. One surface, one container.
   splitDivider: document.querySelector("#splitDivider"),
+  splitCloseBtn: document.querySelector("#splitCloseBtn"),
   highlightCycle: document.querySelector("#highlightCycle"),
   highlightCycleBody: document.querySelector("#highlightCycleBody"),
   highlightCycleEmpty: document.querySelector("#highlightCycleEmpty"),

@@ -21,6 +21,7 @@ import { newConnectorBase, newShapeRecord } from "../documents/pdf-shapes.js?v=_
 import { diagramNodes, resolveConnector } from "../documents/pdf-connectors.js?v=__BUILD__";
 import { appendNotebookPages, notebookPageCount, notebookPageSetup, setNotebookPageSetup } from "../documents/notebook.js?v=__BUILD__";
 import { SHEET_SIZE_MAX, sheetBox } from "../documents/canvas-setup.js?v=__BUILD__";
+import { EXTENT_MAX } from "../documents/canvas-extent.js?v=__BUILD__";
 import { scrollToDocumentPage } from "../documents/pdf-view.js?v=__BUILD__";
 import { documentViewOnly } from "../documents/view-only.js?v=__BUILD__";
 import { layoutMap } from "./map-layout.js?v=__BUILD__";
@@ -32,7 +33,9 @@ const MAP_PAGE_EDGE = 36;
 // A box's words as a Block's Markdown.
 function mapBlockMarkdown(node, { summaries }) {
   const title = String(node.title || node.plain || "").replace(/<\/?mark\b[^>]*>/gi, "").trim();
-  if (node.kind === MAP_KIND_ROOT) return `**${title}**`;
+  // The hub: the Notes' opening sentence, or nothing (a dot on the Map, and
+  // no Block here) — never the file's name.
+  if (node.kind === MAP_KIND_ROOT) return summaries && node.summary ? `*${node.summary.replace(/\*/g, "")}*` : "";
   if (node.kind === MAP_KIND_HEADING) {
     const head = `**${title}**`;
     // One line break: the Notes run with breaks on, so it is a new line, not a
@@ -51,6 +54,20 @@ function mapBlockStyle(node, base) {
     style.valign = "middle";
   }
   return Object.keys(style).length ? style : null;
+}
+
+// What is said when the Map is past the largest a Canvas page can reach.
+export function mapTooBigMessage() {
+  return "The Map is bigger than a Canvas page can reach — fold some branches or turn Leaves off, then try again";
+}
+
+// Whether the Map, at the sizes it is drawn at on screen, would be past the
+// largest a Canvas page can reach — asked BEFORE the Canvas is brought up, so
+// a Map too big for it does not leave the reader on an empty Canvas.
+export function mapTooBigForCanvas(bounds) {
+  if (!bounds) return false;
+  return bounds.maxX - bounds.minX + MAP_PAGE_EDGE * 2 > EXTENT_MAX
+    || bounds.maxY - bounds.minY + MAP_PAGE_EDGE * 2 > EXTENT_MAX;
 }
 
 // Whether Canvas page `page` has nothing on it.
@@ -76,37 +93,47 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
     return null;
   }
 
-  // The Blocks, measured as the Canvas will draw them.
+  // The Blocks, measured as the Canvas will draw them. A box with no words
+  // (the hub when the Notes open with a heading) is laid out as the small dot
+  // it is on the Map, and is no Block.
   const lastPage = Math.max(1, notebookPageCount());
   const base = latestCanvasBlockStyle();
-  const items = keys.map((key) => ({ kind: "text", md: mapBlockMarkdown(model.byKey.get(key), { summaries: showSummaries }) }));
+  const mdOf = new Map(keys.map((key) => [key, mapBlockMarkdown(model.byKey.get(key), { summaries: showSummaries })]));
+  const blockKeys = keys.filter((key) => mdOf.get(key));
+  const items = blockKeys.map((key) => ({ kind: "text", md: mdOf.get(key) }));
   const measured = await measureCanvasItems(items, { page: lastPage, base });
   const sizes = new Map();
-  keys.forEach((key, i) => {
+  keys.forEach((key) => sizes.set(key, { w: 16, h: 16 }));
+  blockKeys.forEach((key, i) => {
     const entry = measured.sized[i];
     sizes.set(key, { w: Math.max(40, Math.round(entry?.w || 120)), h: Math.max(18, Math.round(entry?.h || 28)) });
   });
   const shown = new Set(keys);
-  const { pos, bounds } = layoutMap(model, sizes, { visible: (key) => shown.has(key), offsets });
+  const { pos, bounds } = layoutMap(model, sizes, { visible: (key) => shown.has(key), offsets, rootKey: model.centerKey });
   const width = Math.ceil(bounds.maxX - bounds.minX + MAP_PAGE_EDGE * 2);
   const height = Math.ceil(bounds.maxY - bounds.minY + MAP_PAGE_EDGE * 2);
-  if (width > SHEET_SIZE_MAX || height > SHEET_SIZE_MAX) {
-    showToast("The Map is bigger than a Canvas page can be — fold some branches or turn Leaves off, then try again", "info");
+  if (width > EXTENT_MAX || height > EXTENT_MAX) {
+    showToast(mapTooBigMessage(), "info");
     return null;
   }
 
   // The page: the Canvas's only page if nothing is on it yet, else a new one
-  // at the end; set up to the Map's size, as large as one of its own.
+  // at the end; set up to the Map's size, as large as one of its own. A page is
+  // set up at most SHEET_SIZE_MAX across; a bigger Map goes on a page that
+  // grows as needed (src/documents/canvas-extent.js), which reaches as far as
+  // the Blocks put on it, up to EXTENT_MAX.
   let page = lastPage;
   if (!(lastPage === 1 && mapPageIsEmpty(1))) {
     if (!(await appendNotebookPages(1))) return null;
     page = lastPage + 1;
   }
   const setup = notebookPageSetup(page) || {};
-  const wantW = Math.max(width, Number(setup.w) || 0);
-  const wantH = Math.max(height, Number(setup.h) || 0);
-  if (wantW !== Number(setup.w) || wantH !== Number(setup.h)) {
-    await setNotebookPageSetup({ ...setup, w: wantW, h: wantH, fit: "set" }, { page });
+  const grows = width > SHEET_SIZE_MAX || height > SHEET_SIZE_MAX;
+  const wantW = Math.min(SHEET_SIZE_MAX, Math.max(width, Number(setup.w) || 0));
+  const wantH = Math.min(SHEET_SIZE_MAX, Math.max(height, Number(setup.h) || 0));
+  const wantFit = grows ? "grow" : "set";
+  if (wantW !== Number(setup.w) || wantH !== Number(setup.h) || (setup.fit || "grow") !== wantFit) {
+    await setNotebookPageSetup({ ...setup, w: wantW, h: wantH, fit: wantFit }, { page });
   }
   if (!(await waitForCanvasLive(page))) {
     showToast("Could not open the Canvas's new page", "error");
@@ -117,7 +144,7 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
   const top = y1 - MAP_PAGE_EDGE - Math.max(0, (wantH - height) / 2);
 
   const ids = new Map();
-  const blocks = keys.map((key, i) => {
+  const blocks = blockKeys.map((key, i) => {
     const node = model.byKey.get(key);
     const p = pos.get(key);
     const entry = measured.sized[i];
