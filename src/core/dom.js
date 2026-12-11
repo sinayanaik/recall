@@ -216,6 +216,7 @@ export const el = {
   splitPartsMenu: document.querySelector("#splitPartsMenu"),
   readingRailSplitBtn: document.querySelector("#readingRailSplitBtn"),
   notesStage: document.querySelector("#notesStage"),
+  notesMapStage: document.querySelector("#notesMapStage"),
   notesView: document.querySelector("#notesView"),
   notesTocBtn: document.querySelector("#notesTocBtn"),
   notesTocDrawer: document.querySelector("#notesTocDrawer"),

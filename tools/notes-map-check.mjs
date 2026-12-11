@@ -1,0 +1,359 @@
+// The Map — the Notes drawn as boxes and lines. Pure Node, no browser; the
+// app itself is tools/notes-map-browser-check.mjs.
+//
+//   node tools/notes-map-check.mjs
+//
+// What has to hold:
+//
+//   • every heading is a box under the nearest shallower heading before it (a
+//     skipped level included), setext headings too, and nothing in a code fence;
+//   • a section's summary is the first sentence of its first paragraph;
+//   • top-level list items, bold terms and highlights are leaves of their
+//     section — not nested items, not a bold word inside an item;
+//   • a [[#…]] link is a line, found by the heading's id, its id without
+//     "toc-", or its words, and by a leaf's words; from the item on its line or
+//     else its section; labelled by the words after an arrow;
+//   • a mention is a heading's title in another section's text, not between a
+//     section and its ancestors, not where a link joins them already, capped;
+//   • keys stay put when the words around a heading change;
+//   • a link added from the Map is a [[#…]] link where the model finds it again,
+//     and taking it away gives back the text it was added to;
+//   • the layout overlaps no two boxes, keeps the sides even, and a nudge moves
+//     a whole branch.
+
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const model = await import(pathToFileURL(path.join(ROOT, "src/notes/map-model.js")).href);
+const edit = await import(pathToFileURL(path.join(ROOT, "src/notes/map-edit.js")).href);
+const layout = await import(pathToFileURL(path.join(ROOT, "src/notes/map-layout.js")).href);
+
+let failures = 0;
+let ran = 0;
+function must(label, fn) {
+  ran += 1;
+  let result;
+  try { result = fn(); } catch (error) { result = String(error?.stack || error); }
+  const ok = result === true;
+  if (!ok) failures += 1;
+  console.log(`  ${ok ? "ok  " : "FAIL"}  ${label}${ok ? "" : `  ${typeof result === "string" ? result : JSON.stringify(result)}`}`);
+}
+
+const { buildMapModel, MAP_ROOT_KEY } = model;
+const build = (text, title = "Physics") => buildMapModel(text, { title });
+const keyOf = (m, plain) => m.nodes.find((n) => n.plain === plain)?.key;
+const node = (m, plain) => m.nodes.find((n) => n.plain === plain);
+const edgesOf = (m, kind) => m.edges.filter((e) => e.kind === kind);
+const pairs = (m, kind) => edgesOf(m, kind).map((e) => `${m.byKey.get(e.from).plain}>${m.byKey.get(e.to).plain}`);
+
+const NOTE = `Intro words before any heading.
+
+# Heat
+
+Heat is energy in transit. It flows from hot to cold.
+
+- Conduction
+- Convection
+  - nested, not a leaf
+- Radiation → see [[#Entropy]]
+
+## Entropy
+
+**Entropy** measures disorder. Also <mark data-color="yellow">second law</mark> here.
+
+→ causes [[#Work]]
+
+#### Deep
+
+Skipped a level.
+
+# Work
+
+Work is force times distance. Heat engines turn Heat into Work.
+
+\`\`\`
+# not a heading
+[[#Heat]]
+\`\`\`
+
+Setext Title
+------------
+
+Under the setext one.
+`;
+
+must("headings nest under the nearest shallower one, a skipped level too", () => {
+  const m = build(NOTE);
+  const heat = node(m, "Heat");
+  const entropy = node(m, "Entropy");
+  const deep = node(m, "Deep");
+  const work = node(m, "Work");
+  return heat.parent === MAP_ROOT_KEY && entropy.parent === heat.key && deep.parent === entropy.key && work.parent === MAP_ROOT_KEY
+    || JSON.stringify([heat.parent, entropy.parent, deep.parent, work.parent]);
+});
+
+must("a setext heading is a heading; a # in a code fence is not", () => {
+  const m = build(NOTE);
+  const headings = m.nodes.filter((n) => n.kind === "heading").map((n) => n.plain);
+  return JSON.stringify(headings) === JSON.stringify(["Heat", "Entropy", "Deep", "Work", "Setext Title"]) || JSON.stringify(headings);
+});
+
+must("the root is the file's title", () => {
+  const m = build(NOTE);
+  return m.byKey.get(MAP_ROOT_KEY).plain === "Physics" || m.byKey.get(MAP_ROOT_KEY).plain;
+});
+
+must("a summary is the first sentence of the first paragraph", () => {
+  const m = build(NOTE);
+  return node(m, "Heat").summary === "Heat is energy in transit." && node(m, "Work").summary === "Work is force times distance."
+    || JSON.stringify([node(m, "Heat").summary, node(m, "Work").summary]);
+});
+
+must("top-level items are leaves; a nested item is not; a trailing link is not the item's words", () => {
+  const m = build(NOTE);
+  const heat = node(m, "Heat");
+  const items = heat.children.map((k) => m.byKey.get(k)).filter((n) => n.kind === "item").map((n) => n.plain);
+  return JSON.stringify(items) === JSON.stringify(["Conduction", "Convection", "Radiation"]) || JSON.stringify(items);
+});
+
+must("bold terms and highlights are leaves of their section, in order", () => {
+  const m = build(NOTE);
+  const entropy = node(m, "Entropy");
+  const leaves = entropy.children.map((k) => m.byKey.get(k)).filter((n) => n.kind !== "heading").map((n) => `${n.kind}:${n.plain}`);
+  return JSON.stringify(leaves) === JSON.stringify(["term:Entropy", "mark:second law"]) || JSON.stringify(leaves);
+});
+
+must("a highlight keeps its colour", () => {
+  const m = build(NOTE);
+  return m.nodes.find((n) => n.kind === "mark").color === "yellow" || m.nodes.find((n) => n.kind === "mark").color;
+});
+
+must("a link from an item's line starts at the item", () => {
+  const m = build(NOTE);
+  return pairs(m, "link").includes("Radiation>Entropy") || JSON.stringify(pairs(m, "link"));
+});
+
+must("a → line's link starts at its section, labelled by the words after the arrow", () => {
+  const m = build(NOTE);
+  const e = edgesOf(m, "link").find((x) => m.byKey.get(x.from).plain === "Entropy" && m.byKey.get(x.to).plain === "Work");
+  return Boolean(e) && e.label === "causes" && m.byKey.get(e.from).kind === "heading" || JSON.stringify(edgesOf(m, "link"));
+});
+
+must("a link in a code fence is no line", () => {
+  const m = build(NOTE);
+  return !pairs(m, "link").some((p) => p.endsWith(">Heat")) || JSON.stringify(pairs(m, "link"));
+});
+
+must("a link finds its heading by id, by id without toc-, and by words (any case)", () => {
+  const text = "# Alpha Beta\n\n[[#toc-gamma]] [[#gamma]] [[#GAMMA]]\n\n# Gamma\n\nx\n";
+  const m = build(text);
+  const links = edgesOf(m, "link");
+  return links.length === 1 && (links[0].more || []).length === 2 && m.byKey.get(links[0].to).plain === "Gamma" || JSON.stringify(links);
+});
+
+must("[[This file#Part]] is this note; [[Other#Part]] is not", () => {
+  const text = "# One\n\n[[Physics#Two]] and [[Chemistry#Two]]\n\n# Two\n";
+  const m = build(text);
+  return edgesOf(m, "link").length === 1 || JSON.stringify(edgesOf(m, "link"));
+});
+
+must("a link to a leaf's words reaches the leaf", () => {
+  const text = "# One\n\n**Entropy** is here.\n\n# Two\n\n→ uses [[#Entropy]]\n";
+  const m = build(text);
+  const e = edgesOf(m, "link")[0];
+  return e && m.byKey.get(e.to).kind === "term" && e.label === "uses" || JSON.stringify(edgesOf(m, "link"));
+});
+
+must("a mention is a title in another section's words", () => {
+  const m = build(NOTE);
+  return pairs(m, "mention").some((p) => p === "Work>Heat") || JSON.stringify(pairs(m, "mention"));
+});
+
+must("no mention between a section and its ancestor, nor where a link joins them", () => {
+  const text = "# Energy\n\n## Kinetic\n\nKinetic energy is a kind of Energy.\n\n## Potential\n\nNot like Kinetic. → vs [[#Kinetic]]\n";
+  const m = build(text);
+  const p = pairs(m, "mention");
+  return !p.includes("Kinetic>Energy") && !p.some((x) => x.includes("Potential") && x.includes("Kinetic")) || JSON.stringify(p);
+});
+
+must("a title every note has is never a mention", () => {
+  const text = "# Summary\n\n# Heat\n\nSee the summary.\n";
+  return edgesOf(build(text), "mention").length === 0 || JSON.stringify(edgesOf(build(text), "mention"));
+});
+
+must("mentions from one section are capped", () => {
+  const titles = Array.from({ length: 12 }, (_, i) => `Topic${String.fromCharCode(65 + i)}`);
+  const text = `# Hub\n\n${titles.join(" and ")}.\n\n${titles.map((t) => `# ${t}\n\nx\n`).join("\n")}`;
+  const m = build(text);
+  const fromHub = edgesOf(m, "mention").filter((e) => m.byKey.get(e.from).plain === "Hub");
+  return fromHub.length === model.MAP_MENTION_CAP_PER_SECTION || fromHub.length;
+});
+
+must("keys stay put when the words around a heading change", () => {
+  const a = build(NOTE);
+  const b = build(NOTE.replace("Heat is energy in transit.", "Heat is energy moving, always."));
+  return keyOf(a, "Entropy") === keyOf(b, "Entropy") && keyOf(a, "Radiation") === keyOf(b, "Radiation") || "keys moved";
+});
+
+must("a note with no headings is the root and its leaves", () => {
+  const m = build("- one\n- two\n\nSome **bold** words.\n");
+  const kinds = m.nodes.map((n) => n.kind).join(",");
+  return kinds === "root,item,item,term" || kinds;
+});
+
+must("leaves past the per-section cap are counted, not drawn", () => {
+  const items = Array.from({ length: 20 }, (_, i) => `- item ${i}`).join("\n");
+  const m = build(`# A\n\n${items}\n`);
+  const a = node(m, "A");
+  return a.children.length === model.MAP_LEAVES_PER_SECTION && a.moreLeaves === 8 || JSON.stringify([a.children.length, a.moreLeaves]);
+});
+
+// ── Linking from the Map ──
+
+const roundTrip = (text, from, to, label) => {
+  const m = build(text);
+  const added = edit.addMapLink(text, m, keyOf(m, from), keyOf(m, to), label);
+  if (!added) return "addMapLink refused";
+  const m2 = build(added.text);
+  const e = edgesOf(m2, "link").find((x) => m2.byKey.get(x.from).plain === from && m2.byKey.get(x.to).plain === to);
+  if (!e) return `no link found again in ${JSON.stringify(added.text)}`;
+  if ((e.label || "") !== (label || "")) return `label ${JSON.stringify(e.label)}`;
+  const removed = edit.removeMapLink(added.text, e);
+  if (removed !== text) return `not given back: ${JSON.stringify(removed)} vs ${JSON.stringify(text)}`;
+  return true;
+};
+
+const SIMPLE = "# Heat\n\nHeat flows.\n\n- Conduction\n- Convection\n\n## Entropy\n\nSome **Order** here.\n\n# Work\n\nForce.\n";
+
+must("a heading's link is a → line at the end of its own text, and goes away again", () => roundTrip(SIMPLE, "Work", "Heat", "drives"));
+must("a link from a heading with sub-headings sits before the first of them", () => {
+  const m = build(SIMPLE);
+  const added = edit.addMapLink(SIMPLE, m, keyOf(m, "Heat"), keyOf(m, "Work"), "");
+  return added.text.indexOf("→ [[#Work]]") < added.text.indexOf("## Entropy") && added.text.includes("- Convection\n\n→ [[#Work]]\n\n## Entropy") || JSON.stringify(added.text);
+});
+must("a second link from a heading goes on the line under the first", () => {
+  const m = build(SIMPLE);
+  const one = edit.addMapLink(SIMPLE, m, keyOf(m, "Work"), keyOf(m, "Heat"), "a");
+  const m2 = build(one.text);
+  const two = edit.addMapLink(one.text, m2, keyOf(m2, "Work"), keyOf(m2, "Entropy"), "b");
+  return two.text.endsWith("Force.\n\n→ a [[#Heat]]\n→ b [[#Entropy]]\n") || JSON.stringify(two.text);
+});
+must("an item's link goes at the end of the item, and goes away again", () => roundTrip(SIMPLE, "Conduction", "Entropy", "via"));
+must("a term's link goes at the end of its line, and goes away again", () => roundTrip(SIMPLE, "Order", "Work", ""));
+must("a link from a heading with nothing under it", () => roundTrip("# A\n## B\n\nx\n", "A", "B", "has"));
+must("a link from the file itself, with no words before the first heading", () => roundTrip("# A\n\nx\n\n# B\n", "Physics", "B", ""));
+must("a link from the file itself, under its opening words", () => roundTrip("Opening.\n\n# A\n\nx\n", "Physics", "A", "starts"));
+must("a link to a leaf", () => roundTrip(SIMPLE, "Work", "Order", "needs"));
+must("a link to the file itself is refused", () => {
+  const m = build(SIMPLE);
+  return edit.addMapLink(SIMPLE, m, keyOf(m, "Work"), MAP_ROOT_KEY) === null;
+});
+must("a label with brackets or pipes is cleaned", () => {
+  const m = build(SIMPLE);
+  const added = edit.addMapLink(SIMPLE, m, keyOf(m, "Work"), keyOf(m, "Heat"), "a [b] | c");
+  return added.text.includes("→ a b c [[#Heat]]") || JSON.stringify(added.text);
+});
+must("relabelling changes only the words between the arrow and the link", () => {
+  const m = build(SIMPLE);
+  const added = edit.addMapLink(SIMPLE, m, keyOf(m, "Work"), keyOf(m, "Heat"), "drives");
+  const m2 = build(added.text);
+  const e = edgesOf(m2, "link")[0];
+  const next = edit.relabelMapLink(added.text, e, "powers");
+  return next.includes("→ powers [[#Heat]]") && !next.includes("drives") || JSON.stringify(next);
+});
+must("removing a link in prose keeps the prose", () => {
+  const text = "# A\n\nSee [[#B]] for more.\n\n# B\n";
+  const m = build(text);
+  const e = edgesOf(m, "link")[0];
+  return edit.removeMapLink(text, e) === "# A\n\nSee for more.\n\n# B\n" || JSON.stringify(edit.removeMapLink(text, e));
+});
+
+// ── Layout ──
+
+const sizesFor = (m, w = 100, h = 30) => new Map(m.nodes.map((n) => [n.key, { w, h }]));
+const overlaps = (pos) => {
+  const list = [...pos.entries()];
+  for (let i = 0; i < list.length; i += 1) {
+    for (let j = i + 1; j < list.length; j += 1) {
+      const a = list[i][1];
+      const b = list[j][1];
+      if (a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h) return `${list[i][0]} overlaps ${list[j][0]}`;
+    }
+  }
+  return null;
+};
+
+const BIG = Array.from({ length: 6 }, (_, i) => `# Part ${i}\n\n${Array.from({ length: i + 1 }, (_, j) => `## Sub ${i}.${j}\n\n- a${i}${j}\n- b${i}${j}\n`).join("\n")}`).join("\n");
+
+must("no two boxes overlap", () => {
+  const m = build(BIG);
+  const { pos } = layout.layoutMap(m, sizesFor(m));
+  return pos.size === m.nodes.length && !overlaps(pos) || overlaps(pos) || pos.size;
+});
+
+must("boxes of different sizes do not overlap either", () => {
+  const m = build(BIG + NOTE);
+  const sizes = new Map(m.nodes.map((n, i) => [n.key, { w: 60 + (i * 37) % 140, h: 20 + (i * 13) % 50 }]));
+  return !overlaps(layout.layoutMap(m, sizes).pos) || overlaps(layout.layoutMap(m, sizes).pos);
+});
+
+must("branches go both sides, the root in the middle", () => {
+  const m = build(BIG);
+  const { pos } = layout.layoutMap(m, sizesFor(m));
+  const sides = new Set(m.byKey.get(MAP_ROOT_KEY).children.map((k) => pos.get(k).side));
+  const root = pos.get(MAP_ROOT_KEY);
+  return sides.has(1) && sides.has(-1) && root.x === -50 && root.y === -15 || JSON.stringify([...sides, root]);
+});
+
+must("children sit outward of their parent", () => {
+  const m = build(BIG);
+  const { pos } = layout.layoutMap(m, sizesFor(m));
+  return m.nodes.every((n) => {
+    if (!n.parent || n.parent === MAP_ROOT_KEY) return true;
+    const p = pos.get(n.parent);
+    const c = pos.get(n.key);
+    return c.side === 1 ? c.x > p.x + p.w : c.x + c.w < p.x;
+  }) || "a child on the wrong side";
+});
+
+must("a nudge moves the box and its branch, and nothing else", () => {
+  const m = build(BIG);
+  const plain = layout.layoutMap(m, sizesFor(m)).pos;
+  const key = keyOf(m, "Part 2");
+  const moved = layout.layoutMap(m, sizesFor(m), { offsets: { [key]: [40, -25] } }).pos;
+  const branch = new Set(model.mapSubtreeKeys(m, key));
+  return [...plain.keys()].every((k) => {
+    const a = plain.get(k);
+    const b = moved.get(k);
+    return branch.has(k) ? b.x === a.x + 40 && b.y === a.y - 25 : b.x === a.x && b.y === a.y;
+  }) || "the nudge moved the wrong boxes";
+});
+
+must("a folded branch takes no room", () => {
+  const m = build(BIG);
+  const folded = new Set(model.mapSubtreeKeys(m, keyOf(m, "Part 5")).slice(1));
+  const { pos } = layout.layoutMap(m, sizesFor(m), { visible: (k) => !folded.has(k) });
+  return pos.size === m.nodes.length - folded.size && !overlaps(pos) || pos.size;
+});
+
+must("the same input lays out the same", () => {
+  const m = build(BIG);
+  const a = JSON.stringify([...layout.layoutMap(m, sizesFor(m)).pos]);
+  const b = JSON.stringify([...layout.layoutMap(m, sizesFor(m)).pos]);
+  return a === b;
+});
+
+must("a cross line leaves and reaches the boxes' edges", () => {
+  const a = { x: 0, y: 0, w: 100, h: 40 };
+  const b = { x: 300, y: 200, w: 80, h: 30 };
+  const { d, mid } = layout.crossPath(a, b);
+  const nums = d.match(/-?\d+(\.\d+)?/g).map(Number);
+  const [x1, y1] = nums;
+  const [x2, y2] = nums.slice(-2);
+  const onEdge = (box, x, y) => (Math.abs(x - box.x) < 0.2 || Math.abs(x - box.x - box.w) < 0.2 || Math.abs(y - box.y) < 0.2 || Math.abs(y - box.y - box.h) < 0.2);
+  return onEdge(a, x1, y1) && onEdge(b, x2, y2) && Array.isArray(mid) || d;
+});
+
+console.log(`CHECK: ${ran} checks · ${failures} failed`);
+process.exit(failures ? 1 : 0);

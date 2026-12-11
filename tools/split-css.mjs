@@ -65,6 +65,9 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b5-notes-map.css":
+    "The Map (src/notes/map-view.js): the Notes as boxes and lines — its " +
+    "stage, its tools, the boxes, the lines and the label a link is given.",
   "b4-mermaid-builder.css":
     "Mermaid diagram… (src/notes/mermaid-builder.js): the form /mermaid opens " +
     "— the kind of diagram, how many boxes, which way it runs — with the " +

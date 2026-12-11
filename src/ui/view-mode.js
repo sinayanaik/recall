@@ -31,7 +31,7 @@ import { measureChromeHeights } from "./chrome.js?v=__BUILD__";
 import { DOC_SLOT_DOC, DOC_SLOT_NOTEBOOK } from "../documents/doc-slot.js?v=__BUILD__";
 import { documentStages } from "../documents/doc-scrollers.js?v=__BUILD__";
 import { canvasExportSelection } from "../documents/canvas-pages-panel.js?v=__BUILD__";
-import { SPLIT_PART_MODES, documentPartInFocus, isDocumentPartMode, isNotesShown } from "./split-parts.js?v=__BUILD__";
+import { SPLIT_PART_MODES, documentPartInFocus, isDocumentPartMode, isNotesShown, isPartShown } from "./split-parts.js?v=__BUILD__";
 import { SPLIT_STACK_QUERY, applySplitRatio, readSplitRatio, releaseSplitLayout, scheduleSplitRelayout, setSplitLayoutOwner, splitStacked } from "./split-layout.js?v=__BUILD__";
 
 // `options.deferRender` yields one frame between flipping the toggle's own
@@ -73,6 +73,15 @@ let handwritingViewHook = null;
 
 export function setHandwritingViewHook(fn) {
   handwritingViewHook = typeof fn === "function" ? fn : null;
+}
+
+// The Map's paint (src/notes/map-view.js), registered by src/main.js. A hook
+// for the reason the one above is: the Map reaches the Notes, the Canvas and
+// this module, and importing it here would close a circle through all three.
+let mapViewHook = null;
+
+export function setMapViewHook(fn) {
+  mapViewHook = typeof fn === "function" ? fn : null;
 }
 
 // Anything a leaving view has open and unsaved. A block being typed into on the
@@ -151,6 +160,7 @@ export function setViewMode(mode, options = {}) {
   // and not a panel: there is one surface, one render loop, one zoom and one
   // coordinate system, and the tab chooses which paper is in it.
   const next = mode === "notes" ? "notes"
+    : mode === "map" ? (hasActiveDeck() ? "map" : "cards")
     : mode === "document" ? (hasActiveDeck() ? "document" : "cards")
       : mode === "handwriting" ? (hasActiveDeck() ? "handwriting" : "cards")
         : "cards";
@@ -307,6 +317,7 @@ export function setViewMode(mode, options = {}) {
 // are not [hidden] and which column styles/99-split-parts.css gives each.
 function applyPartStages() {
   const notesShown = isNotesShown();
+  const mapShown = isPartShown("map");
   const documentPart = documentPartInFocus();
   const documentShown = Boolean(documentPart);
   const leavingDocument = Boolean(el.documentStage && !el.documentStage.hidden) && !documentShown;
@@ -314,8 +325,9 @@ function applyPartStages() {
   // give way to a full-height stage. Document wants it most of all — a page of a
   // paper needs every pixel of height the chrome is not using. Side by side
   // with the cards, styles/99-split-parts.css gives the cards their rows back.
-  quizPanel?.classList.toggle("notes-mode", notesShown || documentShown);
+  quizPanel?.classList.toggle("notes-mode", notesShown || mapShown || documentShown);
   el.notesStage.hidden = !notesShown;
+  if (el.notesMapStage) el.notesMapStage.hidden = !mapShown;
   if (leavingDocument) keepDocumentStageLaidOut(el.documentStage);
   if (el.documentStage) el.documentStage.hidden = !documentShown;
   // Which of the deck's two documents is on the stage, published for CSS: the
@@ -440,6 +452,8 @@ function paintPart(mode, options = {}, changed = true) {
     // Returned, for openDocumentBeside, which waits for the paper it opens.
     if (mode === "handwriting") return handwritingViewHook?.();
     return openDocumentView({ slot: DOC_SLOT_DOC });
+  } else if (mode === "map") {
+    return mapViewHook?.({ keepPlace: Boolean(options.keepPlace) });
   } else if (changed) {
     showCard();
   }
@@ -504,6 +518,7 @@ export function splitPartChoices() {
 // column; the deck is the tallest of them and as wide as the column.
 function splitPaneElement(mode) {
   if (mode === "notes") return el.notesStage;
+  if (mode === "map") return el.notesMapStage;
   if (mode === "cards") return el.deck;
   return documentStageShowing(mode);
 }
@@ -566,6 +581,11 @@ export function openSplitPart(mode) {
     // focus stays alone on its stage before anything takes the column.
     if (isDualDocumentOpen()) closeDocumentBeside(paperSlotOf(state.viewMode));
     flushReadingPositionSave();
+    // The new part takes the column of the one it replaces. The part beside is
+    // in the LEFT column whenever the focus has moved over to the right one
+    // (focusPart), and naming the part that left as the left column gave the
+    // new one no column at all: a pane zero rows tall.
+    if (splitLeftPart === replacing) splitLeftPart = mode;
   } else {
     splitLeftPart = state.viewMode;
     partsSplitDeckKey = currentSplitDeckKey();
@@ -647,6 +667,8 @@ function splitPartAt(target) {
       if (target.closest(".deck, .controls, .deck-utility-actions, .replay-actions, .progress-track")) return mode;
     } else if (mode === "notes") {
       if (el.notesStage?.contains(target)) return mode;
+    } else if (mode === "map") {
+      if (el.notesMapStage?.contains(target)) return mode;
     } else if (documentStageShowing(mode)?.contains(target)) {
       return mode;
     }
@@ -697,7 +719,7 @@ export function swapSplitSides() {
 // the same name. Rebuilt from the file and the parts on screen each time it
 // opens, like the export menu beside it, so there is one menu in the DOM and
 // no row in it for a part this file does not have.
-const SPLIT_PART_LABELS = { cards: "Cards", notes: "Notes", document: "PDFs", handwriting: "Canvas" };
+const SPLIT_PART_LABELS = { cards: "Cards", notes: "Notes", map: "Map", document: "PDFs", handwriting: "Canvas" };
 
 export function paintSplitPartsMenu(menu = el.splitPartsMenu) {
   if (!menu) return;
@@ -868,7 +890,8 @@ const VIEW_EXPORT_MENUS = {
 export function paintViewExportMenu() {
   const menu = el.viewExportMenu;
   if (!menu) return;
-  const spec = VIEW_EXPORT_MENUS[state.viewMode] || VIEW_EXPORT_MENUS.cards;
+  // The Map is a view of the Notes: ⇓ on it exports the Notes.
+  const spec = VIEW_EXPORT_MENUS[state.viewMode === "map" ? "notes" : state.viewMode] || VIEW_EXPORT_MENUS.cards;
   menu.innerHTML = "";
   const head = document.createElement("div");
   head.className = "md-menu-head";

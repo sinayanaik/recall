@@ -1,0 +1,360 @@
+// The Map (src/notes/map-view.js), in the app: the Notes drawn as boxes and
+// lines, beside the Notes; a box pressed takes the Notes there; a link drawn
+// by dragging a box's → handle onto another is a [[#…]] link in the Notes, and
+// Ctrl+Z takes it back; the Map follows the Notes as they change; a fold and a
+// dragged box are kept on the file; To the Canvas copies it as Blocks and
+// connectors. The model and the layout alone are tools/notes-map-check.mjs.
+//
+//   node tools/notes-map-browser-check.mjs
+//   MAP_SHOTS=<dir> node tools/notes-map-browser-check.mjs   (pictures)
+
+import { spawn } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { findChrome, launchChrome, connect, openPage } from "./cdp.mjs";
+import { pdfjsSources, servePdfjsFromDisk } from "./pdfjs-source.mjs";
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const WATCHDOG_MS = 180000;
+
+function serveOn(dir) {
+  return new Promise((resolve, reject) => {
+    const proc = spawn(process.execPath, [path.join(ROOT, "tools/static-server.mjs"), dir, "0"],
+      { stdio: ["ignore", "pipe", "ignore"] });
+    let buf = "";
+    proc.stdout.on("data", (chunk) => {
+      buf += chunk;
+      const nl = buf.indexOf("\n");
+      if (nl === -1) return;
+      resolve({ proc, base: `http://127.0.0.1:${buf.slice(0, nl).trim()}` });
+    });
+    proc.on("error", reject);
+    setTimeout(() => reject(new Error("static server did not start")), 10000);
+  });
+}
+
+const NOTES = `Thermodynamics is the study of energy and how it moves.
+
+# Energy
+
+Energy is the capacity to do work. It comes in many forms.
+
+- Kinetic energy
+- Potential energy
+- Thermal energy
+
+## Conservation
+
+**First law**: energy is neither made nor destroyed.
+
+→ explains [[#Heat engines]]
+
+# Entropy
+
+Entropy measures how spread out energy is. It always grows in a closed system, which is why Heat engines can never be perfect.
+
+<mark data-color="green">Second law</mark> of thermodynamics.
+
+# Heat engines
+
+A heat engine turns heat into work, using the flow from hot to cold.
+
+- Carnot cycle
+- Efficiency limit
+
+# Work
+
+Work is force times distance.
+`;
+
+const API_SRC = `async () => {
+  const paths = [
+    "/src/handwriting/board.js?v=__BUILD__",
+    "/src/documents/notebook.js?v=__BUILD__",
+    "/src/documents/pdf-blocks.js?v=__BUILD__",
+    "/src/documents/pdf-highlights.js?v=__BUILD__",
+    "/src/ui/boot-screens.js?v=__BUILD__",
+    "/src/cloud/supabase-client.js?v=__BUILD__",
+    "/src/cards/new-deck.js?v=__BUILD__",
+    "/src/boot.js?v=__BUILD__",
+    "/src/core/state.js?v=__BUILD__",
+    "/src/ui/view-mode.js?v=__BUILD__",
+    "/src/notes/notes-view.js?v=__BUILD__",
+    "/src/notes/notes-history.js?v=__BUILD__",
+    "/src/notes/map-view.js?v=__BUILD__",
+    "/src/notes/map-model.js?v=__BUILD__",
+    "/src/library/local-library.js?v=__BUILD__"
+  ];
+  const mods = await Promise.all(paths.map((p) => import(p)));
+  const api = {};
+  for (const m of mods) for (const k of Object.keys(m)) if (!(k in api)) api[k] = m[k];
+  return api;
+}`;
+
+const SETUP_SRC = `async (apiSrc, pdfjsSrc, workerSrc, notes) => {
+  const tag = document.createElement("script");
+  tag.textContent = pdfjsSrc;
+  document.head.appendChild(tag);
+  window.pdfjsLib.GlobalWorkerOptions.workerSrc =
+    URL.createObjectURL(new Blob([workerSrc], { type: "text/javascript" }));
+  const api = await (0, eval)(apiSrc)();
+  const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+  window.__recall = { api, settle };
+  window.__errs = [];
+  window.addEventListener("error", (e) => window.__errs.push(String(e.message) + " @ " + String(e.filename).split("/").pop() + ":" + e.lineno));
+  window.addEventListener("unhandledrejection", (e) => window.__errs.push("reject: " + String((e.reason && e.reason.stack) || e.reason)));
+  api.setSupabaseClient({
+    auth: {
+      getSession: async () => ({ data: { session: { user: { id: "u1" }, access_token: "t" } }, error: null }),
+      getUser: async () => ({ data: { user: { id: "u1" } }, error: null }),
+      onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
+      signOut: async () => ({ error: null })
+    },
+    from: () => { throw new Error("notes-map-browser-check does not touch the database"); },
+    storage: { from: () => ({ upload: async (p) => ({ data: { path: p }, error: null }), createSignedUrls: async () => ({ data: [], error: null }), list: async () => ({ data: [], error: null }), remove: async () => ({ data: [], error: null }) }) }
+  });
+  for (let i = 0; i < 80 && document.getElementById("setupOverlay")?.hidden !== false; i += 1) await settle(50);
+  api.setSignedIn(true);
+  api.showAuthenticatedUI();
+  api.initAppForUser();
+  await settle(600);
+  api.createNewDeck({ title: "Physics", notesMode: true });
+  await settle(400);
+  api.state.notes = notes;
+  api.syncNotesHistoryBaseline(notes);
+  document.querySelector('#viewModeToggle [data-view-mode="notes"]').click();
+  await settle(500);
+  return Boolean(document.querySelector('#viewModeToggle [data-view-mode="map"]'));
+}`;
+
+const chrome = findChrome();
+if (!chrome) { console.log("notes-map-browser-check: no Chrome on this machine — skipping."); process.exit(0); }
+
+const server = await serveOn(ROOT);
+const launched = await launchChrome(chrome);
+const client = await connect(launched.wsUrl);
+const page = await openPage(client);
+
+const watchdog = setTimeout(() => {
+  console.log(`  FAIL  the check itself: gave up after ${WATCHDOG_MS / 1000}s`);
+  try { client.close(); } catch (_) { /* already gone */ }
+  try { launched.proc.kill("SIGKILL"); } catch (_) { /* already gone */ }
+  try { server.proc.kill("SIGKILL"); } catch (_) { /* already gone */ }
+  process.exit(1);
+}, WATCHDOG_MS);
+
+let failures = 0;
+let ran = 0;
+function check(label, ok, detail = "") {
+  ran += 1;
+  if (!ok) failures += 1;
+  console.log(`  ${ok ? "ok  " : "FAIL"}  ${label}${detail ? `  ${detail}` : ""}`);
+}
+
+const SHOTS = process.env.MAP_SHOTS || "";
+async function snap(name) {
+  if (!SHOTS) return;
+  const { mkdirSync, writeFileSync } = await import("node:fs");
+  mkdirSync(SHOTS, { recursive: true });
+  const shot = await page.call("Page.captureScreenshot", { format: "png" });
+  writeFileSync(path.join(SHOTS, name), Buffer.from(shot.data, "base64"));
+  console.log(`  shot  ${path.join(SHOTS, name)}`);
+}
+
+const mouse = (type, x, y, buttons = 0) => page.call("Input.dispatchMouseEvent", {
+  type, x, y, button: type === "mouseMoved" && !buttons ? "none" : "left", buttons, clickCount: 1, pointerType: "mouse"
+});
+const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// The centre of a box on screen, by the words in it.
+const boxAt = (words) => page.evaluate(`(words) => {
+  const box = [...document.querySelectorAll("#notesMapStage .map-node")].find((n) => n.querySelector(".map-node-title")?.textContent.trim() === words);
+  if (!box) return null;
+  const r = box.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, right: r.right, key: box.dataset.key };
+}`, words);
+
+try {
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
+  await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
+  await servePdfjsFromDisk(client, page);
+  await page.goto(`${server.base}/index.html`);
+  const pdfjs = pdfjsSources();
+  const opened = await page.evaluate(SETUP_SRC, API_SRC, pdfjs.main, pdfjs.worker, NOTES);
+  check("the tab row has a Map tab", opened === true);
+
+  // ── The Map, beside the Notes ──
+  const shown = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.openSplitPart("map");
+    await settle(700);
+    const snap = api.notesMapSnapshot();
+    return {
+      split: api.state.splitPart, focus: api.state.viewMode,
+      stageShown: !document.getElementById("notesMapStage").hidden,
+      notesShown: !document.getElementById("notesStage").hidden,
+      nodes: snap?.nodes || [], edges: snap?.edges || []
+    };
+  }`);
+  check("the Map opens beside the Notes", shown.split === "map" && shown.stageShown && shown.notesShown, JSON.stringify([shown.split, shown.focus]));
+  check("every heading is a box", ["energy", "conservation", "entropy", "heat-engines", "work"].every((k) => shown.nodes.includes(k)), JSON.stringify(shown.nodes));
+  check("items, terms and highlights are boxes", shown.nodes.some((k) => k.includes("/item:kinetic")) && shown.nodes.some((k) => k.includes("/term:first-law")) && shown.nodes.some((k) => k.includes("/mark:second-law")), JSON.stringify(shown.nodes));
+  check("the → line in the Notes is a labelled link", shown.edges.some((e) => e.kind === "link" && e.from === "conservation" && e.to === "heat-engines" && e.label === "explains"), JSON.stringify(shown.edges.filter((e) => e.kind !== "tree")));
+  check("a heading named in another section is a mention", shown.edges.some((e) => e.kind === "mention" && e.from === "entropy" && e.to === "heat-engines"), JSON.stringify(shown.edges.filter((e) => e.kind === "mention")));
+  const overlap = await page.evaluate(`() => {
+    const r = [...document.querySelectorAll("#notesMapStage .map-node")].map((n) => n.getBoundingClientRect());
+    for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) {
+      const a = r[i], b = r[j];
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return [i, j];
+    }
+    return null;
+  }`);
+  check("no two boxes overlap", overlap === null, JSON.stringify(overlap));
+  // A Map too wide for its pane opens at a zoom its words can be read at, on
+  // the file's box; Fit then shows the whole of it.
+  const readable = await page.evaluate(`() => {
+    const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const root = document.querySelector("#notesMapStage .map-node.kind-root")?.getBoundingClientRect();
+    const scale = Number(getComputedStyle(document.getElementById("notesMapStage")).getPropertyValue("--map-scale"));
+    const rootIn = !!root && root.left >= vp.left && root.right <= vp.right && root.top >= vp.top && root.bottom <= vp.bottom;
+    return { scale, rootIn };
+  }`);
+  await snap("map-beside-notes.png");
+  check("the Map opens readable, on the file's box", readable.rootIn && readable.scale >= 0.8 - 1e-6, JSON.stringify(readable));
+  await page.evaluate(`() => document.querySelector('#notesMapStage [data-map-action="fit"]').click()`);
+  await settle(100);
+  const fitted = await page.evaluate(`() => {
+    const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const r = [...document.querySelectorAll("#notesMapStage .map-node")].map((n) => n.getBoundingClientRect());
+    return r.filter((b) => b.left < vp.left - 1 || b.right > vp.right + 1 || b.top < vp.top - 1 || b.bottom > vp.bottom + 1).length;
+  }`);
+  check("Fit shows the whole Map in its pane", fitted === 0, String(fitted));
+
+  // ── A box pressed takes the Notes there ──
+  const work = await boxAt("Work");
+  await page.evaluate(`() => { document.getElementById("notesView").scrollTop = 0; }`);
+  await mouse("mouseMoved", work.x, work.y);
+  await mouse("mousePressed", work.x, work.y, 1);
+  await mouse("mouseReleased", work.x, work.y, 0);
+  await settle(900);
+  const jumped = await page.evaluate(`() => {
+    // The Notes may be open to write in (an empty file opens that way): then
+    // the caret goes to the heading.
+    const edit = document.getElementById("notesEdit");
+    if (edit && !edit.hidden) {
+      const at = window.__recall.api.state.notes.indexOf("# Work");
+      return { visible: Math.abs(edit.selectionStart - at) <= 2, caret: edit.selectionStart, at, picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "" };
+    }
+    const view = document.getElementById("notesView");
+    const h = [...view.querySelectorAll("h1")].find((x) => x.textContent.trim() === "Work");
+    const vr = view.getBoundingClientRect();
+    const r = h && h.getBoundingClientRect();
+    return { top: view.scrollTop, visible: Boolean(r && r.top >= vr.top - 2 && r.bottom <= vr.bottom + 2), picked: document.querySelector("#notesMapStage .map-node.is-picked")?.dataset.key || "" };
+  }`);
+  check("pressing a box scrolls the Notes to its heading, and picks the box", jumped.visible && jumped.picked === "work", JSON.stringify(jumped));
+
+  // ── A link drawn by dragging the → handle ──
+  const from = await boxAt("Carnot cycle");
+  const to = await boxAt("Work");
+  await mouse("mouseMoved", from.x, from.y);
+  await settle(150);
+  const hx = from.right + 1;
+  await mouse("mouseMoved", hx, from.y);
+  await mouse("mousePressed", hx, from.y, 1);
+  for (let i = 1; i <= 8; i += 1) await mouse("mouseMoved", hx + (to.x - hx) * i / 8, from.y + (to.y - from.y) * i / 8, 1);
+  await mouse("mouseReleased", to.x, to.y, 0);
+  await settle(300);
+  const asked = await page.evaluate(`() => Boolean(document.querySelector("#notesMapStage .map-label-form input"))`);
+  check("dropping a link's end on a box asks for its label", asked);
+  await page.evaluate(`async () => {
+    const input = document.querySelector("#notesMapStage .map-label-form input");
+    input.value = "defines";
+    input.form.requestSubmit();
+    await window.__recall.settle(500);
+  }`);
+  const linked = await page.evaluate(`() => {
+    const { api } = window.__recall;
+    return { notes: api.state.notes, edges: api.notesMapSnapshot().edges.filter((e) => e.kind === "link") };
+  }`);
+  check("the link is written into the Notes, at the end of the item", linked.notes.includes("- Carnot cycle → defines [[#Work]]"), JSON.stringify(linked.notes.split("\n").find((l) => l.includes("Carnot"))));
+  check("...and is a line on the Map, with its label", linked.edges.some((e) => e.from.endsWith("item:carnot-cycle") && e.to === "work" && e.label === "defines"), JSON.stringify(linked.edges));
+  await snap("map-link-drawn.png");
+
+  const undone = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    const stage = document.getElementById("notesMapStage");
+    stage.focus();
+    stage.dispatchEvent(new KeyboardEvent("keydown", { key: "z", ctrlKey: true, bubbles: true }));
+    await settle(900);
+    return { notes: api.state.notes, edges: api.notesMapSnapshot().edges.filter((e) => e.kind === "link").length };
+  }`);
+  check("Ctrl+Z on the Map takes the link back out of the Notes, and off the Map", !undone.notes.includes("defines [[#Work]]") && undone.edges === 1, JSON.stringify([undone.edges]));
+
+  // ── The Map follows the Notes ──
+  const followed = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.state.notes = api.state.notes + "\\n# Power\\n\\nPower is what Heat engines deliver.\\n";
+    await settle(1200);
+    const snap = api.notesMapSnapshot();
+    return { power: snap.nodes.includes("power"), mention: snap.edges.some((e) => e.kind === "mention" && e.from === "power" && e.to === "heat-engines") };
+  }`);
+  check("a heading written in the Notes appears on the Map, with its mention", followed.power && followed.mention, JSON.stringify(followed));
+
+  // ── Folding and dragging are kept on the file ──
+  const energy = await boxAt("Energy");
+  for (let i = 0; i < 2; i += 1) {
+    await mouse("mousePressed", energy.x, energy.y, 1);
+    await mouse("mouseReleased", energy.x, energy.y, 0);
+    await settle(60);
+  }
+  await settle(400);
+  const folded = await page.evaluate(`() => {
+    const { api } = window.__recall;
+    const snap = api.notesMapSnapshot();
+    return { fold: api.state.meta.notesMap?.fold || [], conservationShown: snap.nodes.includes("conservation"), badge: document.querySelector('#notesMapStage .map-node[data-key="energy"] .map-node-more')?.textContent || "" };
+  }`);
+  check("a double-press folds a branch, says how much is folded, and the fold is kept", folded.fold.includes("energy") && !folded.conservationShown && /^\+\d+$/.test(folded.badge), JSON.stringify(folded));
+  const entropy = await boxAt("Entropy");
+  await mouse("mousePressed", entropy.x, entropy.y, 1);
+  for (let i = 1; i <= 6; i += 1) await mouse("mouseMoved", entropy.x + i * 10, entropy.y + i * 6, 1);
+  await mouse("mouseReleased", entropy.x + 60, entropy.y + 36, 0);
+  await settle(500);
+  const dragged = await page.evaluate(`() => window.__recall.api.state.meta.notesMap?.off?.entropy || null`);
+  check("a dragged box's nudge is kept on the file", Array.isArray(dragged) && dragged[0] > 20 && dragged[1] > 10, JSON.stringify(dragged));
+
+  // ── To the Canvas ──
+  const copied = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    document.querySelector('#notesMapStage [data-map-action="to-canvas"]').click();
+    for (let i = 0; i < 100 && !api.documentBlocks().some((b) => String(b.from || "").startsWith("map:")); i += 1) await settle(100);
+    await settle(400);
+    const blocks = api.documentBlocks().filter((b) => String(b.from || "").startsWith("map:"));
+    const page = blocks[0]?.page;
+    const connectors = (api.state.meta.pdfHighlights || []).filter((r) => r.kind === "shape" && r.page === page && r.shape?.ends);
+    const drawn = api.notesMapSnapshot().nodes.length;
+    return { blocks: blocks.length, drawn, connectors: connectors.length, labelled: connectors.some((r) => r.shape.text === "explains"), page };
+  }`);
+  check("To the Canvas puts every box drawn on a Canvas page as a Block", copied.blocks > 0 && copied.blocks === copied.drawn, JSON.stringify(copied));
+  check("...and every line as a connector tied to its Blocks, a link with its label", copied.connectors >= copied.blocks - 1 && copied.labelled, JSON.stringify(copied));
+  await snap("map-on-canvas.png");
+  const still = await page.evaluate(`() => {
+    const vp = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const boxes = [...document.querySelectorAll("#notesMapStage .map-node")].map((n) => n.getBoundingClientRect());
+    const inView = boxes.filter((b) => b.right > vp.left && b.left < vp.right && b.bottom > vp.top && b.top < vp.bottom).length;
+    return { boxes: boxes.length, inView, vp: [vp.width, vp.height], transform: document.querySelector("#notesMapStage .map-world").style.transform };
+  }`);
+  check("the Map still shows its boxes beside the Canvas", still.boxes > 0 && still.vp[1] > 100 && still.inView > 0, JSON.stringify(still));
+
+  const errs = await page.evaluate(`() => window.__errs`);
+  check("no errors on the page", !errs.length, JSON.stringify(errs.slice(0, 4)));
+} catch (error) {
+  check("the check ran to the end", false, String(error?.stack || error));
+} finally {
+  clearTimeout(watchdog);
+  try { client.close(); } catch (_) { /* already gone */ }
+  try { launched.proc.kill("SIGKILL"); } catch (_) { /* already gone */ }
+  try { server.proc.kill("SIGKILL"); } catch (_) { /* already gone */ }
+}
+
+console.log(`CHECK: ${ran} checks · ${failures} failed`);
+process.exit(failures ? 1 : 0);

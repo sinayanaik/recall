@@ -304,6 +304,27 @@ lines (`notesOutline*` keys; `src/notes/section-lines.js`, drawn by
 `styles/a5-section-lines.css`). Clicking a line folds its section. Say "section
 lines", not "outline", "thread lines" or "indent guides".
 
+## The Map
+
+The **Map** is the Notes drawn as boxes and lines: the file in the middle, a box
+for each heading, and — under each heading's box — its top-level list items,
+**bold** terms and highlights as smaller boxes, with the section's first
+sentence as its **summary**. It is a view of the Notes, not a fifth part: it is
+drawn again from the Notes every time they change, and nothing is kept in it
+but where boxes were moved to and which were folded.
+
+| Say | Meaning | Code |
+|---|---|---|
+| **Map** | The Notes drawn as boxes and lines; the ◇ Map tab, and "Map beside the Notes" | view mode `map`; `#notesMapStage`; `src/notes/map-model.js` (the boxes and lines, pure), `map-layout.js` (where they go, pure), `map-edit.js` (links written into the Notes, pure), `map-view.js` (drawing it), `map-to-canvas.js` (To the Canvas); `styles/b5-notes-map.css` |
+| **link** | A solid arrow: a `[[#Heading]]` in the Notes, or one drawn on the Map by dragging a box's → handle onto another, which writes `→ label [[#Target]]` into the Notes | `addMapLink` / `removeMapLink` in `map-edit.js` |
+| **mention** | A faint dashed line: one section's text names another heading | `mention` edges in `map-model.js` |
+| **To the Canvas** | A copy of the Map, as drawn, onto a Canvas page as Blocks and connectors — not kept in step with the Notes | `copyMapToCanvas` |
+
+Say "Map", not "mind map", "graph" or "canvas view". Where boxes were moved to
+and what is folded are the file's, in `meta.notesMap` (`{ v, off, fold }`); the
+Leaves, Summaries and Mentions switches are this device's, in
+`recall:notes-map-v1`.
+
 ## Writing in the Notes
 
 The Notes are edited in one of two editors, and read in a third view:

@@ -218,7 +218,8 @@ export function keysOnCanvas() {
 
 const feedPause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-async function waitForCanvasLive(pages = 1, timeout = 8000) {
+// Exported for the Map's To the Canvas (src/notes/map-to-canvas.js).
+export async function waitForCanvasLive(pages = 1, timeout = 8000) {
   const until = Date.now() + timeout;
   while (Date.now() < until) {
     if (activeDocSlot() === DOC_SLOT_NOTEBOOK && hasNotebook() && pdfPageElement(Math.max(1, pages))) return true;

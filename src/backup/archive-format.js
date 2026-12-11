@@ -222,7 +222,12 @@ export const BACKED_UP_META_KEYS = {
     "LEGACY. Tombstones for the two above. Carried so a restore of an older "
     + "archive cannot resurrect a page the reader tore out before migrating.",
   deletedTextBoxIds:
-    "LEGACY. The same, for boxes."
+    "LEGACY. The same, for boxes.",
+  notesMap:
+    "The Map's own choices for this file (src/notes/map-view.js): `off`, where "
+    + "the reader dragged a box from the place the Map gives it, and `fold`, the "
+    + "branches folded. Everything else on the Map is made again from the Notes, "
+    + "so this is all that would be lost — and a Map laid out by hand is work."
 };
 
 export const NOT_BACKED_UP_META_KEYS = {
@@ -315,7 +320,8 @@ export const SHARE_META_POLICY = {
   pages: SHARE_POLICY_KEEP,
   textBoxes: SHARE_POLICY_KEEP,
   deletedPageIds: SHARE_POLICY_KEEP,
-  deletedTextBoxIds: SHARE_POLICY_KEEP
+  deletedTextBoxIds: SHARE_POLICY_KEEP,
+  notesMap: SHARE_POLICY_KEEP
 };
 
 // The fields of a document record that point into ONE account's storage. What
@@ -366,6 +372,7 @@ export const BACKED_UP_SETTINGS_KEYS = {
   recall_canvas_feed_colours_v1: "Which highlight colours To the Canvas last took, for the Notes and for the PDFs, and whether it fills each Block with its highlight's colour.",
   "recall:view-only-v1": "Whether the PDFs and the Canvas are View only on this device — read and zoomed, nothing on the page moved.",
   "recall:canvas-pages-panel-v1": "Whether the Canvas's Pages panel (every page as a picture down the left) is open.",
+  "recall:notes-map-v1": "What the Map draws besides the headings: Leaves (items, bold terms, highlights), Summaries and Mentions.",
   "recall:readingProgressShown": "Whether the reading-progress row is shown at the foot of Notes and PDFs.",
   "recall:teleprompter-v1": "The teleprompter's speed, type, reading band and behaviour.",
   "recall:pdf-teleprompter-v1": "The PDF teleprompter's speed, layout, reading band and behaviour.",

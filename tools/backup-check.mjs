@@ -154,6 +154,7 @@ const META_FIXTURES = {
     { id: "bk-b2", page: 1, x: 60, y: 500, w: 200, h: 150, z: 1, kind: "image", src: "https://example.invalid/board.png", alt: "the whiteboard", doc: "notebook", at: 1_800_000_000_000 }
   ],
   deletedBlockIds: { "bk-bz": "2027-01-01T00:00:00.000Z" },
+  notesMap: { v: 1, off: { heat: [24, -12] }, fold: ["work"] },
   readingPositionPdf: { offset: 7, pdfPage: 2, ratio: 0.4, text: "in the paper", at: 1_800_000_000_000 },
   readingPositionNotebook: { offset: 1, pdfPage: 1, ratio: 0.1, at: 1_800_000_000_000 },
   pdfActiveId: "pdf-b2",

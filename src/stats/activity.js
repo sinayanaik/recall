@@ -34,7 +34,8 @@ export function activityPlace() {
   const ids = { deckId: state.deckId || null, localDeckId: state.localDeckId || null };
   if (!statsFileKey(ids)) return null;
   const mode = state.viewMode;
-  const part = mode === "notes" ? "notes"
+  // Time on the Map is time on the Notes: it is their picture.
+  const part = mode === "notes" || mode === "map" ? "notes"
     : mode === "document" ? `doc:${openDocumentPdfId() || activePdfId(state.meta) || PDF_PRIMARY_ID}`
       : mode === "handwriting" ? "handwriting"
         : "cards";
