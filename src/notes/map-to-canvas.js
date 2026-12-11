@@ -25,13 +25,14 @@ import { EXTENT_MAX } from "../documents/canvas-extent.js?v=__BUILD__";
 import { scrollToDocumentPage } from "../documents/pdf-view.js?v=__BUILD__";
 import { documentViewOnly } from "../documents/view-only.js?v=__BUILD__";
 import { layoutMap } from "./map-layout.js?v=__BUILD__";
-import { MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ROOT, MAP_LEAF_KINDS } from "./map-model.js?v=__BUILD__";
+import { MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ROOT, MAP_LEAF_KINDS, mapSummaryShown } from "./map-model.js?v=__BUILD__";
 
 // The room round the Map on its page, in points.
 const MAP_PAGE_EDGE = 36;
 
 // A box's words as a Block's Markdown.
-function mapBlockMarkdown(node, { summaries }) {
+function mapBlockMarkdown(node, { summaries: summariesOn, model, shown }) {
+  const summaries = summariesOn && mapSummaryShown(node, model, (key) => shown.has(key));
   const title = String(node.title || node.plain || "").replace(/<\/?mark\b[^>]*>/gi, "").trim();
   // The hub: the Notes' opening sentence, or nothing (a dot on the Map, and
   // no Block here) — never the file's name.
@@ -42,7 +43,11 @@ function mapBlockMarkdown(node, { summaries }) {
     // new paragraph with a gap above it.
     return summaries && node.summary ? `${head}\n*${node.summary.replace(/\*/g, "")}*` : head;
   }
-  return title;
+  // Coloured words keep their colour; an item or a term with words after its
+  // lead keeps them under it, as on the Map.
+  const ink = node.ink && /^[#\w(),.%\s-]+$/.test(node.ink) ? node.ink : "";
+  const head = ink ? `<span style="color: ${ink};">${title}</span>` : title;
+  return summaries && node.summary ? `${head}\n*${node.summary.replace(/\*/g, "")}*` : head;
 }
 
 // A Block's look by what it is: the file and the headings in a rounded box,
@@ -80,6 +85,7 @@ function mapPageIsEmpty(page) {
 // or null.
 export async function copyMapToCanvas({ model, visible, offsets = {}, showMentions = true, showSummaries = true }) {
   const keys = model.nodes.filter((node) => visible(node.key)).map((node) => node.key);
+  const shown = new Set(keys);
   if (keys.length < 2) {
     showToast("Nothing on the Map to copy yet", "info");
     return null;
@@ -98,7 +104,7 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
   // it is on the Map, and is no Block.
   const lastPage = Math.max(1, notebookPageCount());
   const base = latestCanvasBlockStyle();
-  const mdOf = new Map(keys.map((key) => [key, mapBlockMarkdown(model.byKey.get(key), { summaries: showSummaries })]));
+  const mdOf = new Map(keys.map((key) => [key, mapBlockMarkdown(model.byKey.get(key), { summaries: showSummaries, model, shown })]));
   const blockKeys = keys.filter((key) => mdOf.get(key));
   const items = blockKeys.map((key) => ({ kind: "text", md: mdOf.get(key) }));
   const measured = await measureCanvasItems(items, { page: lastPage, base });
@@ -108,7 +114,6 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
     const entry = measured.sized[i];
     sizes.set(key, { w: Math.max(40, Math.round(entry?.w || 120)), h: Math.max(18, Math.round(entry?.h || 28)) });
   });
-  const shown = new Set(keys);
   const { pos, bounds } = layoutMap(model, sizes, { visible: (key) => shown.has(key), offsets, rootKey: model.centerKey });
   const width = Math.ceil(bounds.maxX - bounds.minX + MAP_PAGE_EDGE * 2);
   const height = Math.ceil(bounds.maxY - bounds.minY + MAP_PAGE_EDGE * 2);
@@ -195,6 +200,10 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
       const toNode = model.byKey.get(toKey);
       const shape = { ...newConnectorBase(), p: [[0, 0], [1, 1]], ends: [{ id: a }, { id: b }] };
       if (edge.kind === MAP_EDGE_TREE) {
+        // From the parent's outer side to the child's inner one, as on the
+        // Map, not whichever sides the page would pick.
+        const side = pos.get(toKey)?.side || ((pos.get(toKey)?.x ?? 0) >= (pos.get(fromKey)?.x ?? 0) ? 1 : -1);
+        shape.ends = [{ id: a, side: side > 0 ? "e" : "w" }, { id: b, side: side > 0 ? "w" : "e" }];
         shape.type = "line";
         shape.heads = ["none", "none"];
         shape.route = "curve";
@@ -202,13 +211,15 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
       } else if (edge.kind === MAP_EDGE_LINK) {
         shape.type = "arrow";
         shape.heads = ["none", "filled"];
-        shape.route = "curve";
+        // Square corners: the page routes an elbow ROUND every box in its way
+        // (src/render/connector-route.js); a curve it can only aim.
+        shape.route = "elbow";
         if (edge.label) shape.text = edge.label;
       } else {
         shape.type = "line";
         shape.heads = ["none", "none"];
         shape.dash = "dash";
-        shape.route = "curve";
+        shape.route = "elbow";
       }
       const resolved = resolveConnector(shape, nodes);
       const record = resolved ? newShapeRecord(page, resolved) : null;

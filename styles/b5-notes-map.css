@@ -141,6 +141,12 @@
   pointer-events: none;
 }
 
+/* The links and mentions, over the boxes (src/notes/map-view.js): only their
+   lines' wide hit strokes and their labels take a press. */
+.map-edges-over {
+  z-index: 1;
+}
+
 .map-nodes {
   position: absolute;
   left: 0;
@@ -252,6 +258,17 @@
 .map-node.kind-mark[data-color="green"] { background: color-mix(in srgb, #22c55e 24%, var(--card)); }
 .map-node.kind-mark[data-color="blue"] { background: color-mix(in srgb, #3b82f6 22%, var(--card)); }
 .map-node.kind-mark[data-color="pink"] { background: color-mix(in srgb, #ec4899 22%, var(--card)); }
+
+/* Coloured words (<span style="color: …">): the box wears their colour — a
+   bar down its side and its title in it, mixed with the text colour so a dark
+   ink stays readable on a dark card. */
+.map-node.has-ink {
+  border-left: 3px solid var(--map-ink);
+}
+
+.map-node.has-ink .map-node-title {
+  color: color-mix(in srgb, var(--map-ink) 78%, var(--text));
+}
 
 .map-node-more {
   position: absolute;
