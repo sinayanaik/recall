@@ -665,13 +665,15 @@ function mapLeavesOf(lines, section, headingPlains) {
   let baseIndent = null;
   let item = null; // the item later lines belong to, while they do
   let blankSince = false;
-  const keep = (leaf, into, line, skip) => {
+  // `shift`: where the words the leaf was found in start on its line — after a
+  // bullet's "- " and its "[ ] ", for the words of an item's own line.
+  const keep = (leaf, into, line, skip, shift = 0) => {
     const words = leaf.plain.toLowerCase();
     if (headingPlains.has(words) || skip.has(words)) return;
     const dedupe = `${leaf.kind === MAP_KIND_MARK ? "mark" : "term"}:${words}`;
     if (seen.has(dedupe)) return;
     seen.add(dedupe);
-    into.push({ kind: leaf.kind, title: leaf.title, plain: leaf.plain, summary: "", color: leaf.color, ink: leaf.ink, start: line.start + leaf.at, end: line.end, line: line.index });
+    into.push({ kind: leaf.kind, title: leaf.title, plain: leaf.plain, summary: "", color: leaf.color, ink: leaf.ink, start: line.start + shift + leaf.at, end: line.end, line: line.index });
   };
   for (let i = section.ownFrom; i < section.ownTo; i += 1) {
     const line = { ...lines[i], index: i };
@@ -696,7 +698,8 @@ function mapLeavesOf(lines, section, headingPlains) {
       item = { kind: MAP_KIND_ITEM, title: face.title, plain: face.plain, summary: face.summary, color: "", ink: "", start: line.start, end: line.end, line: i, children: [] };
       out.push(item);
       const skip = new Set([face.plain.toLowerCase()]);
-      mapEmphasisOn(words, face.leadEnd).forEach((leaf) => keep(leaf, item.children, line, skip));
+      const wordsAt = line.text.length - list[3].length + (list[3].length - list[3].replace(MAP_TASK_RE, "").length);
+      mapEmphasisOn(words, face.leadEnd).forEach((leaf) => keep(leaf, item.children, line, skip, wordsAt));
       continue;
     }
     // Inside the item above: a sub-item, a line indented under it, or a line
@@ -850,4 +853,58 @@ export function mapSummaryShown(node, model, visible) {
 
 export function mapLinkTargetText(node) {
   return String(node?.plain || "").replace(/[[\]|\n]+/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// ── Finding a box again in the rendered Notes ─────────────────────────────
+//
+// A press on a box takes the Notes to it by searching what the Notes SHOW for
+// its words (findRenderedNoteRange, src/notes/anchors.js). Searching for the
+// markdown's own words failed for every box but a heading: a bullet's "- " or
+// "1. " or "[ ] " is drawn as a marker, never as text; a coloured or underlined
+// word kept half its tag; a [[#link]] and $maths$ are drawn as something else.
+// So the search is given the line as a reader sees it, from where the box
+// starts, and then shorter and surer forms of it, last of all the box's own
+// words. The first one the Notes hold wins.
+
+// What starts a line without being drawn as words: quote and callout >,
+// a heading's #, a list marker and a task box.
+const MAP_JUMP_LEAD_RE = /^[ \t]*(?:>[ \t]?)*[ \t]*(?:#{1,6}[ \t]+)?(?:(?:[-*+]|\d{1,9}[.)])[ \t]+)?(?:\[[ xX]\][ \t]+)?/;
+// Where the drawn words stop being the written ones: maths, code, links to
+// other notes, footnotes, cloze, pictures.
+const MAP_JUMP_RISKY_RE = /\$|`|\[\[|\[\^|\{\{|!\[|<img\b/i;
+export const MAP_JUMP_NEEDLE_MAX = 80;
+export const MAP_JUMP_PREFIX_MAX = 40;
+
+export function mapJumpNeedles(source, node) {
+  const text = String(source || "");
+  const at = Math.max(0, Math.min(Number(node?.start) || 0, text.length));
+  let end = text.indexOf("\n", at);
+  if (end === -1) end = text.length;
+  const line = text.slice(at, end).replace(/\r$/, "").replace(MAP_JUMP_LEAD_RE, "");
+  const out = [];
+  const add = (value, max = MAP_JUMP_NEEDLE_MAX) => {
+    const words = String(value || "").replace(/…$/, "").replace(/\s+/g, " ").trim().slice(0, max).trim();
+    if (words.length >= 2 && !out.includes(words)) out.push(words);
+  };
+  const whole = mapPlainText(line);
+  add(whole);
+  const risky = MAP_JUMP_RISKY_RE.exec(line);
+  if (risky) {
+    const safe = mapPlainText(line.slice(0, risky.index));
+    if (safe.length >= 4) add(safe);
+  }
+  add(whole, MAP_JUMP_PREFIX_MAX);
+  add(node?.plain);
+  add(mapPlainText(node?.title));
+  return out;
+}
+
+// Where the words set apart at `at` end in the markdown — after their closing
+// ** or __ or </mark>, </span>, </u> — so that a jump into the editor can light
+// just them. -1 when nothing set apart starts there.
+const MAP_JUMP_WORD_RE = /^(?:(\*\*|__)(?=\S)[^\n]*?\S\1|<(mark|span|u)\b[^>]*>[^\n]*?<\/\2>)/i;
+
+export function mapJumpWordEnd(source, at) {
+  const m = MAP_JUMP_WORD_RE.exec(String(source || "").slice(at, at + 400));
+  return m ? at + m[0].length : -1;
 }
