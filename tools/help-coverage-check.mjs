@@ -45,7 +45,7 @@ const help = start >= 0 && end > start
 const FEATURES = [
   ["Live editing in the Notes", "src/notes/live/live-editor.js", ["Live editing", "Only the line the caret is on shows its Markdown"]],
   ["The Live | Source switch", "src/notes/live/live-switch.js", ["Live | Source", "cannot load"]],
-  ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo"]],
+  ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo", "/bold writes ****", "/bold Hello writes **Hello**"]],
   ["The Mermaid diagram form", "src/notes/mermaid-builder.js", ["Mermaid diagram", "/mermaid seq 5", "stand-in names A, B, C"]],
   ["Code blocks and picture grips in Live editing", "src/notes/live/live-decorations.js", ["a code block keeps its colours", "corner grip to resize it"]],
   ["Callouts", "src/render/callouts.js", ["Callouts", "[!tip]-", "Callout shape"]],

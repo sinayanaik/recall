@@ -73,6 +73,29 @@ must("the colours come from the palette given", top("/red")?.row.command.id === 
 must("every command has a group the menu draws", catalog.every((c) => m.SLASH_GROUPS.includes(c.group)));
 must("every command has its own id", new Set(catalog.map((c) => c.id)).size === catalog.length);
 
+// ── Format: the empty pair, the caret between ───────────────────────────
+{
+  const at = (res) => res && res.selStart === res.selEnd ? res.selStart : -1;
+  let f = run("/bold");
+  must("/bold writes **** with the caret in the middle", f?.id === "bold" && f.value === "****" && at(f) === 2, show(f));
+  f = run("Some /bold");
+  must("after text, /bold writes **** where the / was", f?.value === "Some ****" && at(f) === 7, show(f));
+  f = run("/bold Hello");
+  must("/bold Hello wraps the words, caret after", f?.value === "**Hello**" && at(f) === 9, show(f));
+  const pairs = [["/b", "bold", "**", "**"], ["/i", "italic", "*", "*"], ["/italic", "italic", "*", "*"], ["/u", "underline", "<u>", "</u>"],
+    ["/s", "strike", "~~", "~~"], ["/strike", "strike", "~~", "~~"], ["/inline", "inline-code", "`", "`"], ["/mono", "inline-code", "`", "`"], ["/highlight", "mark", "<mark>", "</mark>"],
+    ["/sup", "sup", "<sup>", "</sup>"], ["/sub", "sub", "<sub>", "</sub>"]];
+  for (const [typed, id, open, close] of pairs) {
+    f = run(typed);
+    must(`${typed} writes ${open}${close}, caret inside`, f?.id === id && f.value === open + close && at(f) === open.length, show(f));
+  }
+  must("/code is still the code block", top("/code")?.row.command.id === "code");
+  must("/del is still Delete line", top("/del")?.row.command.id === "line-delete");
+  must("/mark is still a highlight row", top("/mark")?.row.command.group === "Style the line");
+  f = run("Groceries /clear");
+  must("Clear formatting hands the line to the style action", f?.id === "clear-format" && f.action === "style" && f.style?.action === "clear-all" && f.value === "Groceries" && f.lineStart === 0 && f.lineEnd === 9, show(f));
+}
+
 // ── Turning a line into a block ──────────────────────────────────────────
 let r = run("Groceries /todo");
 must("text then /todo is a to-do", r?.value === "- [ ] Groceries" && r.selStart === r.value.length, show(r));

@@ -288,6 +288,22 @@ try {
     text = await editorText();
     check(`${tag}: a titled callout, caret in its body`, text === "> [!warning] Mind the gap\n> Body", JSON.stringify(text));
 
+    await openEditor(mode, "");
+    await type("/bold");
+    menu = await menuState();
+    check(`${tag}: /bold is the Bold row, in the Format group`, menu.active === "Bold", JSON.stringify(menu.active));
+    await key("Enter");
+    await type("Strong");
+    text = await editorText();
+    check(`${tag}: /bold writes **** and the caret is between them`, text === "**Strong**", JSON.stringify(text));
+
+    await openEditor(mode, "x");
+    await type(" /sup");
+    await key("Enter");
+    await type("2");
+    text = await editorText();
+    check(`${tag}: /sup after text writes <sup></sup> there, caret inside`, text === "x <sup>2</sup>", JSON.stringify(text));
+
     await openEditor(mode, "and");
     await type("/or");
     check(`${tag}: and/or never opens it`, !(await menuState()).open);
