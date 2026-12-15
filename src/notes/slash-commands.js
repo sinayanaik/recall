@@ -45,7 +45,7 @@ export const SLASH_RESULT_LIMIT = 12;
 // How many recently used commands lead the list when nothing is typed.
 export const SLASH_RECENT_LIMIT = 5;
 
-export const SLASH_GROUPS = ["Recent", "Text", "Lists", "Callouts", "Insert", "Dates", "Style the line", "Line"];
+export const SLASH_GROUPS = ["Recent", "Text", "Format", "Lists", "Callouts", "Insert", "Dates", "Style the line", "Line"];
 
 // ── When "/" opens the menu ───────────────────────────────────────────────
 //
@@ -363,6 +363,32 @@ function slashCustomCalloutCommands(customCallouts) {
   }));
 }
 
+// Format: the empty pair of markers with the caret between them — "/bold"
+// writes "****" and you type inside it. Words after it are wrapped instead:
+// "/bold Hello" writes "**Hello**" and the caret goes after it.
+function slashWrapCommand(id, title, open, close, aliases, icon) {
+  return {
+    id, group: "Format", title, aliases, hint: `${open}${close}`, icon, takesArgs: true, kind: "inline",
+    text: (rest) => (rest ? `${open}${rest}${close}${CARET}` : `${open}${CARET}${close}`)
+  };
+}
+
+function slashFormatCommands() {
+  return [
+    slashWrapCommand("bold", "Bold", "**", "**", ["b", "strong", "bold"], "B"),
+    slashWrapCommand("italic", "Italic", "*", "*", ["i", "em", "emphasis", "italics"], "I"),
+    slashWrapCommand("underline", "Underline", "<u>", "</u>", ["u", "underline"], "U̲"),
+    slashWrapCommand("strike", "Strikethrough", "~~", "~~", ["s", "strike", "cross out", "strikeout"], "S̶"),
+    slashWrapCommand("inline-code", "Inline code", "`", "`", ["mono", "backtick", "`"], "`"),
+    slashWrapCommand("mark", "Highlight", "<mark>", "</mark>", ["hl", "marker"], "▌"),
+    slashWrapCommand("sup", "Superscript", "<sup>", "</sup>", ["sup", "superscript", "power", "^"], "x²"),
+    slashWrapCommand("sub", "Subscript", "<sub>", "</sub>", ["sub", "subscript", "index", "_"], "x₂"),
+    // The line's text, as the "Clear formatting" button would leave it.
+    { id: "clear-format", group: "Format", title: "Clear formatting", aliases: ["clear", "plain text", "unformat", "remove formatting"],
+      hint: "the line", icon: "⌫", kind: "action", action: "style", style: { action: "clear-all" } }
+  ];
+}
+
 export const NEW_CALLOUT_COMMAND_ID = "callout-new";
 
 function slashNewCalloutCommand() {
@@ -386,6 +412,8 @@ export function buildSlashCatalog({ textColors = [], highlightColors = [], custo
     ...slashHeadingCommands(),
     { id: "quote", group: "Text", title: "Quote", aliases: ["blockquote", ">"], hint: "> ", icon: "❝", takesArgs: true, ...slashBlockPrefix("> ") },
     { id: "divider", group: "Text", title: "Divider", aliases: ["hr", "rule", "line", "separator", "---"], hint: "---", icon: "—", kind: "lines", body: () => "---" },
+
+    ...slashFormatCommands(),
 
     { id: "bullet", group: "Lists", title: "Bulleted list", aliases: ["bullet", "ul", "list", "-"], hint: "- ", icon: "•", takesArgs: true, ...slashBlockPrefix("- ") },
     { id: "numbered", group: "Lists", title: "Numbered list", aliases: ["numbered", "ol", "number", "1."], hint: "1. ", icon: "1.", takesArgs: true, ...slashBlockPrefix("1. ") },
