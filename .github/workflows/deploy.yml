@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      url: ${{ steps.deploy_1.outputs.page_url || steps.deploy_2.outputs.page_url || steps.deploy_3.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
 
@@ -255,5 +255,44 @@ jobs:
         with:
           path: .
 
-      - id: deployment
+      # Why the deploy is tried up to three times. On 2026-12-15 the deploy of
+      # 6bff21f failed three runs in a row the same way: upload-pages-artifact
+      # reported the upload done ("Artifact ID is …"), and seconds later
+      # deploy-pages asked for this run's artifacts and was told there were
+      # none ("No artifacts named github-pages were found"). Minutes later the
+      # same artifact was listed. GitHub had simply not caught up, and
+      # deploy-pages looks once and gives up.
+      #
+      # Re-running the failed job does not help: the first attempt's upload is
+      # kept, so the re-run finds TWO artifacts named github-pages and refuses
+      # ("Multiple artifacts … unexpectedly found"). So the waiting has to
+      # happen inside the run.
+      #
+      # Retrying is safe because this failure comes from the artifact lookup,
+      # before any Pages deployment is created; a later attempt just creates
+      # its own. The last attempt has no continue-on-error, so a deploy that
+      # really cannot happen still turns the job red. Worst case: about 3½
+      # minutes of waiting.
+      - name: Let the upload be listed
+        run: sleep 20
+
+      - id: deploy_1
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before the second try
+        if: steps.deploy_1.outcome == 'failure'
+        run: sleep 60
+
+      - id: deploy_2
+        if: steps.deploy_1.outcome == 'failure'
+        uses: actions/deploy-pages@v5
+        continue-on-error: true
+
+      - name: Wait before the last try
+        if: steps.deploy_1.outcome == 'failure' && steps.deploy_2.outcome == 'failure'
+        run: sleep 120
+
+      - id: deploy_3
+        if: steps.deploy_1.outcome == 'failure' && steps.deploy_2.outcome == 'failure'
         uses: actions/deploy-pages@v5
