@@ -1,10 +1,11 @@
 // The markdown -> sanitised HTML pipeline, and the fenced blocks (mermaid,
-// nomnoml) that are lifted out of it before marked ever sees them.
+// nomnoml, ```math) that are lifted out of it before marked ever sees them.
 
 import { markdownLibrariesReady } from "../core/lib-guard.js?v=__BUILD__";
 import { encodeAttribute, escapeHtml } from "../core/text.js?v=__BUILD__";
 import { normalizeMarkdown } from "../import/parse-cards.js?v=__BUILD__";
 import { normalizeCitations, protectInline, renderImageRows } from "./inline.js?v=__BUILD__";
+import { mathNode } from "./math.js?v=__BUILD__";
 
 // ── Diagram sizing ─────────────────────────────────────────────────────────
 // A mermaid/nomnoml diagram is as resizable as an image, and its size has to
@@ -395,6 +396,13 @@ export function fenceInfoWithWidth(info, px) {
   return px ? `${cleaned} w=${px}`.trim() : cleaned;
 }
 
+// A ```math fence is a display formula — the way GitHub and GitLab write one.
+// Only "math": a ```latex or ```tex fence is as often a listing of LaTeX
+// source (a preamble, a whole document) that is meant to be read as code.
+export function isMathFenceInfo(info) {
+  return /^math(?:\s|$)/i.test(String(info || "").trim());
+}
+
 export function preprocessSpecialBlocks(markdown) {
   const source = normalizeMarkdown(markdown || "");
   let output = "";
@@ -406,6 +414,10 @@ export function preprocessSpecialBlocks(markdown) {
       output += `${diagramOpenTag("mermaid", fence.info)} data-diagram="${encodeAttribute(fence.body.trim())}"></div>`;
     } else if (/\bnomnoml\b/i.test(fence.info)) {
       output += `${diagramOpenTag("nomnoml-diagram", fence.info)} data-diagram="${encodeAttribute(fence.body.trim())}"></div>`;
+    } else if (isMathFenceInfo(fence.info)) {
+      // Blank lines round it, as protectMath gives display maths, so marked
+      // leaves HTML-block mode before the text after it.
+      output += `\n\n${mathNode(fence.body, true)}\n\n`;
     } else {
       output += source.slice(fence.start, fence.end);
     }

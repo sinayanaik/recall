@@ -21,7 +21,8 @@ const load = (rel) => import(pathToFileURL(path.join(ROOT, rel)).href);
 
 const lezer = await import("@lezer/markdown");
 const { Text } = await import("@codemirror/state");
-const { liveMarkdownParser } = await load("src/notes/live/live-language.js");
+const { liveMarkdownParser, LIVE_MATH_ENVIRONMENTS } = await load("src/notes/live/live-language.js");
+const { MATH_ENVIRONMENTS } = await load("src/render/math.js");
 const specsMod = await load("src/notes/live/live-specs.js");
 const markup = await load("src/notes/live/live-markup.js");
 const { liveSpecs, liveBlockSpecs, liveSafeStyle, liveCodeLanguage, liveCodeTokenSpecs } = specsMod;
@@ -76,6 +77,24 @@ must("a $$ block", has("$$\na+b\n$$", "MathBlock", "$$\na+b\n$$"));
 must("a one-line $$ block", has("$$ a+b $$", "MathBlock", "$$ a+b $$"));
 must("a $$ line ends the paragraph above it", has("Text\n$$\nx\n$$", "MathBlock", "$$\nx\n$$"));
 must("an unclosed $$ runs to the end", has("$$\nx\ny", "MathBlock", "$$\nx\ny"));
+must("\\(x^2\\) is inline maths", has("so \\(x^2\\) holds", "InlineMath", "\\(x^2\\)"));
+must("...and so it is in a heading", has("## A vertical \\(x\\text{-}z\\) plane", "InlineMath", "\\(x\\text{-}z\\)"));
+must("\\[x\\] inside a line is maths", has("so \\[x = 1\\] is", "InlineMath", "\\[x = 1\\]"));
+must("an escaped \\\\(x\\) opens nothing", !has("a \\\\(x\\) b", "InlineMath"));
+must("an unclosed \\( stays text", !has("a \\(x b", "InlineMath"));
+must("link text's escaped brackets are not maths", !has("see [\\[1\\]](#fn1)", "InlineMath"));
+must("an escaped-bracket link is not maths", !has("\\[text\\](https://x.org)", "InlineMath"));
+must("a citation \\[1\\] is not maths", !has("as shown \\[1\\] and \\[2, 3\\].", "InlineMath"));
+must("a \\[ block", has("Text\n\n\\[\na+b\n\\]\n\nmore", "MathBlock", "\\[\na+b\n\\]"));
+must("a \\[ line ends the paragraph above it", has("Text\n\\[\nx\n\\]", "MathBlock", "\\[\nx\n\\]"));
+must("an unclosed \\[ line is not a block", !has("\\[\nx\n\nmore", "MathBlock"));
+must("a block between lone $ lines", has("$\na+b\n$\n\nmore", "MathBlock", "$\na+b\n$"));
+must("a lone $ line with no partner is not one", !has("$\nprice list\n\nmore", "MathBlock"));
+must("a bare \\begin{align} block", has("Text\n\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}\nafter", "MathBlock", "\\begin{align}\na &= b \\\\\nc &= d\n\\end{align}"));
+must("...nested environments close on their own \\end", has("\\begin{cases}\n\\begin{cases} a \\end{cases}\n\\end{cases}", "MathBlock", "\\begin{cases}\n\\begin{cases} a \\end{cases}\n\\end{cases}"));
+must("an unknown environment is not maths", !has("\\begin{figure}\nx\n\\end{figure}", "MathBlock"));
+must("an environment with words after its \\end is not a block", !has("\\begin{align} x \\end{align} and so", "MathBlock"));
+must("an unclosed environment is not a block", !has("\\begin{align}\nx\n\nmore \\end{align}", "MathBlock"));
 must("GFM is on: tables, to-dos, ~~strike~~", has("| a |\n|---|\n| 1 |", "Table") && has("- [ ] x", "TaskMarker") && has("~~x~~", "Strikethrough"));
 
 // ── Off the caret's line, and on it ───────────────────────────────────────
@@ -108,6 +127,14 @@ w = widget(s, "math");
 must("$x^2$ off the line is drawn as maths", w?.widget.tex === "x^2" && w.widget.display === false, show(w));
 s = specs("so $x^2$ ok", 1);
 must("...and is its source on the line", !widget(s, "math") && mark(s, "cm-live-math-src"));
+s = specs("## A vertical \\(x\\text{-}z\\) plane\n\nx", 40);
+w = widget(s, "math");
+must("\\(…\\) in a heading is drawn as inline maths", w?.widget.tex === "x\\text{-}z" && w.widget.display === false, show(w));
+s = specs("so \\[x\\] ok\n\nx", 14);
+w = widget(s, "math");
+must("\\[…\\] in a line is drawn as display maths", w?.widget.tex === "x" && w.widget.display === true, show(w));
+s = specs("so $$x$$ ok\n\nx", 14);
+must("$$…$$ in a line is still display maths", widget(s, "math")?.widget.display === true);
 
 // ── Section numbers (◐ Notes → Number headings) ───────────────────────────
 // The map live-decorations.js builds from the contents drawer's scan, written
@@ -214,6 +241,9 @@ s = specs("```mermaid\nflowchart LR\nA-->B\n```\n\n```js\nx\n```\n\nz", 50);
 must("...and off the caret the js fence is drawn as code", s.blocks.map((b) => b.block).join() === "diagram,code", show(s.blocks));
 s = specs("$$\nx^2\n$$\n\n<div>hi</div>\n\nz", 28);
 must("$$ maths and HTML blocks are blocks", s.blocks.map((b) => b.block).join() === "math,html", show(s.blocks));
+s = specs("\\[\nx^2\n\\]\n\n$\ny\n$\n\n\\begin{align}\na &= b\n\\end{align}\n\n```math\nE = mc^2\n```\n\nz", 80);
+must("\\[ blocks, lone-$ blocks, environments and ```math fences are maths blocks", s.blocks.map((b) => b.block).join() === "math,math,math,math", show(s.blocks));
+must("the Live grammar's environments are reading's", LIVE_MATH_ENVIRONMENTS.join() === MATH_ENVIRONMENTS.join());
 s = specs("![a](recall-img:1)\n\ntext ![b](u.png) more\n\nz", 50);
 must("a picture on its own line is a block", s.blocks.length === 1 && s.blocks[0].block === "image");
 must("...and not also an inline picture", s.inline.filter((x) => x.kind === "widget" && x.widget.type === "image").length === 1);

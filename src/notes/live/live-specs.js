@@ -36,6 +36,9 @@ import { inferCodeLanguage, normalizeCodeLanguage } from "../../render/code-lang
 // caret is in them they are shown as the Markdown they are.
 const LIVE_BLOCK_NODES = new Set(["Table", "MathBlock", "HTMLBlock"]);
 const LIVE_DIAGRAM_INFO_RE = /\b(?:mermaid|nomnoml)\b/i;
+// A ```math fence is display maths (src/render/preprocess.js isMathFenceInfo,
+// written out here because that module cannot load outside a page).
+const LIVE_MATH_FENCE_INFO_RE = /^\s*math(?:\s|$)/i;
 const LIVE_CALLOUT_MARKER_RE = /^[ \t]{0,3}\[![A-Za-z][\w-]*\][+-]?[ \t]*/;
 
 // Inline HTML Recall writes, and what each pair means once its tags are hidden.
@@ -364,7 +367,7 @@ export function liveSpecs({ doc, tree, ranges, from = 0, to = doc.length, headin
           dim(open.from, open.to);
           dim(close.from, close.to);
         } else {
-          specs.push({ kind: "widget", from: ref.from, to: ref.to, widget: { type: "math", tex: doc.sliceString(open.to, close.from), display: open.to - open.from === 2 } });
+          specs.push({ kind: "widget", from: ref.from, to: ref.to, widget: { type: "math", tex: doc.sliceString(open.to, close.from), display: /^(?:\$\$|\\\[)$/.test(doc.sliceString(open.from, open.to)) } });
         }
         return false;
       }
@@ -550,9 +553,10 @@ export function liveBlockSpecs({ doc, tree, ranges }) {
     else if (node.name === "HTMLBlock") block = "html";
     else if (node.name === "FencedCode") {
       const info = liveChildren(node).find((c) => c.name === "CodeInfo");
-      // A diagram is drawn; any other fence is drawn as reading draws code —
+      // A diagram or a ```math formula is drawn; any other fence is drawn as reading draws code —
       // coloured, with its language and Copy — until the caret goes in.
-      block = info && LIVE_DIAGRAM_INFO_RE.test(doc.sliceString(info.from, info.to)) ? "diagram" : "code";
+      const infoText = info ? doc.sliceString(info.from, info.to) : "";
+      block = LIVE_DIAGRAM_INFO_RE.test(infoText) ? "diagram" : LIVE_MATH_FENCE_INFO_RE.test(infoText) ? "math" : "code";
     } else if (node.name === "Paragraph" && liveImageOnly(node, doc)) block = "image";
     if (!block) continue;
     const first = doc.lineAt(node.from);

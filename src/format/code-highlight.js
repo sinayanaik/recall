@@ -28,12 +28,13 @@ import { MARK_CLOSE_TAG, markOpenTag } from "./highlight.js?v=__BUILD__";
 import { readerNotesBody } from "./notes-fence.js?v=__BUILD__";
 import { approximateRawOffsetForBlock } from "../notes/raw-offset.js?v=__BUILD__";
 import { codeCleanText, stripCodeMarks } from "../render/code-marks.js?v=__BUILD__";
-import { scanFences } from "../render/preprocess.js?v=__BUILD__";
+import { isMathFenceInfo, scanFences } from "../render/preprocess.js?v=__BUILD__";
 
-// The same test preprocessSpecialBlocks uses to lift a fence out as a diagram:
-// those never render as a code block, so they are never a candidate.
+// The same tests preprocessSpecialBlocks uses to lift a fence out as a diagram
+// or a ```math formula: those never render as a code block, so they are never
+// a candidate.
 export function isDiagramFence(fence) {
-  return /\bmermaid\b/i.test(fence.info) || /\bnomnoml\b/i.test(fence.info);
+  return /\bmermaid\b/i.test(fence.info) || /\bnomnoml\b/i.test(fence.info) || isMathFenceInfo(fence.info);
 }
 
 // The fences a selection or a mark can be inside: every fenced block in the

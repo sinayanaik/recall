@@ -138,12 +138,75 @@
     return tex.replace(/\\([_*[\]+=.>~#`-])/g, "$1");
   }
 
+  // Whitespace that is not a line break — a line's own indentation.
+  const LINE_SPACE_RE = /[^\S\n]/;
+
+  // LaTeX environments that are maths on their own: written first on a line with
+  // no $$ or \[ around them, the way Pandoc, Typora and MathJax pages accept them
+  // (and the way a lot of pasted lecture notes arrive). Only names KaTeX knows,
+  // so anything this lifts out as a formula is one KaTeX can draw.
+  const MATH_ENVIRONMENTS = [
+    "equation", "equation*", "align", "align*", "alignat", "alignat*", "aligned", "alignedat",
+    "gather", "gather*", "gathered", "split", "cases", "dcases", "rcases", "matrix",
+    "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "smallmatrix", "array", "darray", "CD"
+  ];
+
+  // A blank line: a bare environment never reaches past one, any more than
+  // inline $…$ does. In LaTeX a blank line inside align is an error, so this only
+  // rules out text that was never one environment — and it keeps an unclosed
+  // "\begin{align}" from costing a scan to the end of the note.
+  const MATH_BLANK_LINE_RE = /\n[^\S\n]*\n/g;
+
+  // The bare environment opening at `index` — "\begin{align}" first on its
+  // line — through its matching "\end{align}", as [start, end), or null. The
+  // closing line must hold nothing after "\end{…}", so a sentence that merely
+  // names an environment is never read as one.
+  function mathEnvironmentSpanAt(source, index) {
+    if (!source.startsWith("\\begin{", index) || isEscaped(source, index)) return null;
+    let before = index - 1;
+    while (before >= 0 && LINE_SPACE_RE.test(source[before])) before -= 1;
+    if (before >= 0 && source[before] !== "\n") return null;
+
+    const nameEnd = source.indexOf("}", index + 7);
+    if (nameEnd === -1 || nameEnd - index > 20) return null;
+    const name = source.slice(index + 7, nameEnd);
+    if (!MATH_ENVIRONMENTS.includes(name)) return null;
+
+    MATH_BLANK_LINE_RE.lastIndex = index;
+    const blank = MATH_BLANK_LINE_RE.exec(source);
+    const limit = blank ? blank.index : source.length;
+    const open = `\\begin{${name}}`;
+    const close = `\\end{${name}}`;
+    let depth = 1;
+    let at = nameEnd + 1;
+    while (depth > 0) {
+      const nextClose = findUnescaped(source, close, at);
+      if (nextClose === -1 || nextClose >= limit) return null;
+      const nextOpen = findUnescaped(source, open, at);
+      if (nextOpen !== -1 && nextOpen < nextClose) {
+        depth += 1;
+        at = nextOpen + open.length;
+        continue;
+      }
+      depth -= 1;
+      at = nextClose + close.length;
+    }
+
+    let after = at;
+    while (after < source.length && LINE_SPACE_RE.test(source[after])) after += 1;
+    if (after < source.length && source[after] !== "\n") return null;
+    return [index, at];
+  }
+
   // The math span starting exactly at `index`, as [start, end), or null.
   function mathSpanAt(text, index) {
     if (text.startsWith("$$", index) && !isEscaped(text, index)) {
       const close = findUnescaped(text, "$$", index + 2);
       if (close !== -1) return [index, close + 2];
     }
+
+    const environment = mathEnvironmentSpanAt(text, index);
+    if (environment) return environment;
 
     if ((text.startsWith("\\[", index) || text.startsWith("\\(", index)) && !isEscaped(text, index)) {
       const closeToken = text[index + 1] === "[" ? "\\]" : "\\)";
@@ -214,7 +277,7 @@
       const span = mathSpanAt(source, index);
       if (span) {
         const raw = source.slice(span[0], span[1]);
-        const width = raw.startsWith("$$") || raw.startsWith("\\") ? 2 : 1;
+        const width = raw.startsWith("\\begin{") ? 0 : raw.startsWith("$$") || raw.startsWith("\\") ? 2 : 1;
         const healed = healEscapedTex(raw.slice(width, raw.length - width));
         const repaired = raw.slice(0, width) + healed + raw.slice(raw.length - width);
         if (repaired !== raw) changed = true;

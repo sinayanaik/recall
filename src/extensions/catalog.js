@@ -20,7 +20,7 @@ export const EXTENSIONS = [
     "name": "Recall Web Clipper",
     "version": "2.4.1",
     "description": "Bring any web page into Recall: clean it up, copy any part as Markdown for a file's Notes, or save it as a PDF with smart page breaks.",
-    "bytes": 4580853,
+    "bytes": 4587331,
     "files": [
       {
         "path": "README.md",
@@ -60,11 +60,11 @@ export const EXTENSIONS = [
       },
       {
         "path": "content/recall-math.js",
-        "size": 41889
+        "size": 44790
       },
       {
         "path": "content/recall-render.js",
-        "size": 35195
+        "size": 38772
       },
       {
         "path": "icons/icon-128.png",
