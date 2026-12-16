@@ -66,14 +66,14 @@ const files = {
 const PORTED = {
   "content/recall-math.js": [
     "isEscaped", "findUnescaped", "canOpenInlineDollar", "findInlineDollarClose",
-    "healEscapedTex", "mathSpanAt", "findMathRanges", "codeRegionEnd",
+    "healEscapedTex", "mathEnvironmentSpanAt", "mathSpanAt", "findMathRanges", "codeRegionEnd",
     "repairEscapedMathMarkdown", "relaxEscapedBrackets", "flattenTextForMath",
     "protectMathInDom"
   ],
   "content/recall-render.js": [
     "escapeHtml", "encodeAttribute", "isEscaped", "isSingleDollarLine", "healEscapedTex",
     "findSingleDollarLine", "findUnescaped", "canOpenInlineDollar",
-    "findInlineDollarClose", "normalizeDisplayMathIndentation", "protectMath",
+    "findInlineDollarClose", "normalizeDisplayMathIndentation", "mathEnvironmentSpanAt", "protectMath",
     "applyClozeMarkup", "protectInline", "imageMarkupToTag", "renderImageRows",
     "normalizeCitations", "parseDiagramWidth", "diagramOpenTag",
     "normalizeMarkdown", "normalizeImageUrl", "markdownTableColumnCount",
@@ -88,10 +88,12 @@ const PORTED = {
 // regexes. Those are the values, not decoration.
 const CONSTANTS = {
   "content/recall-math.js": [
-    "RAW_MATH_ATTR", "INLINE_MATH_MAX_SPAN", "MATH_OPAQUE_MARK", "MATH_BLOCK_LEVEL"
+    "RAW_MATH_ATTR", "INLINE_MATH_MAX_SPAN", "MATH_OPAQUE_MARK", "MATH_BLOCK_LEVEL",
+    "LINE_SPACE_RE", "MATH_ENVIRONMENTS", "MATH_BLANK_LINE_RE"
   ],
   "content/recall-render.js": [
-    "LINE_SPACE_RE", "INLINE_MATH_MAX_SPAN", "IMG_TOKEN_SOURCE", "CITE_INNER",
+    "LINE_SPACE_RE", "INLINE_MATH_MAX_SPAN", "MATH_ENVIRONMENTS", "MATH_BLANK_LINE_RE",
+    "IMG_TOKEN_SOURCE", "CITE_INNER",
     "CITE_HREF_FRAG", "CITATION_LINK_RE", "CITATION_ESCAPED_RE",
     "FOOTNOTE_BACKREF_LINK_RE", "FOOTNOTE_BACKREF_ARROW_RE",
     "DIAGRAM_WIDTH_MIN", "DIAGRAM_WIDTH_MAX", "SANITIZE_CONFIG",

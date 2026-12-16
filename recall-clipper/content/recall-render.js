@@ -4,7 +4,7 @@
 // a Recall deck will show once the clipped Markdown is pasted in. Every function
 // below is ported (near-verbatim) from Recall's src/render/* so the two stay in step —
 // same `marked` options, same preprocessing (cloze, image rows, math, mermaid /
-// nomnoml fences), same DOMPurify allow-list, and the same post-render enhance
+// nomnoml / math fences), same DOMPurify allow-list, and the same post-render enhance
 // pass (KaTeX, Prism, mermaid, nomnoml, Google-Drive image URLs).
 //
 // Depends on globals that the background worker injects first: marked, DOMPurify
@@ -25,7 +25,8 @@
 //   src/render/math.js          isEscaped, isSingleDollarLine, findSingleDollarLine,
 //                               findUnescaped, canOpenInlineDollar, INLINE_MATH_MAX_SPAN,
 //                               findInlineDollarClose, healEscapedTex, LINE_SPACE_RE,
-//                               normalizeDisplayMathIndentation, protectMath
+//                               normalizeDisplayMathIndentation, MATH_ENVIRONMENTS,
+//                               MATH_BLANK_LINE_RE, mathEnvironmentSpanAt, protectMath
 //   src/render/cloze-markup.js  applyClozeMarkup
 //   src/render/inline.js        protectInline, renderImageRows, imageMarkupToTag,
 //                               normalizeCitations, IMG_TOKEN_SOURCE, CITE_INNER,
@@ -168,6 +169,63 @@
       })
       .replace(/(^|\n)[ \t]{4,}\$\$([^\n]+?)\$\$[ \t]*(?=\n|$)/g, "$1$$$$$2$$$$");
   }
+  // LaTeX environments that are maths on their own: written first on a line with
+  // no $$ or \[ around them, the way Pandoc, Typora and MathJax pages accept them
+  // (and the way a lot of pasted lecture notes arrive). Only names KaTeX knows,
+  // so anything this lifts out as a formula is one KaTeX can draw.
+  const MATH_ENVIRONMENTS = [
+    "equation", "equation*", "align", "align*", "alignat", "alignat*", "aligned", "alignedat",
+    "gather", "gather*", "gathered", "split", "cases", "dcases", "rcases", "matrix",
+    "pmatrix", "bmatrix", "Bmatrix", "vmatrix", "Vmatrix", "smallmatrix", "array", "darray", "CD"
+  ];
+
+  // A blank line: a bare environment never reaches past one, any more than
+  // inline $…$ does. In LaTeX a blank line inside align is an error, so this only
+  // rules out text that was never one environment — and it keeps an unclosed
+  // "\begin{align}" from costing a scan to the end of the note.
+  const MATH_BLANK_LINE_RE = /\n[^\S\n]*\n/g;
+
+  // The bare environment opening at `index` — "\begin{align}" first on its
+  // line — through its matching "\end{align}", as [start, end), or null. The
+  // closing line must hold nothing after "\end{…}", so a sentence that merely
+  // names an environment is never read as one.
+  function mathEnvironmentSpanAt(source, index) {
+    if (!source.startsWith("\\begin{", index) || isEscaped(source, index)) return null;
+    let before = index - 1;
+    while (before >= 0 && LINE_SPACE_RE.test(source[before])) before -= 1;
+    if (before >= 0 && source[before] !== "\n") return null;
+
+    const nameEnd = source.indexOf("}", index + 7);
+    if (nameEnd === -1 || nameEnd - index > 20) return null;
+    const name = source.slice(index + 7, nameEnd);
+    if (!MATH_ENVIRONMENTS.includes(name)) return null;
+
+    MATH_BLANK_LINE_RE.lastIndex = index;
+    const blank = MATH_BLANK_LINE_RE.exec(source);
+    const limit = blank ? blank.index : source.length;
+    const open = `\\begin{${name}}`;
+    const close = `\\end{${name}}`;
+    let depth = 1;
+    let at = nameEnd + 1;
+    while (depth > 0) {
+      const nextClose = findUnescaped(source, close, at);
+      if (nextClose === -1 || nextClose >= limit) return null;
+      const nextOpen = findUnescaped(source, open, at);
+      if (nextOpen !== -1 && nextOpen < nextClose) {
+        depth += 1;
+        at = nextOpen + open.length;
+        continue;
+      }
+      depth -= 1;
+      at = nextClose + close.length;
+    }
+
+    let after = at;
+    while (after < source.length && LINE_SPACE_RE.test(source[after])) after += 1;
+    if (after < source.length && source[after] !== "\n") return null;
+    return [index, at];
+  }
+
   function protectMath(markdown) {
     let output = "";
     let index = 0;
@@ -198,6 +256,17 @@
           while (index < source.length && source[index] === "\n") index++;
           continue;
         }
+      }
+      // A bare "\begin{align}…\end{align}" on lines of its own. The environment
+      // stays in the TeX: KaTeX draws it, and display mode is what it needs.
+      const environment = mathEnvironmentSpanAt(source, index);
+      if (environment) {
+        const node = mathNode(source.slice(environment[0], environment[1]), true);
+        const needsLeading = output.length > 0 && !output.endsWith("\n\n");
+        output += (needsLeading ? "\n\n" : "") + node + "\n\n";
+        index = environment[1];
+        while (index < source.length && source[index] === "\n") index++;
+        continue;
       }
       // A literal "[" immediately before "\[" is Markdown's escaped-bracket
       // syntax for brackets inside link text — Turndown emits "[\[1\]](url)"
@@ -470,6 +539,9 @@
         output += `${diagramOpenTag("mermaid", fence.info)} data-diagram="${encodeAttribute(fence.body.trim())}"></div>`;
       } else if (/\bnomnoml\b/i.test(fence.info)) {
         output += `${diagramOpenTag("nomnoml-diagram", fence.info)} data-diagram="${encodeAttribute(fence.body.trim())}"></div>`;
+      } else if (/^math(?:\s|$)/i.test(String(fence.info || "").trim())) {
+        // A ```math fence is display maths, as in the app (isMathFenceInfo).
+        output += `\n\n${mathNode(fence.body, true)}\n\n`;
       } else {
         output += source.slice(fence.start, fence.end);
       }

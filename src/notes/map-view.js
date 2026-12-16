@@ -27,6 +27,7 @@
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
+import { findMathRanges } from "../render/math.js?v=__BUILD__";
 import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
 import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
@@ -300,14 +301,16 @@ function mapTitleHtml(markdown) {
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
   const parts = [];
-  // Maths first, out of the way of the emphasis rules.
-  const re = /\$([^$\n]+)\$/g;
+  // Maths first, out of the way of the emphasis rules — every delimiter the
+  // Notes renderer reads ($…$, $$…$$, \(…\), \[…\], \begin{…}), found by the
+  // same rules, drawn inline because a box is one line of words.
   let last = 0;
-  let m;
-  while ((m = re.exec(raw))) {
-    parts.push({ text: raw.slice(last, m.index) });
-    parts.push({ tex: m[1] });
-    last = m.index + m[0].length;
+  for (const [start, end] of findMathRanges(raw)) {
+    const span = raw.slice(start, end);
+    const width = span.startsWith("\\begin{") ? 0 : span.startsWith("$$") || span.startsWith("\\") ? 2 : 1;
+    parts.push({ text: raw.slice(last, start) });
+    parts.push({ tex: span.slice(width, span.length - width) });
+    last = end;
   }
   parts.push({ text: raw.slice(last) });
   return parts.map((part) => {
