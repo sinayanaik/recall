@@ -30,24 +30,31 @@ import { MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_K
 // The room round the Map on its page, in points.
 const MAP_PAGE_EDGE = 36;
 
+// A summary as a Block's line: in italics, written as the Notes wrote it so
+// its maths, bold and colours come across (map-model.js summaryMd).
+function mapBlockSummary(node) {
+  const md = String(node.summaryMd || "").trim();
+  return md ? `<em>${md}</em>` : `*${String(node.summary || "").replace(/\*/g, "")}*`;
+}
+
 // A box's words as a Block's Markdown.
 function mapBlockMarkdown(node, { summaries: summariesOn, model, shown }) {
   const summaries = summariesOn && mapSummaryShown(node, model, (key) => shown.has(key));
   const title = String(node.title || node.plain || "").replace(/<\/?mark\b[^>]*>/gi, "").trim();
   // The hub: the Notes' opening sentence, or nothing (a dot on the Map, and
   // no Block here) — never the file's name.
-  if (node.kind === MAP_KIND_ROOT) return summaries && node.summary ? `*${node.summary.replace(/\*/g, "")}*` : "";
+  if (node.kind === MAP_KIND_ROOT) return summaries && node.summary ? mapBlockSummary(node) : "";
   if (node.kind === MAP_KIND_HEADING) {
     const head = `**${title}**`;
     // One line break: the Notes run with breaks on, so it is a new line, not a
     // new paragraph with a gap above it.
-    return summaries && node.summary ? `${head}\n*${node.summary.replace(/\*/g, "")}*` : head;
+    return summaries && node.summary ? `${head}\n${mapBlockSummary(node)}` : head;
   }
   // Coloured words keep their colour; an item or a term with words after its
   // lead keeps them under it, as on the Map.
   const ink = node.ink && /^[#\w(),.%\s-]+$/.test(node.ink) ? node.ink : "";
   const head = ink ? `<span style="color: ${ink};">${title}</span>` : title;
-  return summaries && node.summary ? `${head}\n*${node.summary.replace(/\*/g, "")}*` : head;
+  return summaries && node.summary ? `${head}\n${mapBlockSummary(node)}` : head;
 }
 
 // A Block's look by what it is: the file and the headings in a rounded box,

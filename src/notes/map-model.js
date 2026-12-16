@@ -41,7 +41,10 @@
 //
 // Pure: no DOM, no state. Offsets are into the string it is given, which is
 // the reader-facing body (readerNotesBody, src/format/notes-fence.js) — a
-// prefix of state.notes, so they mean the same in both.
+// prefix of state.notes, so they mean the same in both. Its one import is the
+// Notes' own rule for what is maths (src/render/math.js, pure as well).
+
+import { mathSpanAt } from "../render/math.js?v=__BUILD__";
 
 export const MAP_ROOT_KEY = "root";
 
@@ -121,7 +124,7 @@ const MAP_ARROW_RE = /(→|->|⇒|=>)/g;
 // What a reader sees of a line of Markdown: the words, without the marks.
 // notesAnchorPlainText (src/notes/anchor-text.js) is the app's own; this one is
 // the same rules plus [[links]] read as their label, kept here so the model
-// stays a leaf with no imports.
+// does not pull in the Notes' anchors.
 export function mapPlainText(src) {
   return String(src || "")
     .replace(/\[\[([^[\]\n|]+?)(?:\|[^[\]\n]*?)?\]\]/g, (m, title) => title.replace(/^#/, ""))
@@ -143,6 +146,180 @@ function mapCut(text, max) {
   const slice = value.slice(0, max - 1);
   const space = slice.lastIndexOf(" ");
   return `${(space > max * 0.6 ? slice.slice(0, space) : slice).trimEnd()}…`;
+}
+
+// ── Markdown kept as Markdown ─────────────────────────────────────────────
+//
+// A box's title and summary are drawn the way the Notes draw them — maths,
+// bold, highlights, coloured words (src/notes/map-inline.js) — so they are kept
+// as Markdown (`title`, `summaryMd`), beside the plain words (`plain`,
+// `summary`) that are matched, searched and read out. Cutting or ending a
+// sentence in Markdown must never land inside a formula, a code span, a link
+// or a tag, and must not leave a ** or a <span> open behind it.
+
+// Tags a box's words may hold, closed again after a cut.
+const MAP_MD_PAIRED_TAGS = new Set(["mark", "span", "u", "sup", "sub", "s", "del", "ins", "em", "strong", "b", "i", "kbd", "small", "font", "code"]);
+const MAP_MD_TAG_RE = /^<(\/?)([a-z][a-z0-9]*)\b[^<>\n]*?(\/?)>/i;
+
+// The spans of `md` that are one thing and are never cut or looked into:
+// [start, end, kind, visible length]. Maths by the same rules the Notes use
+// (mathSpanAt, src/render/math.js).
+function mapMdAtoms(md) {
+  const atoms = [];
+  let i = 0;
+  while (i < md.length) {
+    const c = md[i];
+    if (c === "\\" && i + 1 < md.length && !md.startsWith("\\(", i) && !md.startsWith("\\[", i)) {
+      atoms.push([i, i + 2, "escape", 1]);
+      i += 2;
+      continue;
+    }
+    if (c === "`") {
+      let ticks = 0;
+      while (md[i + ticks] === "`") ticks += 1;
+      const fence = "`".repeat(ticks);
+      let close = -1;
+      for (let at = md.indexOf(fence, i + ticks); at !== -1; at = md.indexOf(fence, at + 1)) {
+        if (md[at + ticks] === "`") { at += ticks; continue; }
+        close = at;
+        break;
+      }
+      if (close !== -1) {
+        atoms.push([i, close + ticks, "code", close - i - ticks]);
+        i = close + ticks;
+        continue;
+      }
+      i += ticks;
+      continue;
+    }
+    if (c === "$" || c === "\\") {
+      const span = mathSpanAt(md, i);
+      if (span) {
+        atoms.push([span[0], span[1], "math", Math.max(1, Math.ceil((span[1] - span[0]) / 2))]);
+        i = span[1];
+        continue;
+      }
+    }
+    if (c === "[" && md[i + 1] === "[") {
+      const close = md.indexOf("]]", i + 2);
+      if (close !== -1 && !md.slice(i + 2, close).includes("\n")) {
+        const label = md.slice(i + 2, close).split("|")[0].replace(/^#/, "");
+        atoms.push([i, close + 2, "wiki", label.length]);
+        i = close + 2;
+        continue;
+      }
+    }
+    if (c === "[" || (c === "!" && md[i + 1] === "[")) {
+      const link = /^!?\[([^\]\n]*)\]\([^)\n]*\)/.exec(md.slice(i, i + 600));
+      if (link) {
+        atoms.push([i, i + link[0].length, "link", c === "!" ? 0 : link[1].length]);
+        i += link[0].length;
+        continue;
+      }
+    }
+    if (c === "{" && md[i + 1] === "{") {
+      const close = md.indexOf("}}", i + 2);
+      if (close !== -1) {
+        atoms.push([i, close + 2, "cloze", md.slice(i + 2, close).replace(/^c\d+::/, "").length]);
+        i = close + 2;
+        continue;
+      }
+    }
+    if (c === "<") {
+      const tag = MAP_MD_TAG_RE.exec(md.slice(i, i + 400));
+      if (tag) {
+        atoms.push([i, i + tag[0].length, tag[1] ? "close" : tag[3] ? "void" : "open", 0, tag[2].toLowerCase()]);
+        i += tag[0].length;
+        continue;
+      }
+    }
+    i += 1;
+  }
+  return atoms;
+}
+
+// `md` with every atom's characters put out of the way — "x" for words, a
+// private character for a closing tag — at the same length, so that a regex
+// for a sentence or a lead finds only the writer's own punctuation.
+function mapMaskMd(md, atoms = mapMdAtoms(md)) {
+  if (!atoms.length) return md;
+  let out = "";
+  let last = 0;
+  atoms.forEach(([start, end, kind]) => {
+    out += md.slice(last, start) + (kind === "close" ? "" : "x").repeat(end - start);
+    last = end;
+  });
+  return out + md.slice(last);
+}
+
+// What is left open at the end of `md`: the closers that end it, innermost
+// first — **, ~~, a single * and any paired tag.
+function mapMdClosers(md, atoms = mapMdAtoms(md)) {
+  const masked = mapMaskMd(md, atoms);
+  const stack = [];
+  atoms.forEach(([, , kind, , name]) => {
+    if (!MAP_MD_PAIRED_TAGS.has(name)) return;
+    if (kind === "open") stack.push(name);
+    else if (kind === "close") {
+      const at = stack.lastIndexOf(name);
+      if (at !== -1) stack.splice(at, 1);
+    }
+  });
+  let closers = "";
+  const doubles = (masked.match(/\*\*/g) || []).length;
+  const singles = (masked.replace(/\*\*/g, "").match(/\*/g) || []).length;
+  const strikes = (masked.match(/~~/g) || []).length;
+  if (singles % 2) closers += "*";
+  if (doubles % 2) closers += "**";
+  if (strikes % 2) closers += "~~";
+  for (let k = stack.length - 1; k >= 0; k -= 1) closers += `</${stack[k]}>`;
+  return closers;
+}
+
+// How long `md` reads: atoms by their visible length, emphasis marks as nothing.
+function mapMdVisibleLength(md, atoms = mapMdAtoms(md)) {
+  let n = 0;
+  let last = 0;
+  atoms.forEach(([start, end, , visible]) => {
+    n += md.slice(last, start).replace(/[*~]/g, "").length + visible;
+    last = end;
+  });
+  return n + md.slice(last).replace(/[*~]/g, "").length;
+}
+
+// `md` cut to about `max` visible characters, at a space between atoms, with
+// "…" and whatever it left open closed again. Uncut, it is only tidied.
+export function mapCutMd(md, max) {
+  const value = String(md || "").trim();
+  const atoms = mapMdAtoms(value);
+  if (mapMdVisibleLength(value, atoms) <= max) return value + mapMdClosers(value, atoms);
+  let visible = 0;
+  let cut = 0;
+  let lastSpace = -1;
+  let spaceVisible = 0;
+  let a = 0;
+  for (let i = 0; i < value.length;) {
+    const atom = atoms[a] && atoms[a][0] === i ? atoms[a] : null;
+    const width = atom ? atom[3] : (/[*~]/.test(value[i]) ? 0 : 1);
+    if (visible + width > max - 1) break;
+    if (!atom && /\s/.test(value[i])) { lastSpace = i; spaceVisible = visible; }
+    visible += width;
+    i = atom ? atom[1] : i + 1;
+    if (atom) a += 1;
+    cut = i;
+  }
+  const end = lastSpace > 0 && spaceVisible > max * 0.6 ? lastSpace : cut;
+  const head = value.slice(0, end).trimEnd();
+  return `${head}…${mapMdClosers(head)}`;
+}
+
+// The first sentence of `md` — found where its maths, code and links cannot
+// end one — cut to MAP_SUMMARY_MAX. The Markdown twin of mapFirstSentence.
+export function mapFirstSentenceMd(md) {
+  const value = String(md || "").replace(/\s+/g, " ").trim();
+  const masked = mapMaskMd(value);
+  const sentence = /^(.{20,}?[.!?][*_~]*)(?:\s|$)/.exec(masked);
+  return mapCutMd(sentence ? value.slice(0, sentence[1].length) : value, MAP_SUMMARY_MAX);
 }
 
 // The same slug the fold keys use (foldKeyFor, src/notes/chapters.js).
@@ -332,7 +509,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
   const rootTitle = String(title || "").trim() || "Notes";
   const root = add({
     key: MAP_ROOT_KEY, kind: MAP_KIND_ROOT, level: 0, parent: null, children: [],
-    title: "", plain: "", summary: "", moreLeaves: 0,
+    title: "", plain: "", summary: "", summaryMd: "", moreLeaves: 0,
     start: 0, end: 0, ownFrom: 0, ownTo: headings.length ? headings[0].lineIndex : lines.length,
     offset: 0, line: 0, headingIndex: -1, tocId: "", color: "", ink: ""
   });
@@ -350,9 +527,10 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
       level: h.level,
       parent: parent.key,
       children: [],
-      title: mapCut(h.raw, MAP_TITLE_MAX * 2),
+      title: mapCutMd(h.raw, MAP_TITLE_MAX * 2),
       plain,
       summary: "",
+      summaryMd: "",
       moreLeaves: 0,
       start: h.start,
       end: h.end,
@@ -382,6 +560,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     }
     const how = {};
     section.summary = mapSummaryOf(lines, section.ownFrom, section.ownTo, how);
+    section.summaryMd = section.summary ? how.md || section.summary : "";
     section.summaryFromList = Boolean(how.fromList);
     const leaves = mapLeavesOf(lines, section, headingPlains);
     const kept = leaves.slice(0, MAP_LEAVES_PER_SECTION);
@@ -396,6 +575,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
         title: leaf.title,
         plain: leaf.plain,
         summary: leaf.summary || "",
+        summaryMd: leaf.summary ? leaf.summaryMd || leaf.summary : "",
         moreLeaves: 0,
         start: leaf.start,
         end: leaf.end,
@@ -512,14 +692,14 @@ function mapSummaryOf(lines, from, to, how = {}) {
       continue;
     }
     if (MAP_LIST_RE.test(t)) {
-      const summary = mapListSummary(lines, i, to);
+      const summary = mapListSummary(lines, i, to, how);
       how.fromList = Boolean(summary);
       if (summary) return summary;
       i = blockEnd(i);
       continue;
     }
     if (/^[ \t]*>/.test(t)) {
-      const summary = mapQuoteSummary(lines, i, to);
+      const summary = mapQuoteSummary(lines, i, to, how);
       if (summary) return summary;
       i = blockEnd(i);
       continue;
@@ -528,6 +708,7 @@ function mapSummaryOf(lines, from, to, how = {}) {
     for (let j = i; j < to && !mapIsBlank(lines[j]) && !lines[j].fence && (j === i || !MAP_LIST_RE.test(lines[j].text)); j += 1) parts.push(lines[j].text);
     const plain = mapPlainText(parts.join(" "));
     if (!plain) continue;
+    how.md = mapFirstSentenceMd(parts.join(" "));
     return mapFirstSentence(plain);
   }
   return "";
@@ -542,7 +723,7 @@ function mapFirstSentence(plain) {
 // The summary of a list starting on line `from`: its first item when that is a
 // sentence, or its first items joined. Items at the list's own depth only; a
 // blank line between items does not end the list, anything else does.
-function mapListSummary(lines, from, to) {
+function mapListSummary(lines, from, to, how = {}) {
   const items = [];
   let base = null;
   for (let j = from; j < to; j += 1) {
@@ -567,18 +748,27 @@ function mapListSummary(lines, from, to) {
     if (MAP_ARROW_LINE_RE.test(line.text)) continue;
     items.push(list[3].replace(MAP_TASK_RE, "").replace(/\s*(?:→|->|⇒|=>)[^\n]*\[\[[^\n]*$/, ""));
   }
-  const plains = items.map((item) => mapPlainText(item)).filter(Boolean);
+  const kept = items.map((item) => ({ md: item.trim(), plain: mapPlainText(item) })).filter((item) => item.plain);
+  const plains = kept.map((item) => item.plain);
   if (!plains.length) return "";
-  if (plains[0].length >= 40 || plains.length === 1) return mapFirstSentence(plains[0]);
+  if (plains[0].length >= 40 || plains.length === 1) {
+    how.md = mapFirstSentenceMd(kept[0].md);
+    return mapFirstSentence(plains[0]);
+  }
   let joined = plains[0];
-  for (let k = 1; k < plains.length && joined.length < MAP_SUMMARY_MAX; k += 1) joined += ` · ${plains[k]}`;
+  let joinedMd = mapCutMd(kept[0].md, MAP_SUMMARY_MAX);
+  for (let k = 1; k < plains.length && joined.length < MAP_SUMMARY_MAX; k += 1) {
+    joined += ` · ${plains[k]}`;
+    joinedMd += ` · ${mapCutMd(kept[k].md, MAP_SUMMARY_MAX)}`;
+  }
+  how.md = mapCutMd(joinedMd, MAP_SUMMARY_MAX);
   return mapCut(joined, MAP_SUMMARY_MAX);
 }
 
 // The summary of a quote or a callout starting on line `from`: its words, the
 // > marks and a callout's [!type] off. A callout's title is its summary when
 // it has one.
-function mapQuoteSummary(lines, from, to) {
+function mapQuoteSummary(lines, from, to, how = {}) {
   const parts = [];
   for (let j = from; j < to && !mapIsBlank(lines[j]) && !lines[j].fence && /^[ \t]*>/.test(lines[j].text); j += 1) {
     parts.push(lines[j].text.replace(/^([ \t]*>)+[ \t]?/, ""));
@@ -587,10 +777,14 @@ function mapQuoteSummary(lines, from, to) {
   const callout = /^\[!([^\]\s]+)\][-+]?[ \t]*(.*)$/.exec(parts[0].trim());
   if (callout) {
     const title = mapPlainText(callout[2]);
-    if (title) return mapFirstSentence(title);
+    if (title) {
+      how.md = mapFirstSentenceMd(callout[2]);
+      return mapFirstSentence(title);
+    }
     parts.shift();
   }
   const plain = mapPlainText(parts.join(" "));
+  if (plain) how.md = mapFirstSentenceMd(parts.join(" "));
   return plain ? mapFirstSentence(plain) : "";
 }
 
@@ -605,7 +799,7 @@ function mapEmphasisOn(text, from = 0) {
     const words = raw.trim().replace(/[:：]$/, "").trim();
     const plain = mapPlainText(words);
     if (!plain || plain.length < 2 || plain.length > 60) return;
-    found.push({ kind, at, title: mapCut(kind === MAP_KIND_MARK ? plain : words, MAP_TITLE_MAX * 2), plain: mapCut(plain, MAP_TITLE_MAX), color: "", ink: "", ...extra });
+    found.push({ kind, at, title: mapCutMd(words, MAP_TITLE_MAX * 2), plain: mapCut(plain, MAP_TITLE_MAX), color: "", ink: "", ...extra });
   };
   let m;
   MAP_MARK_RE.lastIndex = 0;
@@ -643,17 +837,38 @@ function mapItemFace(words) {
     const colonInside = /[:：]\s*$/.test(bold[2]);
     const rest = mapPlainText(after.slice(sep.length));
     if (lead && lead.length <= MAP_ITEM_TITLE_MAX && (!rest || sep.trim() || colonInside)) {
-      return { title: mapCut(bold[2].replace(/[:：]\s*$/, "").trim(), MAP_TITLE_MAX * 2), plain: mapCut(lead, MAP_TITLE_MAX), summary: rest ? mapFirstSentence(rest) : "", leadEnd: bold[0].length - after.length };
+      return {
+        title: mapCutMd(bold[2].replace(/[:：]\s*$/, "").trim(), MAP_TITLE_MAX * 2),
+        plain: mapCut(lead, MAP_TITLE_MAX),
+        summary: rest ? mapFirstSentence(rest) : "",
+        summaryMd: rest ? mapFirstSentenceMd(after.slice(sep.length)) : "",
+        leadEnd: bold[0].length - after.length
+      };
     }
   }
   const plain = mapPlainText(words);
   // Short enough to be a title whole: "Step 1: Joint torque" is all title.
-  if (plain.length <= MAP_ITEM_TITLE_MAX) return { title: mapCut(words.trim(), MAP_TITLE_MAX * 2), plain, summary: "", leadEnd: 0 };
+  if (plain.length <= MAP_ITEM_TITLE_MAX) return { title: mapCutMd(words, MAP_TITLE_MAX * 2), plain, summary: "", summaryMd: "", leadEnd: 0 };
   // Too long: "Heat: energy moving…" — a lead of a few words, then what it is.
+  // Found again in the Markdown (where maths and links cannot hold the colon)
+  // so the box keeps what the lead and the rest are written with.
   const lead = MAP_PLAIN_LEAD_RE.exec(plain);
-  if (lead && lead[1].trim().split(/\s+/).length <= 5) return { title: lead[1].trim(), plain: lead[1].trim(), summary: mapFirstSentence(lead[2]), leadEnd: 0 };
-  const title = mapCut(plain, MAP_ITEM_TITLE_MAX);
-  return { title, plain: title, summary: mapFirstSentence(plain), leadEnd: 0 };
+  if (lead && lead[1].trim().split(/\s+/).length <= 5) {
+    const leadPlain = lead[1].trim();
+    const mdLead = MAP_PLAIN_LEAD_RE.exec(mapMaskMd(words.trim()));
+    const md = words.trim();
+    const titleMd = mdLead ? md.slice(0, mdLead[1].length).trim() : "";
+    const sameLead = titleMd && mapPlainText(titleMd) === leadPlain;
+    return {
+      title: sameLead ? mapCutMd(titleMd, MAP_TITLE_MAX * 2) : leadPlain,
+      plain: leadPlain,
+      summary: mapFirstSentence(lead[2]),
+      summaryMd: sameLead ? mapFirstSentenceMd(md.slice(mdLead[0].length - mdLead[2].length)) : "",
+      leadEnd: 0
+    };
+  }
+  const cut = mapCut(plain, MAP_ITEM_TITLE_MAX);
+  return { title: mapCutMd(words, MAP_ITEM_TITLE_MAX), plain: cut, summary: mapFirstSentence(plain), summaryMd: mapFirstSentenceMd(words), leadEnd: 0 };
 }
 
 // The leaves of a section, in the order they are written: its top-level list
@@ -695,7 +910,7 @@ function mapLeavesOf(lines, section, headingPlains) {
       const dedupe = `item:${mapPlainText(words).toLowerCase()}`;
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
-      item = { kind: MAP_KIND_ITEM, title: face.title, plain: face.plain, summary: face.summary, color: "", ink: "", start: line.start, end: line.end, line: i, children: [] };
+      item = { kind: MAP_KIND_ITEM, title: face.title, plain: face.plain, summary: face.summary, summaryMd: face.summaryMd, color: "", ink: "", start: line.start, end: line.end, line: i, children: [] };
       out.push(item);
       const skip = new Set([face.plain.toLowerCase()]);
       const wordsAt = line.text.length - list[3].length + (list[3].length - list[3].replace(MAP_TASK_RE, "").length);
@@ -724,8 +939,12 @@ function mapLeavesOf(lines, section, headingPlains) {
       keep(leaf, out, line, new Set());
       // A paragraph that opens "**Term:** what it is": the term's summary.
       if (lead && out.length > before && leaf.at === line.text.indexOf(lead[1])) {
-        const rest = mapPlainText(lead[3].replace(/^[ \t]*(?:[:：]|[—–-](?=\s))/, ""));
-        if (rest) out[out.length - 1].summary = mapFirstSentence(rest);
+        const restMd = lead[3].replace(/^[ \t]*(?:[:：]|[—–-](?=\s))/, "");
+        const rest = mapPlainText(restMd);
+        if (rest) {
+          out[out.length - 1].summary = mapFirstSentence(rest);
+          out[out.length - 1].summaryMd = mapFirstSentenceMd(restMd);
+        }
       }
     });
   }

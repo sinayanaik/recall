@@ -329,7 +329,7 @@ but where boxes were moved to and which were folded.
 
 | Say | Meaning | Code |
 |---|---|---|
-| **Map** | The Notes drawn as boxes and lines; the ◇ Map tab, and "Map beside the Notes" | view mode `map`; `#notesMapStage`; `src/notes/map-model.js` (the boxes and lines, pure), `map-layout.js` (where they go, pure), `map-edit.js` (links written into the Notes, pure), `map-view.js` (drawing it), `map-to-canvas.js` (To the Canvas); `styles/b5-notes-map.css` |
+| **Map** | The Notes drawn as boxes and lines; the ◇ Map tab, and "Map beside the Notes" | view mode `map`; `#notesMapStage`; `src/notes/map-model.js` (the boxes and lines, pure), `map-layout.js` (where they go, pure), `map-edit.js` (links written into the Notes, pure), `map-view.js` (drawing it), `map-inline.js` (a box's words drawn as the Notes draw them: maths, highlights, coloured words), `map-to-canvas.js` (To the Canvas); `styles/b5-notes-map.css` |
 | **link** | A solid arrow: a `[[#Heading]]` in the Notes, or one drawn on the Map by dragging a box's → handle onto another, which writes `→ label [[#Target]]` into the Notes | `addMapLink` / `removeMapLink` in `map-edit.js` |
 | **mention** | A faint dashed line: one section's text names another heading | `mention` edges in `map-model.js` |
 | **To the Canvas** | A copy of the Map, as drawn, onto a Canvas page as Blocks and connectors — not kept in step with the Notes | `copyMapToCanvas` |

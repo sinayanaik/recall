@@ -569,5 +569,69 @@ must("the words set apart at a place end after their closing mark", () => {
   return JUMP.slice(at, model.mapJumpWordEnd(JUMP, at)).endsWith("heat</span>") && JUMP.slice(bold, model.mapJumpWordEnd(JUMP, bold)) === "**Gravity:**" && model.mapJumpWordEnd(JUMP, 0) === -1;
 });
 
+// ── Boxes keep their words as Markdown, so the Map can draw them ──
+// A box's title and summary (summaryMd) are drawn the way the Notes draw them
+// (src/notes/map-inline.js); plain and summary stay the plain words.
+const MATHS = `# Spacecraft Model
+
+Pose defined in world frame $^W X^B$ parametrized by position $(x,y)$ and orientation $\\theta$ of the body.
+
+- Pose defined in world frame $^W X^B$ parametrized by position $(x,y)$ and orientation $\\theta$
+- If we take the input $F_{i,Wx}$, then the dynamics are affine in the input plus a constant term.
+- **Translation:** the acceleration \\(\\ddot{z}\\) depends on the inputs.
+
+## Notation
+
+> $^A p^C$ is the position vector of C measured from A, written in frame A.
+
+### Ratio
+
+<mark data-color="green">$\\frac{a}{b}$ ratio</mark> and <span style="color: #2563eb;">coloured $x_1$ words</span>.
+`;
+
+must("a long item's title and summary keep their maths whole", () => {
+  const m = build(MATHS);
+  const pose = m.nodes.find((n) => n.kind === "item" && n.plain.startsWith("Pose defined"));
+  return pose && /\$\^W X\^B\$/.test(pose.title) && (pose.title.match(/\$/g) || []).length % 2 === 0
+    && /\$\\theta\$/.test(pose.summaryMd) && /\$\(x,y\)\$/.test(pose.summaryMd)
+    && !pose.summary.includes("$") || JSON.stringify(pose && [pose.title, pose.summaryMd, pose.summary]);
+});
+must("subscripts survive in the summary's Markdown; the plain words stay plain", () => {
+  const m = build(MATHS);
+  const input = m.nodes.find((n) => n.kind === "item" && n.plain.startsWith("If we take"));
+  return input && input.summaryMd.includes("$F_{i,Wx}$") && input.summary.startsWith("If we take the input")
+    || JSON.stringify(input && [input.title, input.summaryMd, input.summary]);
+});
+must("a bold lead's rest keeps \\(…\\) maths", () => {
+  const m = build(MATHS);
+  const t = node(m, "Translation");
+  return t && t.summaryMd.includes("\\(\\ddot{z}\\)") || JSON.stringify(t && [t.title, t.summaryMd]);
+});
+must("a paragraph's and a quote's summary keep their maths", () => {
+  const m = build(MATHS);
+  const sec = node(m, "Spacecraft Model");
+  const notation = node(m, "Notation");
+  return sec.summaryMd.startsWith("Pose defined in world frame $^W X^B$") && notation.summaryMd.startsWith("$^A p^C$ is the position")
+    || JSON.stringify([sec.summaryMd, notation.summaryMd]);
+});
+must("a highlight's and a coloured term's title keep their maths", () => {
+  const m = build(MATHS);
+  const mark = m.nodes.find((n) => n.kind === "mark");
+  const ink = m.nodes.find((n) => n.ink);
+  return mark?.title.includes("$\\frac{a}{b}$") && ink?.title.includes("$x_1$") || JSON.stringify([mark?.title, ink?.title]);
+});
+must("a cut never lands in a formula and closes what it left open", () => {
+  const long = `**${"word ".repeat(20)}$a+b$** <span style="color: red">${"more ".repeat(10)}</span>`;
+  const cut = model.mapCutMd(long, 30);
+  const maths = model.mapCutMd(`${"x".repeat(25)} $\\alpha + \\beta + \\gamma$ tail words`, 30);
+  return cut.endsWith("…**") && (maths.includes("$\\alpha + \\beta + \\gamma$") || !maths.includes("$"))
+    && model.mapCutMd(`<span style="color: red">${"red ".repeat(20)}</span>`, 20).endsWith("…</span>")
+    || JSON.stringify([cut, maths]);
+});
+must("a sentence does not end at a full stop inside maths", () => {
+  const s = model.mapFirstSentenceMd("The value $x = 1.5$ is the start of it all. Then more.");
+  return s === "The value $x = 1.5$ is the start of it all." || s;
+});
+
 console.log(`CHECK: ${ran} checks · ${failures} failed`);
 process.exit(failures ? 1 : 0);
