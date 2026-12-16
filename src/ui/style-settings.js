@@ -20,7 +20,7 @@ import { applyNotesFoldState } from "../render/block-cache.js?v=__BUILD__";
 import { setCanvasBlockMeasure, setCanvasBlockWidthMode, setCanvasDropWidths } from "../documents/block-measure.js?v=__BUILD__";
 import { scheduleMarkdownTableFit } from "../render/tables.js?v=__BUILD__";
 import { showConfirmModal, showToast } from "./feedback.js?v=__BUILD__";
-import { defaultStyleProfiles, legacySpacingDefaults, styleControlGroups, styleCssVariables, styleDefaults, styleDensityPresets, styleFieldByKey, styleScopeById, styleScopeKeys, styleScopes, styleV6Seeds } from "./style-schema.js?v=__BUILD__";
+import { defaultStyleProfiles, headingInkChoices, legacySpacingDefaults, styleControlGroups, styleCssVariables, styleDefaults, styleDensityPresets, styleFieldByKey, styleScopeById, styleScopeKeys, styleScopes, styleV6Seeds } from "./style-schema.js?v=__BUILD__";
 import { prefersMobileStyleProfile, styleProfiles } from "./style-tokens.js?v=__BUILD__";
 import { resolveFontFamily } from "./fonts.js?v=__BUILD__";
 import { currentThemeId } from "./theme.js?v=__BUILD__";
@@ -316,7 +316,20 @@ const CODE_MARK_SCALES = { subtle: "0.7", medium: "1", strong: "1.5" };
 // own raw-editor and code sizes, and the spacing defaults went tight.
 // 6: one section per surface, each edited from its own ◐. Settings that several
 // surfaces used to share were split, one per section (styleV6Seeds).
-export const STYLE_SETTINGS_VERSION = 6;
+// 7: Headings → Colour, one colour for every level. The Canvas's own choice
+// follows the Notes' by default now; a stored "ladder" was only ever its old
+// default, so it moves to "inherit" once (upgradeToV7).
+export const STYLE_SETTINGS_VERSION = 7;
+
+// The v7 upgrade: the Canvas's heading colour was "ladder" by default and could
+// only be changed to accent or text, so a stored "ladder" was inherited, not
+// chosen. It becomes "Same as Notes", like the H1–H6 sizes. The Notes' and the
+// Cards' colours are new keys and start at their default, the theme accent.
+function upgradeToV7(settings) {
+  if (!settings || typeof settings !== "object") return settings;
+  if (settings.canvasHeadingColor !== "ladder") return settings;
+  return { ...settings, canvasHeadingColor: "inherit" };
+}
 
 // The v6 upgrade, applied to a profile stored before it: each split-off key
 // starts as a copy of the shared value it came from, so no section changes the
@@ -379,6 +392,7 @@ export function normalizeStyleProfiles(raw = {}) {
     let out = settings;
     if (storedVersion < 5) out = upgradeToV5(dropPreV3(out), profile);
     if (storedVersion < 6) out = upgradeToV6(out);
+    if (storedVersion < 7) out = upgradeToV7(out);
     return out;
   };
 
@@ -818,8 +832,20 @@ export function applyStyleSettings(rawSettings, options = {}) {
     if (settings[key] && settings[key] !== "inherit") root.style.setProperty(property, resolveFontFamily(settings[key]));
     else root.style.removeProperty(property);
   });
-  if (settings.canvasHeadingColor && settings.canvasHeadingColor !== "ladder") root.dataset.canvasHeadingInk = settings.canvasHeadingColor;
-  else delete root.dataset.canvasHeadingInk;
+  // Headings → Colour, for the Cards, the Notes and the Canvas: a mode on
+  // <html> and, for a fixed colour, its hue (styles/b6-heading-ink.css works
+  // the colour out on each heading). The Canvas's "Same as Notes" is resolved
+  // here, so its rules need not know the Notes' choice.
+  const canvasHeadingColor = settings.canvasHeadingColor === "inherit" ? settings.notesHeadingColor : settings.canvasHeadingColor;
+  [["cards", settings.headingColor], ["notes", settings.notesHeadingColor], ["canvas", canvasHeadingColor]].forEach(([surface, choice]) => {
+    const ink = headingInkChoices[choice];
+    const attribute = `${surface}HeadingInk`;
+    const hue = `--${surface}-heading-hue`;
+    if (ink) root.dataset[attribute] = ink.mode;
+    else delete root.dataset[attribute];
+    if (ink?.hue) root.style.setProperty(hue, ink.hue);
+    else root.style.removeProperty(hue);
+  });
   if (settings.canvasCodeLook && settings.canvasCodeLook !== "paper") root.dataset.canvasCodeLook = settings.canvasCodeLook;
   else delete root.dataset.canvasCodeLook;
   root.style.setProperty("--question-justify-items", questionJustifyItems(settings.questionAlign));

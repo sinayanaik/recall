@@ -1,0 +1,112 @@
+/* ── One colour for every heading ─────────────────────────────────────────────
+ *
+ * The heading ladder (styles/06-rendered.css, copied for Quick Notes in
+ * 15-headings.css and for Live editing in b2-notes-live.css) coloured the six
+ * levels by turns: H1 accent, H2 text, H3 accent, H4 text, H5/H6 muted — and
+ * the underline of H1/H2 in the accent while H3's was its own colour. A note
+ * with an H2 next to an H3 read as two unrelated styles.
+ *
+ * Now ◐ Cards / Notes / Canvas → Headings → Colour picks ONE colour for all six
+ * levels, words and underline alike. The level still shows in the size (H1–H6
+ * size), the weight and the underline's length and dash, none of which change
+ * here. "By level" is the old ladder: no attribute, so none of these rules.
+ *
+ * applyStyleSettings (src/ui/style-settings.js) puts the choice on <html> as a
+ * MODE, not a colour: data-{cards,notes,canvas}-heading-ink = accent | text |
+ * hue, plus --{…}-heading-hue for a fixed colour. The colour itself is worked
+ * out HERE, on the heading, because the tokens are not the same everywhere: a
+ * page of a PDF or a Canvas re-sets --accent-strong and --text to read on its
+ * paper (styles/94-paper-tones.css), and a Block with its own Text colour
+ * re-sets them again (styles/58-block-style.css). A colour resolved once on
+ * <html> would be the page-less one. A fixed hue is mixed with the --text
+ * under it for the same reason: lighter on a dark page, deeper on a light one.
+ *
+ * Which setting reaches where — the same split as the H1–H6 sizes
+ * (styles/79-tab-text.css): Notes for the notes, the Highlights pane, Quick
+ * Notes and Blocks on a PDF; Canvas for Blocks on a Canvas (which follows
+ * Notes until it is set — resolved in applyStyleSettings); Cards for every
+ * other place markdown is drawn.
+ *
+ * Every selector keeps the specificity of the ladder rule it overrides (the
+ * scope is inside :where), and this file loads after all of them, so it wins
+ * over the ladder and over nothing else: a card's flattened question face,
+ * a Block's own heading colour, a Shapes text box, the export themes and the
+ * print-safe copies are all more specific and stay as they were.
+ */
+
+/* ── Cards: everywhere that is not a Notes or document surface ──────────── */
+:where(:root[data-cards-heading-ink="accent"]) :is(.rendered, .qn-card-body, .epub-preview-chapter-body):not(:where(#notesStage, .highlight-cycle, #quickNotesBoard, .document-stage, .region-block-host) *) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--accent-strong);
+}
+:where(:root[data-cards-heading-ink="text"]) :is(.rendered, .qn-card-body, .epub-preview-chapter-body):not(:where(#notesStage, .highlight-cycle, #quickNotesBoard, .document-stage, .region-block-host) *) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text);
+}
+:where(:root[data-cards-heading-ink="hue"]) :is(.rendered, .qn-card-body, .epub-preview-chapter-body):not(:where(#notesStage, .highlight-cycle, #quickNotesBoard, .document-stage, .region-block-host) *) :is(h1, h2, h3, h4, h5, h6) {
+  color: color-mix(in srgb, var(--cards-heading-hue) 70%, var(--text));
+}
+:where(:root[data-cards-heading-ink]) :is(.rendered, .qn-card-body, .epub-preview-chapter-body):not(:where(#notesStage, .highlight-cycle, #quickNotesBoard, .document-stage, .region-block-host) *) :is(h1, h2, h3, h4, h5, h6)::after {
+  border-top-color: currentColor;
+}
+
+/* ── Notes: the notes, the Highlights pane, Quick Notes, Blocks on a PDF ─── */
+:where(:root[data-notes-heading-ink="accent"] :is(#notesStage, .highlight-cycle, #quickNotesBoard, :is(.document-stage, .region-block-host):not([data-doc-slot="notebook"]))) :is(.rendered, .qn-card-body) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--accent-strong);
+}
+:where(:root[data-notes-heading-ink="text"] :is(#notesStage, .highlight-cycle, #quickNotesBoard, :is(.document-stage, .region-block-host):not([data-doc-slot="notebook"]))) :is(.rendered, .qn-card-body) :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text);
+}
+:where(:root[data-notes-heading-ink="hue"] :is(#notesStage, .highlight-cycle, #quickNotesBoard, :is(.document-stage, .region-block-host):not([data-doc-slot="notebook"]))) :is(.rendered, .qn-card-body) :is(h1, h2, h3, h4, h5, h6) {
+  color: color-mix(in srgb, var(--notes-heading-hue) 70%, var(--text));
+}
+:where(:root[data-notes-heading-ink] :is(#notesStage, .highlight-cycle, #quickNotesBoard, :is(.document-stage, .region-block-host):not([data-doc-slot="notebook"]))) :is(.rendered, .qn-card-body) :is(h1, h2, h3, h4, h5, h6)::after {
+  border-top-color: currentColor;
+}
+
+/* Live editing draws the same six from CodeMirror lines, its underline a
+   background gradient (styles/b2-notes-live.css). */
+:where(:root[data-notes-heading-ink="accent"]) .notes-live :is(.cm-live-h1, .cm-live-h2, .cm-live-h3, .cm-live-h4, .cm-live-h5, .cm-live-h6) {
+  color: var(--accent-strong);
+}
+:where(:root[data-notes-heading-ink="text"]) .notes-live :is(.cm-live-h1, .cm-live-h2, .cm-live-h3, .cm-live-h4, .cm-live-h5, .cm-live-h6) {
+  color: var(--text);
+}
+:where(:root[data-notes-heading-ink="hue"]) .notes-live :is(.cm-live-h1, .cm-live-h2, .cm-live-h3, .cm-live-h4, .cm-live-h5, .cm-live-h6) {
+  color: color-mix(in srgb, var(--notes-heading-hue) 70%, var(--text));
+}
+:where(:root[data-notes-heading-ink]) .notes-live :is(.cm-live-h1, .cm-live-h2) {
+  background-image: linear-gradient(currentColor, currentColor);
+}
+
+/* The fold arrow (styles/63-notes-fold-twisty.css) in the heading's own
+   colour, so the arrow, the words and the line under them are one thing. Open
+   is a tint of it; folded is a tile filled with it. */
+:where(:root[data-notes-heading-ink]) .notes-fold-twisty {
+  color: inherit;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+:where(:root[data-notes-heading-ink]) .notes-fold-twisty:hover {
+  background: color-mix(in srgb, currentColor 28%, transparent);
+}
+:where(:root[data-notes-heading-ink]) :is(h1, h2, h3, h4, h5, h6)[data-fold-collapsed="true"] > .notes-fold-twisty,
+:where(:root[data-notes-heading-ink]) :is(h1, h2, h3, h4, h5, h6)[data-fold-collapsed="true"] > .notes-fold-twisty:hover {
+  background: currentColor;
+}
+:where(:root[data-notes-heading-ink]) :is(h1, h2, h3, h4, h5, h6)[data-fold-collapsed="true"] > .notes-fold-twisty .notes-fold-twisty-glyph {
+  color: var(--card);
+}
+
+/* ── Canvas: Blocks on a Canvas page ────────────────────────────────────────
+   Not a Shapes text box: its headings are the colour of its words, which the
+   reader picked on the pen's bar. */
+:where(:root[data-canvas-heading-ink="accent"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--accent-strong);
+}
+:where(:root[data-canvas-heading-ink="text"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6) {
+  color: var(--text);
+}
+:where(:root[data-canvas-heading-ink="hue"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6) {
+  color: color-mix(in srgb, var(--canvas-heading-hue) 70%, var(--text));
+}
+:where(:root[data-canvas-heading-ink] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6)::after {
+  border-top-color: currentColor;
+}
