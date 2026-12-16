@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b6-heading-ink.css":
+    "◐ Cards / Notes / Canvas → Headings → Colour: one colour for all six " +
+    "heading levels, words, underline and fold arrow alike, worked out on the " +
+    "heading so it reads on a page's paper — or the old colour-by-level ladder.",
   "b5-notes-map.css":
     "The Map (src/notes/map-view.js): the Notes as boxes and lines — its " +
     "stage, its tools, the boxes, the lines and the label a link is given.",

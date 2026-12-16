@@ -230,23 +230,9 @@
 :where(.document-stage, .region-block-host) :is(.pdf-block-body, .pdf-shape-text-body) :is(h3, h4) { font-weight: var(--doc-head-weight, 700); }
 :where(.document-stage, .region-block-host) :is(.pdf-block-body, .pdf-shape-text-body) :is(h5, h6) { font-weight: var(--doc-head-weight, 600); }
 
-/* ◐ Canvas → Headings → Colour. The ladder (accent and text by level) is the
-   default and needs no rule. Both others are drawn in the page's own tokens,
-   so the accent is the theme's made readable on the paper, and a Block whose
-   Text colour is set carries it (styles/58-block-style.css rebinds the tokens
-   inside such a Block). Not a Shapes text box: its headings are the colour of
-   its words, which the reader picked on the pen's bar. */
-:where(:root[data-canvas-heading-ink="accent"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--accent-strong);
-}
-
-:where(:root[data-canvas-heading-ink="text"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2, h3, h4, h5, h6) {
-  color: var(--text);
-}
-
-:where(:root[data-canvas-heading-ink="text"] :is(.document-stage, .region-block-host)[data-doc-slot="notebook"]) .pdf-block-body :is(h1, h2)::after {
-  border-top-color: currentColor;
-}
+/* ◐ Canvas → Headings → Colour lives with the Notes' and the Cards' in
+   styles/b6-heading-ink.css: one colour for all six levels, worked out on the
+   heading so it reads on the paper under it. */
 
 /* Code: its face and its line spacing. Prism's theme sets both on any element
    with a language class (Consolas…, 1.5), so a listing with a language falls

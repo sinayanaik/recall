@@ -114,7 +114,8 @@ const sharedDefaults = {
   canvasTableFontScale: "auto",
   canvasHeadingFontFamily: "inherit",
   canvasHeadingWeight: "auto",
-  canvasHeadingColor: "ladder",
+  // "inherit" follows ◐ Notes → Headings → Colour (v7; it was "ladder").
+  canvasHeadingColor: "inherit",
   canvasHeadingH1Scale: "inherit",
   canvasHeadingH2Scale: "inherit",
   canvasHeadingH3Scale: "inherit",
@@ -124,7 +125,11 @@ const sharedDefaults = {
   canvasCodeFontFamily: "inherit",
   canvasCodeLineHeight: "inherit",
   canvasCodeLook: "paper",
-  canvasLabelFontFamily: "inherit"
+  canvasLabelFontFamily: "inherit",
+  // Headings → Colour, for the Cards and the Notes: one colour for every
+  // level (headingInkChoices below). "ladder" is the old colour-by-level look.
+  headingColor: "accent",
+  notesHeadingColor: "accent"
 };
 
 // One entry per control in styleControlGroups, per profile — nothing more.
@@ -389,6 +394,41 @@ const headingFields = (prefix, where) => [1, 2, 3, 4, 5, 6].map((level) => ({
   hint: `Heading ${level} ${where}, as a multiple of the text around it — 1 is the same size, 1.2 is a fifth bigger.`
 }));
 
+// ◐ … → Headings → Colour. Each choice is a MODE for styles/b6-heading-ink.css,
+// which works the colour out on the heading itself (a page's paper re-sets the
+// tokens), and a fixed hue for the "hue" mode — mixed there with the --text
+// under it, so it is lighter on a dark theme and deeper on a light one. The
+// hues are the highlight colours' (styles/13a-section-style.css) plus teal and
+// red. "ladder" has no entry: it writes nothing, and the ladder applies.
+export const headingInkChoices = {
+  accent: { mode: "accent" },
+  text: { mode: "text" },
+  blue: { mode: "hue", hue: "#3b82f6" },
+  teal: { mode: "hue", hue: "#14b8a6" },
+  green: { mode: "hue", hue: "#22c55e" },
+  amber: { mode: "hue", hue: "#e0b400" },
+  orange: { mode: "hue", hue: "#f97316" },
+  red: { mode: "hue", hue: "#ef4444" },
+  pink: { mode: "hue", hue: "#ec4899" },
+  purple: { mode: "hue", hue: "#8b5cf6" }
+};
+
+const headingInkLabels = {
+  accent: "Theme accent", text: "Same as the words", blue: "Blue", teal: "Teal", green: "Green",
+  amber: "Amber", orange: "Orange", red: "Red", pink: "Pink", purple: "Purple",
+  ladder: "By level — accent and text by turns (old look)"
+};
+
+const headingColorField = (key, where, extra = {}) => {
+  const lead = extra.lead || [];
+  const options = [...lead, ...Object.keys(headingInkChoices), "ladder"];
+  return {
+    key, label: "Colour", type: "select", options,
+    optionLabels: { ...headingInkLabels, ...(extra.optionLabels || {}) },
+    hint: `One colour for every heading ${where}: H1 to H6, their words and the line under them. The level still shows in the size, the weight and the line's length. The theme's accent is made readable on the page under it, and a fixed colour is lightened on a dark theme and deepened on a light one.${extra.hintTail || ""}`
+  };
+};
+
 export const styleControlGroups = [
   // ── Theme & App ──────────────────────────────────────────────────────────
   {
@@ -473,7 +513,10 @@ export const styleControlGroups = [
   {
     title: "Headings",
     scope: "cards",
-    fields: headingFields("headingH", "on cards and in All Cards")
+    fields: [
+      headingColorField("headingColor", "on cards, in All Cards and in every other place that is not the Notes or a page"),
+      ...headingFields("headingH", "on cards and in All Cards")
+    ]
   },
   {
     title: "Card",
@@ -526,6 +569,7 @@ export const styleControlGroups = [
         optionLabels: { on: "On — 1, 1.1, 1.2…", off: "Off" },
         hint: "Numbers each heading by its place in the note, like 1, 1.1, 1.2, and hides any number already typed at the start of a heading. The numbers are only drawn: your text is not changed, except that headings you paste or import arrive without their old numbers."
       },
+      headingColorField("notesHeadingColor", "in notes, the Highlights pane, Quick Notes and Blocks on PDFs — and on a Canvas, unless ◐ Canvas → Headings sets its own"),
       ...headingFields("notesHeadingH", "in notes, the Highlights pane, Quick Notes and Blocks on PDFs — and on a Canvas, unless ◐ Canvas → Headings sets its own")
     ]
   },
@@ -713,11 +757,11 @@ export const styleControlGroups = [
         hint: "Typeface for H1–H6 inside Blocks and Shapes text boxes on a Canvas."
       },
       { key: "canvasHeadingWeight", label: "Weight", type: "text", probe: "font-weight", auto: "800–600", hint: "Heading thickness: 1 to 1000, or normal/bold. Empty keeps the usual steps, heavier for H1 and H2, lighter for H5 and H6." },
-      {
-        key: "canvasHeadingColor", label: "Colour", type: "select", options: ["ladder", "accent", "text"],
-        optionLabels: { ladder: "Theme (accent and text by level)", accent: "Theme accent", text: "Same as the words" },
-        hint: "What colour headings take. The theme's accent is always made readable on the paper under it."
-      },
+      headingColorField("canvasHeadingColor", "in Blocks on a Canvas", {
+        lead: ["inherit"],
+        optionLabels: { inherit: "Same as Notes" },
+        hintTail: " Same as Notes follows ◐ Notes → Headings → Colour."
+      }),
       ...headingFields("canvasHeadingH", "in Blocks on a Canvas").map((field) => ({
         ...field,
         hint: `${field.hint} Leave empty to follow Notes.`,
@@ -905,9 +949,10 @@ export const styleCssVariables = {
   canvasCodeFontSize: "--canvas-code-font-size",
   // The rest of the Canvas's type. The four faces (canvas*FontFamily) are KEYS
   // into fontFamilyChoices and are written by hand in applyStyleSettings, like
-  // notesFontFamily; canvasHeadingColor and canvasCodeLook are attributes on
-  // <html>, not values. Each empty one is removed, and every rule that reads
-  // them carries the fallback that is the Canvas as it always was.
+  // notesFontFamily; canvasHeadingColor (with headingColor and
+  // notesHeadingColor) and canvasCodeLook are attributes on <html>, not
+  // values. Each empty one is removed, and every rule that reads them carries
+  // the fallback that is the Canvas as it always was.
   canvasBlockFontWeight: "--canvas-block-font-weight",
   canvasBlockLetterSpacing: "--canvas-block-letter-spacing",
   canvasTableFontScale: "--canvas-table-scale",

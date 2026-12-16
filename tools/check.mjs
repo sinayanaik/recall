@@ -722,6 +722,10 @@ const checks = [
     // (and beside a code block, a quote and a rule). Plus the depths, a click
     // folding a section, the setting off, and a list hugging its lead-in line.
     ["section-lines ", ["node", ["tools/section-lines-check.mjs"], ROOT]],
+    // Headings → Colour: one colour for all six levels by default, words,
+    // underline and fold arrow alike; each fixed colour readable on a light and
+    // a dark theme; each surface on its own setting; the v7 upgrade.
+    ["heading-ink   ", ["node", ["tools/heading-ink-check.mjs"], ROOT]],
     ["ribbon        ", ["node", ["tools/ribbon-check.mjs"], ROOT]],
     // The JOIN nothing used to ask about: a contents row is a descriptor scanned
     // out of the SOURCE, a jump needs an ELEMENT, and the two are married by
