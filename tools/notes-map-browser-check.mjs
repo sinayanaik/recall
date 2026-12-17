@@ -67,6 +67,28 @@ A heat engine turns heat into work, using the flow from hot to cold.
 Work is force times distance.
 `;
 
+// Maths and every other inline element of the Notes, in titles and summaries.
+const MATHS_NOTES = String.raw`# Spacecraft Model
+
+Pose defined in world frame $^W X^B$ parametrized by position $(x,y)$ and orientation $\theta$ of the body.
+
+- Pose defined in world frame $^W X^B$ parametrized by position $(x,y)$ and orientation $\theta$
+- If we take the input $F_{i,Wx}$, then the dynamics are affine in the input plus a constant term.
+- **Translation:** the acceleration \(\ddot{z}\) depends on the thrust inputs, plus gravity.
+
+## Notation
+
+> $^A p^C$ is the position vector of C measured from A, written in frame A.
+
+### Ratio
+
+The **ratio** <mark data-color="green">$\frac{a}{b}$ ratio</mark> and <span style="color: #2563eb;">coloured $x_1$ words</span> sit in one sentence here.
+
+### Odds and ends
+
+- <u>Underlined</u> words with ~~struck~~ ones, ${"`"}code${"`"}, x<sup>2</sup> and {{c1::hidden words}} with a [link](https://example.com).
+`;
+
 // Words set apart inside bullets, and links that have boxes between them.
 const RICH_NOTES = `# Forces
 
@@ -580,6 +602,46 @@ try {
   await page.evaluate(`() => document.querySelector('#notesMapStage [data-map-action="fit"]').click()`);
   await settle(200);
   await snap("map-rich.png");
+
+  // ── A box's words, drawn as the Notes draw them ──
+  const drawnWords = await page.evaluate(`async (t) => {
+    const { api, settle } = window.__recall;
+    api.state.notes = t;
+    api.setViewMode("map");
+    await settle(1400);
+    document.querySelector('#notesMapStage [data-map-action="fit"]').click();
+    await settle(200);
+    const stage = document.getElementById("notesMapStage");
+    const parts = [...stage.querySelectorAll(".map-node-title, .map-node-summary")];
+    // What a box shows as words once its formulas are drawn: KaTeX keeps the
+    // TeX in an annotation, which is not what a reader sees.
+    const shown = (n) => { const c = n.cloneNode(true); c.querySelectorAll(".katex-mathml").forEach((m) => m.remove()); return c.textContent; };
+    const leftovers = ["$", "\\\\(", "\\\\theta", "\\\\ddot", "\\\\frac", "{i,Wx}", "**", "<span", "<mark", "~~", "{{"];
+    const raw = parts.map(shown).filter((w) => leftovers.some((bit) => w.includes(bit)));
+    const has = (sel) => parts.some((n) => n.querySelector(sel));
+    const summaries = [...stage.querySelectorAll(".map-node-summary")];
+    return {
+      raw,
+      formulas: stage.querySelectorAll(".map-node .katex").length,
+      inSummaries: summaries.filter((n) => n.querySelector(".katex")).length,
+      mark: has("mark[data-color='green']"), ink: has("span[style*='color']"), u: has("u"), s: has("s, del"),
+      code: has("code:not(.map-math-source)"), cloze: has(".map-cloze"), bold: has("strong"), sup: has("sup"),
+      noLinks: !stage.querySelector(".map-node a, .map-node img")
+    };
+  }`, MATHS_NOTES);
+  check("maths in titles and summaries is drawn, never left as its source", drawnWords.raw.length === 0 && drawnWords.formulas >= 8 && drawnWords.inSummaries >= 3, JSON.stringify(drawnWords));
+  check("...and so are highlights, coloured, underlined and struck words, code, bold, sup and a cloze's words", drawnWords.mark && drawnWords.ink && drawnWords.u && drawnWords.s && drawnWords.code && drawnWords.bold && drawnWords.sup && drawnWords.cloze, JSON.stringify(drawnWords));
+  check("...with no link or picture inside a box", drawnWords.noLinks, JSON.stringify(drawnWords));
+  const mathOverlap = await page.evaluate(`() => {
+    const r = [...document.querySelectorAll("#notesMapStage .map-node")].map((n) => n.getBoundingClientRect());
+    for (let i = 0; i < r.length; i += 1) for (let j = i + 1; j < r.length; j += 1) {
+      const a = r[i], b = r[j];
+      if (a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1) return [i, j];
+    }
+    return null;
+  }`);
+  check("...and boxes with formulas in them still never overlap", mathOverlap === null, JSON.stringify(mathOverlap));
+  await snap("map-maths.png");
 
   // ── A Map past what a Canvas page is set up at ──
   const big = await page.evaluate(`async () => {

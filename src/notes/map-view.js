@@ -26,8 +26,6 @@
 
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
-import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { findMathRanges } from "../render/math.js?v=__BUILD__";
 import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
 import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
@@ -45,6 +43,7 @@ import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
 import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
 import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
 import { addMapLink, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
+import { mapInlineHtml } from "./map-inline.js?v=__BUILD__";
 import { layoutMap, routeCross, treePath } from "./map-layout.js?v=__BUILD__";
 import {
   MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ITEM,
@@ -290,42 +289,12 @@ function mapBuildStage() {
 
 // ── Titles ────────────────────────────────────────────────────────────────
 
-// A box's words as HTML: bold, italics, code and maths drawn, links read as
-// their words, nothing else. Never the Notes' full renderer — a Map of three
-// hundred boxes would be three hundred Markdown renders on every keystroke.
-function mapTitleHtml(markdown) {
-  const raw = String(markdown || "")
-    .replace(/<\/?mark\b[^>]*>/gi, "")
-    .replace(/<[^>]+>/g, "")
-    .replace(/\[\[([^[\]\n|]+?)(?:\|[^[\]\n]*?)?\]\]/g, (m, title) => title.replace(/^#/, ""))
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "")
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1");
-  const parts = [];
-  // Maths first, out of the way of the emphasis rules — every delimiter the
-  // Notes renderer reads ($…$, $$…$$, \(…\), \[…\], \begin{…}), found by the
-  // same rules, drawn inline because a box is one line of words.
-  let last = 0;
-  for (const [start, end] of findMathRanges(raw)) {
-    const span = raw.slice(start, end);
-    const width = span.startsWith("\\begin{") ? 0 : span.startsWith("$$") || span.startsWith("\\") ? 2 : 1;
-    parts.push({ text: raw.slice(last, start) });
-    parts.push({ tex: span.slice(width, span.length - width) });
-    last = end;
-  }
-  parts.push({ text: raw.slice(last) });
-  return parts.map((part) => {
-    if (part.tex != null) {
-      try {
-        if (window.katex) return window.katex.renderToString(part.tex, { throwOnError: false, displayMode: false });
-      } catch { /* drawn as its source below */ }
-      return `<code>${escapeHtml(part.tex)}</code>`;
-    }
-    return escapeHtml(part.text)
-      .replace(/`([^`]+)`/g, "<code>$1</code>")
-      .replace(/(\*\*|__)(?=\S)(.+?\S)\1/g, "<strong>$2</strong>")
-      .replace(/(^|[^*\w])[*_](?=\S)([^*_]+?\S)[*_](?![*\w])/g, "$1<em>$2</em>")
-      .replace(/~~(.+?)~~/g, "<s>$1</s>");
-  }).join("");
+// A box's words as HTML, the way the Notes draw them: mapInlineHtml
+// (src/notes/map-inline.js). A highlight's own box is already its colour, so
+// its words are not highlighted again inside it.
+function mapBoxWordsHtml(markdown, highlightBox = false) {
+  const words = highlightBox ? String(markdown || "").replace(/<\/?mark\b[^>]*>/gi, "") : markdown;
+  return mapInlineHtml(words);
 }
 
 // ── Painting ──────────────────────────────────────────────────────────────
@@ -382,7 +351,7 @@ function mapNodeElement(node, model, visible) {
     if (words) {
       const summary = document.createElement("div");
       summary.className = "map-node-summary";
-      summary.textContent = words;
+      summary.innerHTML = mapBoxWordsHtml(node.summaryMd || words);
       box.appendChild(summary);
     }
     if (node.key === mapPickedKey) box.classList.add("is-picked");
@@ -390,12 +359,12 @@ function mapNodeElement(node, model, visible) {
   }
   const title = document.createElement("div");
   title.className = "map-node-title";
-  title.innerHTML = mapTitleHtml(node.title);
+  title.innerHTML = mapBoxWordsHtml(node.title, node.kind === MAP_KIND_MARK);
   box.appendChild(title);
   if (mapPrefs.summaries && mapSummaryShown(node, model, visible)) {
     const summary = document.createElement("div");
     summary.className = "map-node-summary";
-    summary.textContent = node.summary;
+    summary.innerHTML = mapBoxWordsHtml(node.summaryMd || node.summary);
     box.appendChild(summary);
   }
   const folded = mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
