@@ -19,7 +19,6 @@ import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { toolbarFormatFn } from "../editor/toolbar-actions.js?v=__BUILD__";
 import { MARK_HIGHLIGHT_COLORS } from "../format/highlight-colors.js?v=__BUILD__";
 import { RENDER_TEXT_COLORS } from "../format/render-toolbar.js?v=__BUILD__";
-import { applyFormatToTextarea } from "../format/selection-tools.js?v=__BUILD__";
 import { openImagePicker } from "../images/paste.js?v=__BUILD__";
 import { scanCodeRegions } from "../render/preprocess.js?v=__BUILD__";
 import { customCalloutTypes } from "../render/callout-types.js?v=__BUILD__";
@@ -219,7 +218,9 @@ export function commitSlashMenu() {
   const command = row.command;
   // New callout… is not remembered: the callout it makes is, once saved.
   if (command.action !== "callout-new") rememberSlashRecent(command.id);
-  const result = runSlashCommand(command, textarea.value, live, row.rest, { now: new Date() });
+  // A colour, highlight or clear is worked out here too, with the formatting
+  // buttons' own transform, so the whole command is one edit and one undo.
+  const result = runSlashCommand(command, textarea.value, live, row.rest, { now: new Date(), styleFormat: toolbarFormatFn });
 
   // One undo step for the whole command, "/Table" and all.
   pushNotesUndo(`/${command.title}`);
@@ -229,8 +230,6 @@ export function commitSlashMenu() {
     openImagePicker(textarea, result.selStart);
   } else if (result.action === "drawing") {
     insertInkDrawing(textarea, result.selStart);
-  } else if (result.action === "style") {
-    styleSlashLine(textarea, result);
   } else if (result.action === "callout-new") {
     newSlashCallout(textarea, result, row.rest);
   } else if (result.action === "mermaid-new") {
@@ -320,21 +319,6 @@ function writeSlashEdit(textarea, result) {
   try { textarea.setSelectionRange(result.selStart, result.selEnd); } catch { /* detached */ }
   textarea.dispatchEvent(new Event("input", { bubbles: true }));
   textarea.focus();
-}
-
-// Colour or highlight the line's text — not its "## " or "- " — with the same
-// transform the formatting buttons use, so the line comes out exactly as if it
-// had been selected and the swatch pressed.
-function styleSlashLine(textarea, result) {
-  const line = result.value.slice(result.lineStart, result.lineEnd);
-  const lead = (/^[ \t]*(?:>[ \t]?)*(?:#{1,6}[ \t]+|(?:[-*+]|\d{1,9}[.)])[ \t]+(?:\[[ xX]\][ \t]+)?)?/.exec(line) || [""])[0].length;
-  const start = result.lineStart + lead;
-  const end = result.lineEnd;
-  if (end <= start) return;
-  const formatFn = toolbarFormatFn(result.style || {});
-  if (!formatFn) return;
-  textarea.setSelectionRange(start, end);
-  applyFormatToTextarea(textarea, formatFn);
 }
 
 // ── Wiring ────────────────────────────────────────────────────────────────

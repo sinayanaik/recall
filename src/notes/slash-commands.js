@@ -24,8 +24,8 @@
 //   { value, selStart, selEnd, action: "…" }     — an edit (the "/…" taken
 //                                                  out) and then something the
 //                                                  DOM side does: "image",
-//                                                  "drawing", "style",
-//                                                  "callout-new".
+//                                                  "drawing", "callout-new",
+//                                                  "mermaid-new".
 // Inside the text a command writes, CARET marks where the caret goes, or
 // SELECT_START…SELECT_END a placeholder to select.
 
@@ -309,7 +309,11 @@ export const CODE_LANGUAGE_NAMES = {
 //   "lines"   — puts a multi-line block on lines of its own (table, fence).
 //   "inline"  — writes text where the "/" was.
 //   "line"    — acts on the whole line (move, duplicate, delete).
-//   "action"  — the DOM side takes over (image, drawing, colour).
+//   "style"   — colours, highlights or clears: the line's text, the words
+//               typed after it, or (on an empty line) an empty pair to type
+//               into. The transform is the formatting buttons' own, handed in
+//               as env.styleFormat (see runSlashCommand).
+//   "action"  — the DOM side takes over (image, drawing, a form).
 function slashBlockPrefix(prefix) {
   return { kind: "block", prefix: () => prefix };
 }
@@ -380,12 +384,12 @@ function slashFormatCommands() {
     slashWrapCommand("underline", "Underline", "<u>", "</u>", ["u", "underline"], "U̲"),
     slashWrapCommand("strike", "Strikethrough", "~~", "~~", ["s", "strike", "cross out", "strikeout"], "S̶"),
     slashWrapCommand("inline-code", "Inline code", "`", "`", ["mono", "backtick", "`"], "`"),
-    slashWrapCommand("mark", "Highlight", "<mark>", "</mark>", ["hl", "marker"], "▌"),
+    slashWrapCommand("mark", "Highlight", "<mark>", "</mark>", ["hl", "mark", "marker"], "▌"),
     slashWrapCommand("sup", "Superscript", "<sup>", "</sup>", ["sup", "superscript", "power", "^"], "x²"),
     slashWrapCommand("sub", "Subscript", "<sub>", "</sub>", ["sub", "subscript", "index", "_"], "x₂"),
     // The line's text, as the "Clear formatting" button would leave it.
     { id: "clear-format", group: "Format", title: "Clear formatting", aliases: ["clear", "plain text", "unformat", "remove formatting"],
-      hint: "the line", icon: "⌫", kind: "action", action: "style", style: { action: "clear-all" } }
+      hint: "the line", icon: "⌫", kind: "style", style: { action: "clear-all" } }
   ];
 }
 
@@ -404,6 +408,11 @@ function slashNewCalloutCommand() {
     action: "callout-new",
     describe: (rest) => { const { label } = newCalloutSeed(rest); return label ? `“${label}”` : ""; }
   };
+}
+
+// "/red Hello": the words that will be coloured.
+function describeStyleArgs(rest) {
+  return rest ? `“${rest}”` : "";
 }
 
 export function buildSlashCatalog({ textColors = [], highlightColors = [], customCallouts = [] } = {}) {
@@ -458,12 +467,12 @@ export function buildSlashCatalog({ textColors = [], highlightColors = [], custo
     ...textColors.map((colour) => ({
       id: `colour-${colour.name.toLowerCase()}`, group: "Style the line", title: `Colour: ${colour.name}`,
       aliases: [colour.name.toLowerCase(), "colour", "color", "text colour"], hint: "colour", icon: "A", swatch: colour.value,
-      kind: "action", action: "style", style: { color: colour.value }
+      takesArgs: true, kind: "style", style: { color: colour.value }, describe: describeStyleArgs
     })),
     ...highlightColors.map((colour) => ({
       id: `highlight-${colour.value}`, group: "Style the line", title: `Highlight: ${colour.name}`,
       aliases: [colour.value, "highlight", "mark", "highlighter"], hint: "<mark>", icon: "▌", swatch: colour.swatch,
-      kind: "action", action: "style", style: { highlight: colour.value }
+      takesArgs: true, kind: "style", style: { highlight: colour.value }, describe: describeStyleArgs
     })),
 
     { id: "line-duplicate", group: "Line", title: "Duplicate line", aliases: ["duplicate", "copy line", "dup"], hint: "", icon: "⧉", kind: "line", run: duplicateLine },
@@ -593,12 +602,17 @@ function slashSplice(text, from, to, insert, extra = {}) {
 
 // The edit `command` makes, typed as `query` at `ctx` (from slashContext).
 // `env.now` is the clock (a Date), so dates can be checked.
+// `env.styleFormat(style)` is the transform a style command applies — the
+// formatting buttons' own (toolbarFormatFn), so a colour picked here comes out
+// exactly as the swatch would write it. Without it a style command changes
+// nothing but taking the "/…" out.
 export function runSlashCommand(command, value, ctx, rest = "", env = {}) {
   const now = env.now instanceof Date ? env.now : new Date();
   const source = String(value ?? "");
   // The "/query" comes out first; everything below is measured in what is
   // left. A command that acts on the whole line takes the space typed before
-  // the "/" with it: "Line /dup" duplicates "Line", not "Line ".
+  // the "/" with it: "Line /dup" duplicates "Line", not "Line ". A style keeps
+  // it: "- /red" is an empty bullet, and "Say /red Hello" a space before Hello.
   let from = ctx.start;
   if (command.kind === "line" || command.kind === "action" || command.kind === "lines") {
     while (from > ctx.lineStart && /[ \t]/.test(source[from - 1])) from -= 1;
@@ -647,11 +661,77 @@ export function runSlashCommand(command, value, ctx, rest = "", env = {}) {
       if (!moved) return { value: text, selStart: at, selEnd: at };
       return { value: moved.value, selStart: moved.caret, selEnd: moved.caret };
     }
+    case "style":
+      return slashStyle(command, text, at, lineStart, lineEnd, rest, env);
     case "action":
-      return { value: text, selStart: at, selEnd: at, action: command.action, style: command.style || null, lineStart, lineEnd };
+      return { value: text, selStart: at, selEnd: at, action: command.action, lineStart, lineEnd };
     default:
       return { value: text, selStart: at, selEnd: at };
   }
+}
+
+// What a formatting transform returns — the new text for [s, e), or
+// { text, rangeStart, rangeEnd } when it reached past the selection to take
+// markers next to it — made into the edit. Returns the new value and where the
+// written text sits in it, or null when the transform declined.
+export function applyFormatResult(value, s, e, formatFn) {
+  const result = formatFn(value, s, e);
+  if (result == null) return null;
+  const isRange = typeof result === "object";
+  const text = isRange ? result.text : String(result);
+  const rangeStart = isRange ? result.rangeStart : s;
+  const rangeEnd = isRange ? result.rangeEnd : e;
+  return { value: value.slice(0, rangeStart) + text + value.slice(rangeEnd), start: rangeStart, end: rangeStart + text.length };
+}
+
+// Inside the colour or highlight a format wrote: just before its closing tag,
+// so what is typed next carries on in it.
+function insideClosingTag(value, end) {
+  const close = /<\/(?:span|mark)\s*>$/i.exec(value.slice(Math.max(0, end - 12), end));
+  return close ? end - close[0].length : end;
+}
+
+// A placeholder for an empty line: the transform wraps it, then it comes out
+// and the caret goes where it was.
+const STYLE_HOLE = "\u0003";
+
+function slashStyle(command, text, at, lineStart, lineEnd, rest, env) {
+  const unchanged = { value: text, selStart: at, selEnd: at };
+  const formatFn = typeof env.styleFormat === "function" ? env.styleFormat(command.style || {}) : null;
+  if (!formatFn) return unchanged;
+  const clearing = command.style?.action === "clear-all";
+
+  // "/red Hello": the words, written where the "/" was, and coloured.
+  if (rest && !clearing) {
+    const withWords = text.slice(0, at) + rest + text.slice(at);
+    const done = applyFormatResult(withWords, at, at + rest.length, formatFn);
+    if (!done) return unchanged;
+    return { value: done.value, selStart: done.end, selEnd: done.end };
+  }
+
+  const line = text.slice(lineStart, lineEnd);
+  const parts = splitLinePrefix(line);
+  const contentStart = lineStart + line.length - parts.content.length;
+  // The line's text, not its "## " or "- ", and not the spaces at its end.
+  const contentEnd = lineStart + line.replace(/\s+$/, "").length;
+
+  if (contentEnd > contentStart) {
+    // The space that was typed before the "/" goes, as it would for a block.
+    const trimmed = text.slice(0, contentEnd) + text.slice(lineEnd);
+    const done = applyFormatResult(trimmed, contentStart, contentEnd, formatFn);
+    if (!done) return unchanged;
+    // Nothing left selected: the next key would type over the whole line.
+    const caret = clearing ? done.end : insideClosingTag(done.value, done.end);
+    return { value: done.value, selStart: caret, selEnd: caret };
+  }
+
+  // An empty line: an empty pair, the caret between, as /bold writes "****".
+  if (clearing) return unchanged;
+  const holed = text.slice(0, at) + STYLE_HOLE + text.slice(at);
+  const done = applyFormatResult(holed, at, at + 1, formatFn);
+  const hole = done ? done.value.indexOf(STYLE_HOLE) : -1;
+  if (hole === -1) return unchanged;
+  return { value: done.value.slice(0, hole) + done.value.slice(hole + 1), selStart: hole, selEnd: hole };
 }
 
 // Put a multi-line block where [from, to) is, with blank lines around it where
