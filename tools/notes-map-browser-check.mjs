@@ -174,7 +174,8 @@ const API_SRC = `async () => {
     "/src/notes/map-view.js?v=__BUILD__",
     "/src/notes/notes-editor.js?v=__BUILD__",
     "/src/notes/map-model.js?v=__BUILD__",
-    "/src/library/local-library.js?v=__BUILD__"
+    "/src/library/local-library.js?v=__BUILD__",
+    "/src/storage/deck-store.js?v=__BUILD__"
   ];
   const mods = await Promise.all(paths.map((p) => import(p)));
   const api = {};
@@ -434,6 +435,20 @@ try {
   await mouse("mousePressed", entropy.x, entropy.y, 1);
   for (let i = 1; i <= 6; i += 1) await mouse("mouseMoved", entropy.x + i * 10, entropy.y + i * 6, 1);
   await mouse("mouseReleased", entropy.x + 60, entropy.y + 36, 0);
+  // At once, before any timer could fire: the layout must be in the app's own
+  // autosave — the one a file switch, a sync and pagehide flush — and once that
+  // is flushed, on disk. Reading state.meta alone said "kept on the file" of a
+  // change that lived only in memory behind a private timer nothing flushed.
+  const kept = await page.evaluate(`async () => {
+    const { api } = window.__recall;
+    const armed = api.deckAutosaveState().armed;
+    await api.flushPendingDeckAutosave();
+    const stored = await api.readDeckSnapshotFresh(api.state.localDeckId);
+    const map = stored?.meta?.notesMap || {};
+    return { armed, fold: map.fold || [], off: map.off?.entropy || null };
+  }`);
+  check("...the fold and the nudge are armed in the autosave a file switch flushes, and reach the disk",
+    kept.armed && kept.fold.includes("energy") && Array.isArray(kept.off) && kept.off[0] > 20 && kept.off[1] > 10, JSON.stringify(kept));
   await settle(500);
   const dragged = await page.evaluate(`() => window.__recall.api.state.meta.notesMap?.off?.entropy || null`);
   check("a dragged box's nudge is kept on the file", Array.isArray(dragged) && dragged[0] > 20 && dragged[1] > 10, JSON.stringify(dragged));

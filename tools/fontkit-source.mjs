@@ -22,7 +22,9 @@ function unpack(spec, dir) {
   const target = path.join(CACHE_DIR, dir);
   if (existsSync(path.join(target, "package.json"))) return target;
   mkdirSync(target, { recursive: true });
-  const name = execFileSync("npm", ["pack", spec], { cwd: CACHE_DIR, encoding: "utf8" }).trim().split("\n").pop();
+  // stderr is dropped: npm's "npm notice" lines would land in the check's own
+  // output after its tally, and tools/check.mjs reads the tally from the tail.
+  const name = execFileSync("npm", ["pack", spec], { cwd: CACHE_DIR, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim().split("\n").pop();
   execFileSync("tar", ["xzf", name, "-C", target, "--strip-components=1"], { cwd: CACHE_DIR, stdio: "ignore" });
   return target;
 }

@@ -28,7 +28,6 @@ import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
 import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
-import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
 import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
 import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
@@ -112,8 +111,6 @@ function mapFolds(model) {
     .map((node) => node.key));
 }
 
-let mapMetaSaveTimer = 0;
-
 // Written to the file, the keys the Notes no longer have dropped.
 function mapWriteMapMeta(patch, model) {
   const known = model ? new Set(model.nodes.map((node) => node.key)) : null;
@@ -125,8 +122,12 @@ function mapWriteMapMeta(patch, model) {
   }
   if (known && Array.isArray(next.fold)) next.fold = next.fold.filter((key) => known.has(key));
   state.meta = { ...(state.meta || {}), notesMap: next };
-  clearTimeout(mapMetaSaveTimer);
-  mapMetaSaveTimer = setTimeout(() => { saveDeckToLibrary({ silent: true }).catch(() => {}); }, 300);
+  // The app's own autosave, not a timer of the Map's: that one is flushed
+  // before a file is left, before a sync reads the library and on pagehide. A
+  // private timer was none of those — a fold or a drag followed within its
+  // delay by opening another file or closing the tab was lost, and the timer
+  // then saved whichever file was open by then.
+  scheduleDeckAutosave();
 }
 
 // ── What is on screen ─────────────────────────────────────────────────────

@@ -535,6 +535,7 @@ try {
       // The notebook's rows are the ones on offer; the document's are not.
       menuRows: menuRows.length,
       menuRowsBoxed: menuRows.filter(boxed).length,
+      menuActions: menuRows.map((row) => row.dataset.documentAction || (row.classList.contains("md-menu-head") ? "(heading)" : "?")),
       docRowsBoxed: docRows.filter(boxed).length,
       // The paper picker, ▣ (a box round a drawing, to make a card of it), the
       // pen, the contents drawer and ⋯ all mean something on a Canvas.
@@ -558,12 +559,18 @@ try {
     // Pages are ⋯'s.
     writeControls.addBoxed && writeControls.pageGroup === 13 && writeControls.pageGroupBoxed === 13,
     `Insert has a box=${writeControls.addBoxed}; ${writeControls.pageGroupBoxed} of ${writeControls.pageGroup} rows with a box once it is open`);
-  // Nine: a heading of its own, five page rows (after this one, at the end,
-  // duplicate, up, down), Page setup… (which replaced the three paper rows),
-  // page numbers and the tear-out.
+  // Named rather than counted, so a row that comes or goes fails by name: a
+  // heading of its own, the Pages panel, five page rows (after this one, at the
+  // end, duplicate, up, down), Page setup… (which replaced the three paper
+  // rows), pages that grow, page numbers and the tear-out. This was a bare
+  // "9", which went stale when the Pages panel and Pages grow rows arrived.
+  const expectedNotebookRows = ["(heading)", "hw-pages-panel", "hw-page-after", "hw-page-end",
+    "hw-page-duplicate", "hw-page-up", "hw-page-down", "hw-page-setup", "hw-pages-grow",
+    "hw-page-numbers", "hw-tear-out"];
   check("the ⋯ menu offers the notebook's rows and not the document's",
-    writeControls.menuRows === 9 && writeControls.menuRowsBoxed === 9 && writeControls.docRowsBoxed === 0,
-    `${writeControls.menuRowsBoxed}/${writeControls.menuRows} notebook row(s), ${writeControls.docRowsBoxed} document row(s)`);
+    JSON.stringify(writeControls.menuActions) === JSON.stringify(expectedNotebookRows)
+      && writeControls.menuRowsBoxed === expectedNotebookRows.length && writeControls.docRowsBoxed === 0,
+    `${writeControls.menuRowsBoxed}/${writeControls.menuRows} notebook row(s), ${writeControls.docRowsBoxed} document row(s): ${writeControls.menuActions.join(" ")}`);
   // The paper button came BACK: it was a dark page on/off, hidden here because
   // the pen followed the theme; it is a tone picker now (src/documents/
   // paper-menu.js) and the pen follows the paper. ▣ came back too: a box round

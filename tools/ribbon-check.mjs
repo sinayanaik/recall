@@ -3,7 +3,14 @@
 //   node tools/ribbon-check.mjs
 //
 // The band drawn behind the caret's line in the raw editor (.notes-caret-line)
-// was reported as "not accurate nor stable — it flickers even if I am on the
+// — the Source editor. Since Live editing became what ✎ opens by default
+// (324db09), the band is Source's alone: Live editing draws its own caret line
+// and the text box's band is hidden behind it on purpose. So the probe picks
+// Source before it opens anything, and one case asks that the band stays out of
+// the way in Live editing. Without that choice every case below measured a band
+// that was correctly hidden, and four of them failed for it.
+//
+// It was reported as "not accurate nor stable — it flickers even if I am on the
 // same line, and it is not staying in the correct location where the caret is".
 //
 // Both halves are measurable, and neither is a pure function: the band's
@@ -77,6 +84,10 @@ const PROBE = `async (api) => {
     from: () => { throw new Error("ribbon-check does not touch the network"); },
     storage: { from: () => ({ list: async () => ({ data: [], error: null }) }) }
   });
+  // Source, not the default Live editing: the band belongs to the text box.
+  const EDITOR_PREF = "recall:notes-editor-v1";
+  const priorEditor = localStorage.getItem(EDITOR_PREF);
+  localStorage.setItem(EDITOR_PREF, "source");
   api.setSignedIn(true);
   api.showAuthenticatedUI();
   api.initAppForUser();
@@ -275,7 +286,30 @@ const PROBE = `async (api) => {
     return true;
   })());
 
+  // ── Live editing: the text box's band stays out of the way ──────────────
+  push("in Live editing the text box's band is hidden (Live draws its own)", await (async () => {
+    api.commitNotesEditIfActive();
+    await settle(200);
+    localStorage.setItem(EDITOR_PREF, "live");
+    api.state.notes = lines.join("\\n");
+    await api.renderNotesView();
+    await settle(300);
+    api.enterNotesEditing(offsetOfLine(midLine) + 10);
+    let live = false;
+    for (let i = 0; i < 50 && !live; i += 1) {
+      await settle(100);
+      live = api.isLiveNotesEditing();
+    }
+    if (!live) return "Live editing never opened";
+    api.refreshNotesCaretLine();
+    await settle(100);
+    if (bandTop() != null) return "the text box's band is drawn over Live editing at " + Math.round(bandTop());
+    return true;
+  })());
+
   api.commitNotesEditIfActive();
+  if (priorEditor == null) localStorage.removeItem(EDITOR_PREF);
+  else localStorage.setItem(EDITOR_PREF, priorEditor);
   return results;
 }`;
 
@@ -283,6 +317,7 @@ const API_SRC = `async () => {
   const mods = await Promise.all([
     import("/src/notes/caret.js?v=__BUILD__"),
     import("/src/notes/caret-line.js?v=__BUILD__"),
+    import("/src/notes/notes-editor.js?v=__BUILD__"),
     import("/src/notes/notes-view.js?v=__BUILD__"),
     import("/src/ui/boot-screens.js?v=__BUILD__"),
     import("/src/cloud/supabase-client.js?v=__BUILD__"),

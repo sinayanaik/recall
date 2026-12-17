@@ -990,7 +990,11 @@ for (const [label, [cmd, args, cwd]] of selected) {
     maxBuffer: 256 * 1024 * 1024
   });
   const out = (r.stdout || "") + (r.stderr || "");
-  const tally = readTally(out);
+  // The tally is read from stdout first. stderr is appended after it, so a few
+  // lines of noise there (an `npm notice` from a cold download cache, a
+  // warning) used to push a real tally out of the tail readTally looks at,
+  // and a passing check was reported as having no result line.
+  const tally = readTally(r.stdout || "") || readTally(out);
 
   let state = "ok";
   let note = out.trim().split("\n").filter(Boolean).pop() || "";
