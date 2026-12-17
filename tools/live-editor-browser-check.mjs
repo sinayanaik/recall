@@ -304,6 +304,40 @@ try {
     text = await editorText();
     check(`${tag}: /sup after text writes <sup></sup> there, caret inside`, text === "x <sup>2</sup>", JSON.stringify(text));
 
+    // Style the line: a colour on an empty line is something to type into, and
+    // after text it colours that text and leaves the caret in it — not the
+    // line selected, where the next key would type over it.
+    await openEditor(mode, "");
+    await type("/red");
+    check(`${tag}: /red is the red colour row`, (await menuState()).active === "Colour: Red", (await menuState()).active);
+    await key("Enter");
+    await type("Hi");
+    text = await editorText();
+    check(`${tag}: /red on an empty line, then typing, writes red text`, text === '<span style="color: #ef4444;">Hi</span>', JSON.stringify(text));
+
+    // What was used last ranks higher: forget it, so the rows are in catalog
+    // order in both passes.
+    await page.evaluate(`() => localStorage.removeItem("recall:slash-recent-v1")`);
+    await openEditor(mode, "Hello");
+    await type(" /yellow");
+    await key("ArrowDown");
+    menu = await menuState();
+    check(`${tag}: the yellow highlight is next to the yellow colour`, menu.active === "Highlight: Yellow", JSON.stringify(menu.active));
+    await key("Enter");
+    await type("!");
+    text = await editorText();
+    check(`${tag}: a highlight row highlights the line and typing carries on inside it`, text === "<mark>Hello!</mark>", JSON.stringify(text));
+    await key("z", { ctrl: true });
+    await key("z", { ctrl: true });
+    text = await editorText();
+    check(`${tag}: ...and one Ctrl+Z per step takes the command back`, text === "Hello /yellow", JSON.stringify(text));
+
+    await openEditor(mode, "Say");
+    await type(" /blue Hello");
+    await key("Enter");
+    text = await editorText();
+    check(`${tag}: /blue Hello writes Hello in blue`, text === 'Say <span style="color: #3b82f6;">Hello</span>', JSON.stringify(text));
+
     await openEditor(mode, "and");
     await type("/or");
     check(`${tag}: and/or never opens it`, !(await menuState()).open);

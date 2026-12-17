@@ -33,10 +33,18 @@ function top(value, caret = value.length, recent = []) {
   const rows = m.rankSlashCommands(catalog, ctx.query, recent);
   return rows.length ? { ctx, row: rows[0], rows } : { ctx, row: null, rows };
 }
-function run(value, caret = value.length) {
+// A stand-in for the formatting buttons' transform (toolbarFormatFn): a colour
+// wraps in <span>…</span>, a highlight in <mark>…</mark>, and clear takes either off.
+function fakeStyleFormat(style) {
+  if (style.action === "clear-all") return (val, s, e) => val.slice(s, e).replace(/<\/?(?:span|mark)>/g, "");
+  const tag = style.highlight ? "mark" : style.color ? "span" : null;
+  if (!tag) return null;
+  return (val, s, e) => `<${tag}>${val.slice(s, e)}</${tag}>`;
+}
+function run(value, caret = value.length, env = { styleFormat: fakeStyleFormat }) {
   const found = top(value, caret);
   if (!found?.row) return null;
-  const result = m.runSlashCommand(found.row.command, value, found.ctx, found.row.rest, { now: NOW });
+  const result = m.runSlashCommand(found.row.command, value, found.ctx, found.row.rest, { now: NOW, ...env });
   return { id: found.row.command.id, ...result, selected: result.value.slice(result.selStart, result.selEnd) };
 }
 
@@ -91,9 +99,11 @@ must("every command has its own id", new Set(catalog.map((c) => c.id)).size === 
   }
   must("/code is still the code block", top("/code")?.row.command.id === "code");
   must("/del is still Delete line", top("/del")?.row.command.id === "line-delete");
-  must("/mark is still a highlight row", top("/mark")?.row.command.group === "Style the line");
-  f = run("Groceries /clear");
-  must("Clear formatting hands the line to the style action", f?.id === "clear-format" && f.action === "style" && f.style?.action === "clear-all" && f.value === "Groceries" && f.lineStart === 0 && f.lineEnd === 9, show(f));
+  must("/mark is the Highlight row", top("/mark")?.row.command.id === "mark", show(top("/mark")?.row.command.id));
+  f = run("<span>Groceries</span> /clear");
+  must("Clear formatting takes it off the line, caret at its end, nothing selected", f?.id === "clear-format" && f.value === "Groceries" && f.selStart === 9 && f.selEnd === 9, show(f));
+  f = run("/clear");
+  must("Clear formatting on an empty line changes nothing", f?.id === "clear-format" && f.value === "" && f.selStart === 0, show(f));
 }
 
 // ── Turning a line into a block ──────────────────────────────────────────
@@ -215,8 +225,31 @@ must("Delete the only line", r?.value === "", show(r));
 must("Move a line with moveLine directly", m.moveLine("a\nb\nc", 2, -1)?.value === "b\na\nc" && m.moveLine("a\nb\nc", 2, 1)?.value === "a\nc\nb");
 
 // ── Actions ──────────────────────────────────────────────────────────────
+// ── Style the line: colour and highlight ─────────────────────────────────
 r = run("Make me red /red");
-must("a colour hands the line back to the editor to style", r?.action === "style" && r.style?.color === "#ef4444" && r.value === "Make me red" && r.lineStart === 0 && r.lineEnd === 11, show(r));
+must("a colour colours the line, the caret inside it, nothing selected", r?.id === "colour-red" && r.value === "<span>Make me red</span>" && r.selStart === 17 && r.selEnd === 17 && !r.action, show(r));
+r = run("/red");
+must("on an empty line a colour writes the empty pair, the caret between", r?.value === "<span></span>" && r.selStart === 6 && r.selEnd === 6, show(r));
+r = run("## Title /red");
+must("a heading's ## stays outside the colour", r?.value === "## <span>Title</span>" && r.selStart === 14, show(r));
+r = run("- [ ] milk /yellow");
+must("a to-do's box stays outside a highlight", r?.id === "highlight-yellow" && r.value === "- [ ] <mark>milk</mark>" && r.selStart === 16, show(r));
+r = run("- /blue");
+must("an empty bullet gets the empty pair after its marker", r?.value === "- <span></span>" && r.selStart === 8, show(r));
+r = run("/red Hello");
+must("/red Hello writes Hello in red, the caret after it", r?.id === "colour-red" && r.value === "<span>Hello</span>" && r.selStart === 18 && r.selEnd === 18, show(r));
+r = run("Say /red Hello");
+must("...after text too, and the space before the / stays", r?.value === "Say <span>Hello</span>", show(r));
+must("/red Hello says what it will colour", m.describeSlashArgs(top("/red Hello").row.command, "Hello") === "“Hello”");
+{
+  const hl = catalog.find((c) => c.id === "highlight-yellow");
+  const ctx = m.slashContext("Words /", 7);
+  const res = m.runSlashCommand(hl, "Words /", ctx, "", { styleFormat: fakeStyleFormat });
+  must("a highlight row highlights the line", res.value === "<mark>Words</mark>" && res.selStart === 11, show(res));
+  const bare = m.runSlashCommand(hl, "Words /", ctx, "", {});
+  must("without a transform a style takes the / out and nothing else", bare.value === "Words " && bare.selStart === 6 && !bare.action, show(bare));
+}
+must("applyFormatResult takes a range answer", show(m.applyFormatResult("a**b**c", 3, 4, () => ({ text: "b", rangeStart: 1, rangeEnd: 6 }))) === show({ value: "abc", start: 1, end: 2 }));
 r = run("x /image");
 must("Image hands over to the picture picker", r?.action === "image" && r.value === "x", show(r));
 
