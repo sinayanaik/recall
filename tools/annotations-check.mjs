@@ -1829,6 +1829,15 @@ sections.push(async () => {
   check("a type size is any number typed — 300pt and 2.5pt both kept, nonsense refused, A± uncapped", sized.big === 300 && sized.small === 2.5 && sized.refused === 2.5 && sized.stepped, JSON.stringify(sized));
 
   // The side-by-side pane: listed once, and lit on the page as the list reaches it.
+  //
+  // The mouse is parked off the pane first. The cases above leave the trusted
+  // cursor wherever they let go, which is often where the pane opens, and a
+  // card under the pointer lights ITS highlight on the paper — on purpose
+  // (initHighlightCycle's pointerover). As the list scrolled to the card being
+  // stepped to, Chrome's synthetic mouse-over lit whichever card slid under
+  // the resting cursor instead, and this case failed two runs in three on a
+  // highlight nobody had stepped to.
+  await mouse("mouseMoved", 1, 1, 0);
   const pane = await page.evaluate(`async (id) => {
     const { api, settle } = window.__recall;
     const envelopes = api.documentHighlightMarks(id).filter((n) => n.classList.contains("pdf-mark-envelope")).length;
