@@ -2839,6 +2839,22 @@ export function ensureNotesLazyFractionBuilt(container, fraction) {
 // Enhancement, image hydration and the containment mark for a span that was
 // just built. Split from buildNotesLazySpan because the build has to be
 // synchronous (a jump is waiting on it) and this half is asynchronous.
+// Build a span before the reader reaches it: for the teleprompter, which
+// knows where the reader is going and builds the span a few screens ahead in
+// the idle time between its frames, rather than leaving it to the
+// intersection observer to build in the middle of the scroll — a long task the
+// moving text showed as a hitch. The same build and finish the observer makes,
+// so when the chunk reaches the observer's margin it is built already and
+// nothing more happens.
+export function buildNotesLazySpanAhead(container, index) {
+  if (!buildNotesLazySpan(container, index)) return false;
+  finishNotesLazySpan(container, index);
+  scheduleNotesChunkEstimates(container);
+  scheduleNotesBlockEstimate(container);
+  scheduleNotesLazyDensity(container);
+  return true;
+}
+
 export function finishNotesLazySpan(container, index) {
   const plan = notesLazyPlans.get(container);
   if (!plan) return;

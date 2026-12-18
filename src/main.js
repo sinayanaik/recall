@@ -23,7 +23,7 @@ import { onS3ConfigAdopted } from "./cloud/s3-config-sync.js?v=__BUILD__";
 import { clearSupabaseConfig, initSupabaseClient, isSignedIn, onSigningReadyChange, reloadSupabaseLibrary, saveSupabaseConfig, setSignedIn, setSignedInListener, setSupabaseClient } from "./cloud/supabase-client.js?v=__BUILD__";
 import { closeWebDeckExportMenus, markWebDeckExportMenuOpen } from "./cloud/web-decks.js?v=__BUILD__";
 import { deckEmptyNewBtn, deckEmptyWebBtn, el, onDomReady } from "./core/dom.js?v=__BUILD__";
-import { inkPenIsDown, noteWheelActivity, readerActedSince } from "./core/gesture.js?v=__BUILD__";
+import { inkPenIsDown, notesAutoScrolling, noteWheelActivity, readerActedSince } from "./core/gesture.js?v=__BUILD__";
 import { assertBootLibraries } from "./core/lib-guard.js?v=__BUILD__";
 import { ensureTurndown } from "./core/lib-loader.js?v=__BUILD__";
 import { state } from "./core/state.js?v=__BUILD__";
@@ -408,6 +408,11 @@ if (window.Prism?.plugins?.autoloader) {
 
 
 el.notesView?.addEventListener("scroll", () => {
+  // The teleprompter's own frames: it does this measuring itself, four times a
+  // second from its watch, rather than on every frame it moves the text — a
+  // frame that measures as well as scrolls is one that can come late, and a
+  // late frame is a hitch in the moving text (src/notes/teleprompter.js).
+  if (notesAutoScrolling()) return;
   // Where the reader is, kept for a rotation or a resize to put them back to
   // (src/notes/resize-hold.js). Ahead of the programmatic test below on
   // purpose: a resume landing or a jump puts the reader somewhere too.

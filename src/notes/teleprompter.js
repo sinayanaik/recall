@@ -32,23 +32,34 @@
 // ── The loop ───────────────────────────────────────────────────────────────
 //
 // The shape of touch-selection's edge scroll (startEdgeScroll): one frame, one
-// scrollTop write, each announced with markProgrammaticNotesScroll so the four
-// scroll listeners on #notesView do not run their measuring on every frame. The
-// position is a float kept here, because at 12px a second a frame moves a fifth
-// of a pixel and `scrollTop += 0.2` rounds to standing still. Anything else that
-// moves the scroller — scroll anchoring as blocks above lay out, a repaint, a
-// rotation's hold — is followed rather than fought: a scrollTop that is not the
-// one this wrote last is where the loop carries on from.
+// scrollTop write, each announced with markProgrammaticNotesScroll, and the
+// main scroll listener on #notesView (src/main.js) leaves its per-frame
+// measuring to this loop's watch while it runs. The position is a float kept
+// here, because at 12px a second a frame moves a fifth of a pixel. Anything
+// else that moves the scroller — scroll anchoring as blocks above lay out, a
+// repaint, a rotation's hold — is followed rather than fought: a scrollTop that
+// is not the one this wrote last is where the loop carries on from.
 //
-// scrollTop only holds whole CSS pixels (Chrome rounds 10.2 to 10 at any
-// device pixel ratio), so a note written there alone stood still for four or
-// five frames and then jumped a pixel — three device pixels on a phone — which
-// is the judder "stuttering sometimes" was. On a screen with more than one
-// device pixel to a CSS pixel, the part of a pixel it cannot hold is a
-// transform on the scroller instead (placeSubPixel), counted in device pixels
-// and moved only when it changes by one — never on every frame, which cost
-// more than the scroll and dropped frames. It is there only while the frames
-// run; a paused note has none.
+// ── Moving it a device pixel at a time ────────────────────────────────────
+//
+// "Severe shaking … the flow of texts are not smooth", on phones, tablets and
+// desktops alike. The text is written where it should be to the DEVICE pixel,
+// and only when that pixel changes (placeText). A real screen's scrollTop
+// holds device pixels — Chrome on a 2.625× phone keeps 11.047, on a 1.5×
+// laptop 11.333 — so on most screens that one write is the whole story, and
+// the text moves one device pixel at a time, evenly.
+//
+// It used to be whole CSS pixels to scrollTop and the part of one as a
+// transform, applied only when scrollTop read back exactly the whole number
+// written. On a screen whose scrollTop holds device pixels it seldom does: the
+// transform came and went from one frame to the next — the text stepping back
+// and forth by up to a pixel, many times a second — and on a 2.625× phone the
+// text stood still for two frames and jumped three device pixels on the
+// third. Only an engine that rounds scrollTop to whole CSS pixels (the
+// emulated screens the checks run on) still gets the transform, and only at a
+// whole-number ratio where it lands on device pixels; WebKit, which scrolls an
+// overflow box on another thread from the one that moves a layer, gets whole
+// pixels rather than two moves that can reach the screen a frame apart.
 //
 // Speed is in words a minute, which is how reading speed is measured everywhere
 // else in the app (src/stats/reading-speed.js), and the default IS the reader's
@@ -62,8 +73,12 @@
 // a heading read a minute ago stayed in the sample until it scrolled off the
 // top, and a note of headings and lists took more or less of the screen by its
 // size — the same 600 wpm read 554 on a phone, 540 on a tablet and 601 on a
-// desktop (tools/teleprompter-check.mjs). Time a long frame on a slow phone did
-// not move the text by, the word clock makes up (src/notes/teleprompter-pace.js).
+// desktop (tools/teleprompter-check.mjs). The speed follows a new density over
+// several seconds, never faster than a few percent a second, so a list or a
+// heading under the band does not make the text surge. A long frame on a slow
+// phone moves the text by little more than an ordinary frame's worth — never a
+// jump — and the word clock makes up the rest gently
+// (src/notes/teleprompter-pace.js).
 //
 // ── Interrupting it ────────────────────────────────────────────────────────
 //
@@ -76,9 +91,13 @@
 
 import { el, isDisplayed } from "../core/dom.js?v=__BUILD__";
 import { notesAutoScrolling, readerTouchDown, setNotesAutoScrolling, touchGestureHoldsSurface } from "../core/gesture.js?v=__BUILD__";
-import { NOTES_CHUNK_CLASS, NOTES_CHUNK_PENDING_CLASS, withChunkRendered } from "../render/block-cache.js?v=__BUILD__";
+import {
+  NOTES_CHUNK_CLASS, NOTES_CHUNK_PENDING_CLASS, buildNotesLazySpanAhead, notesLazyPlan, withChunkRendered
+} from "../render/block-cache.js?v=__BUILD__";
 import { formatDuration } from "../stats/combine.js?v=__BUILD__";
-import { lastExactNotesReading, liveNotesWordsLeft, readingTimeLeft } from "../stats/reading-progress.js?v=__BUILD__";
+import {
+  lastExactNotesReading, liveNotesWordsLeft, noteNotesScroll, readingTimeLeft
+} from "../stats/reading-progress.js?v=__BUILD__";
 import { readSpeedModel, speedFor, speedMeasured } from "../stats/reading-speed.js?v=__BUILD__";
 import { isAdjustHandlesOpen } from "../ui/adjust-handles.js?v=__BUILD__";
 import { isFocusModeActive, setFocusMode } from "../ui/chrome.js?v=__BUILD__";
@@ -105,7 +124,8 @@ import {
   placeTeleprompterBand, removeTeleprompterPanel, teleprompterPanelContains, toggleTeleprompterSheet, wakeTeleprompterBar
 } from "./teleprompter-panel.js?v=__BUILD__";
 import {
-  FRAME_COUNT_MAX_S, FRAME_MOVE_MAX_S, measuredClockWpm, newWordClock, paceFactor, rebaseWordClock, wordsDone, wordsDueFor
+  FRAME_COUNT_MAX_S, easePace, frameMoveSeconds, measuredClockWpm, newFrameCadence, newWordClock, paceFactor,
+  rebaseWordClock, wordsDone, wordsDueFor
 } from "./teleprompter-pace.js?v=__BUILD__";
 import { touchSelectionRange } from "./touch-selection.js?v=__BUILD__";
 import { isNotesShown } from "../ui/split-parts.js?v=__BUILD__";
@@ -157,9 +177,12 @@ const DENSITY_MS = 750;
 const WATCH_MS = 250;
 
 // How quickly the speed follows a new measure of the density: a time constant,
-// so a page of lists after a page of prose changes the speed over a second or
-// two instead of in one step every 750ms.
-const DENSITY_EASE_S = 1.2;
+// so a page of lists after a page of prose changes the speed over several
+// seconds instead of in one step every 750ms — and never by more than
+// DENSITY_RATE_MAX of itself in a second. At 1.2s and no limit, a list or a
+// heading under the band was a surge the reader saw, and then a slowing.
+const DENSITY_EASE_S = 4;
+const DENSITY_RATE_MAX = 0.06;
 
 let settingsCache = null;
 
@@ -263,6 +286,7 @@ export function teleprompterSnapshot() {
     measuredWpm: measuredClockWpm(teleprompterSession.clock),
     subPixel: teleprompterSession.subPixel,
     subPixelDropped: teleprompterSession.subPixelDropped,
+    fraction: teleprompterSession.fraction,
     wordsPerMarkdownWord: teleprompterSession.lambda,
     leftMs: teleprompterTimeLeftMs(),
     settings: { ...teleprompterSession.settings }
@@ -407,6 +431,7 @@ function resyncPosition() {
   if (!teleprompterSession || !view) return;
   teleprompterSession.pos = view.scrollTop;
   teleprompterSession.lastWritten = view.scrollTop;
+  teleprompterSession.lastDevice = NaN;
   // Carrying on from wherever the view is: nothing before this is owed, and
   // the words counted since are not the words between here and there.
   rebaseWordClock(teleprompterSession.clock);
@@ -640,23 +665,94 @@ function easeTeleprompterDensity(dt) {
     session.wordsPerPx = session.densityTarget;
     return;
   }
-  session.wordsPerPx += (session.densityTarget - session.wordsPerPx) * (1 - Math.exp(-dt / DENSITY_EASE_S));
+  const change = (session.densityTarget - session.wordsPerPx) * (1 - Math.exp(-dt / DENSITY_EASE_S));
+  const most = session.wordsPerPx * DENSITY_RATE_MAX * dt;
+  session.wordsPerPx += Math.max(-most, Math.min(most, change));
 }
 
-// ── The part of a pixel ─────────────────────────────────────────────────────
+// ── Where the text is drawn ────────────────────────────────────────────────
+//
+// See "Moving it a device pixel at a time" in the header. `fraction` says how
+// this screen draws the part of a CSS pixel, decided the first time the text
+// is written somewhere between two whole pixels:
+//
+//   "native"     scrollTop held the device pixel written; nothing else needed.
+//   "transform"  scrollTop rounds to whole CSS pixels, the ratio is a whole
+//                number, and the engine moves a layer and a scroll together:
+//                the device pixels past the whole ones are a translate.
+//   "whole"      neither: whole CSS pixels, which on a 1× screen IS a device
+//                pixel, and elsewhere a coarser step that is still on time.
+//
+// null until then (a 1× screen never needs to decide: every device pixel is a
+// whole one).
+
+function devicePixelRatioNow() {
+  return typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
+}
+
+// WebKit (Safari, and every browser on an iPhone or an iPad) scrolls an
+// overflow box on another thread from the one that moves a layer, so a scroll
+// and a translate written together can reach the screen a frame apart — the
+// text stepping a pixel back and forth.
+function asyncOverflowScrolling() {
+  if (typeof GestureEvent !== "undefined") return true;
+  return typeof navigator !== "undefined" && /Apple/.test(navigator.vendor || "");
+}
+
+function transformCanDrawFraction(ratio) {
+  return ratio >= 2 && Math.abs(ratio - Math.round(ratio)) < 0.01 && !asyncOverflowScrolling() && !reducedMotion();
+}
+
+// The text, `pos` CSS pixels down, drawn on the nearest device pixel — and
+// nothing written when that is the pixel it is on already.
+function placeText(view, pos) {
+  const session = teleprompterSession;
+  const ratio = devicePixelRatioNow();
+  if (ratio !== session.fractionRatio) {
+    // Another screen, or the page zoomed: decide again.
+    clearSubPixel(view);
+    session.fraction = null;
+    session.fractionRatio = ratio;
+    session.lastDevice = NaN;
+  }
+  const device = Math.round(pos * ratio);
+  if (device === session.lastDevice) return;
+  session.lastDevice = device;
+  const exact = device / ratio;
+  if (session.fraction === null || session.fraction === "native") {
+    markProgrammaticNotesScroll();
+    view.scrollTop = exact;
+    const back = view.scrollTop;
+    session.lastWritten = back;
+    if (session.fraction === "native") return;
+    // Undecided until a write between two whole pixels says which this is.
+    if (Math.abs(exact - Math.round(exact)) < 0.05 || back >= view.scrollHeight - view.clientHeight - 1) return;
+    if (Math.abs(back - exact) < 0.5 / ratio) {
+      session.fraction = "native";
+      return;
+    }
+    session.fraction = transformCanDrawFraction(ratio) && !session.subPixelDropped ? "transform" : "whole";
+  }
+  // Whole CSS pixels to scrollTop, and on a "transform" screen the device
+  // pixels past them as a translate.
+  const whole = Math.floor(exact + 1e-6);
+  if (view.scrollTop !== whole) {
+    markProgrammaticNotesScroll();
+    view.scrollTop = whole;
+  }
+  session.lastWritten = view.scrollTop;
+  if (session.fraction === "transform") {
+    placeSubPixel(view, view.scrollTop === whole ? (device - Math.round(whole * ratio)) / ratio : 0);
+  }
+}
 
 // `fraction` of a pixel further down than scrollTop says, as a `translate` on
-// the scroller — in DEVICE pixels, and only when that changes. Every new value
-// restyles the scroller and makes the browser re-place each of the note's
+// the scroller — on a "transform" screen only, where it is a whole number of
+// device pixels, and only when that changes. Every new value restyles the
+// scroller and makes the browser re-place each of the note's
 // `content-visibility` blocks, a cost that grows with the note: written on
 // every frame, as it first was, it more than doubled the main thread's share
-// of a phone's frame (5.5ms against 2.5ms on a long note at 4× CPU throttle,
-// a fifth of the frames dropped) — the hitches "not smooth" was. A screen
-// with one device pixel to a CSS pixel cannot draw the part of a pixel at all
-// (a fractional translate only blurs the type), so there it is never written
-// and the text moves a whole pixel at a time, which is a device pixel; on a
-// phone it moves a device pixel at a time, a third of the step scrollTop
-// alone can make.
+// of a phone's frame (5.5ms against 2.5ms on a long note at 4× CPU throttle).
 //
 // Not an inline style: the note's own stylesheet has `[style*=…]` selectors
 // with descendants after them (the contents drawer's depth ladder, in the
@@ -664,15 +760,9 @@ function easeTeleprompterDensity(dt) {
 // attribute re-checks its whole subtree. A paused animation's time is not an
 // attribute, so moving it restyles the scroller alone. `will-change` is set
 // once, so the compositor moves the text it already has.
-function devicePixelStep() {
-  const ratio = typeof devicePixelRatio === "number" && devicePixelRatio > 0 ? devicePixelRatio : 1;
-  return ratio > 1 ? 1 / ratio : 0;
-}
-
 function placeSubPixel(view, fraction) {
   const session = teleprompterSession;
-  const step = devicePixelStep();
-  const shown = step ? Math.round(fraction / step) * step : 0;
+  const shown = Math.max(0, fraction);
   if (!session.subPixelOn && !shown) return;
   if (session.subPixelOn && Math.abs(shown - session.subPixel) < 0.001) return;
   if (!session.subPixelOn) {
@@ -690,17 +780,16 @@ function placeSubPixel(view, fraction) {
 
 // ...and only on a screen with the time for it. The transform has a cost a
 // whole-pixel scroll does not, and on a slow phone with a long note it is the
-// difference between every frame and most of them (60 against 53 frames a
-// second, a long note at 4× CPU throttle in headless Chrome): a dropped frame
-// is a hitch every time, where a whole pixel on time is only a coarser step.
-// So the frames are watched while it is on, and if too many of them come late
-// it is given up for the rest of the session.
+// difference between every frame and most of them: a dropped frame is a hitch
+// every time, where a whole pixel on time is only a coarser step. So the
+// frames are watched while it is on, and if too many of them come late it is
+// given up for the rest of the session.
 const SUBPIXEL_WINDOW_FRAMES = 90;
 const SUBPIXEL_LATE_SHARE = 0.12;
 
 function judgeSubPixel(view, elapsed) {
   const session = teleprompterSession;
-  if (session.subPixelDropped || !session.subPixelOn || session.ease < 1 || !(elapsed > 0)) return;
+  if (session.subPixelDropped || session.fraction !== "transform" || !session.subPixelOn || session.ease < 1 || !(elapsed > 0)) return;
   const times = session.frameTimes;
   times.push(elapsed);
   if (times.length < SUBPIXEL_WINDOW_FRAMES) return;
@@ -711,6 +800,7 @@ function judgeSubPixel(view, elapsed) {
   times.length = 0;
   if (late <= SUBPIXEL_WINDOW_FRAMES * SUBPIXEL_LATE_SHARE) return;
   session.subPixelDropped = true;
+  session.fraction = "whole";
   clearSubPixel(view);
 }
 
@@ -733,6 +823,7 @@ function clearSubPixel(view) {
   }
   session.pos = view.scrollTop;
   session.lastWritten = view.scrollTop;
+  session.lastDevice = NaN;
 }
 
 // ── The frame ───────────────────────────────────────────────────────────────
@@ -767,72 +858,81 @@ function surfaceStillHere() {
     && !document.hidden && currentDeckKey() === teleprompterSession.deckKey;
 }
 
+// Nothing in here measures the note but the first frame's density: the
+// measure is a layout read across dozens of blocks, and it runs from the
+// watch (watchTeleprompter), between frames, where it cannot make one late.
 function teleprompterFrame(now) {
   const view = el.notesView;
   if (!teleprompterSession || !view) return;
-  teleprompterSession.frame = 0;
+  const session = teleprompterSession;
+  session.frame = 0;
   if (!surfaceStillHere()) {
     clearSubPixel(view);
     setNotesAutoScrolling(false);
     watchTeleprompter();
     return;
   }
-  // The time the text moves by, and the time the word clock counts — see
-  // src/notes/teleprompter-pace.js.
-  const elapsed = teleprompterSession.lastFrameAt ? (now - teleprompterSession.lastFrameAt) / 1000 : 0;
-  const dt = Math.min(FRAME_MOVE_MAX_S, elapsed);
-  teleprompterSession.lastFrameAt = now;
-  const target = teleprompterSession.phase === "playing" ? 1 : 0;
-  if (reducedMotion()) teleprompterSession.ease = target;
-  else if (target > teleprompterSession.ease) teleprompterSession.ease = Math.min(target, teleprompterSession.ease + dt / RAMP_IN_S);
-  else teleprompterSession.ease = Math.max(target, teleprompterSession.ease - dt / RAMP_OUT_S);
-  if (!target && teleprompterSession.ease <= 0) {
+  // The time the word clock counts, and the time the text moves by — no more
+  // than a little over an ordinary frame's, so a long frame is never a jump.
+  const elapsedMs = session.lastFrameAt ? now - session.lastFrameAt : 0;
+  const elapsed = elapsedMs / 1000;
+  const dt = frameMoveSeconds(session.cadence, elapsedMs);
+  session.lastFrameAt = now;
+  const target = session.phase === "playing" ? 1 : 0;
+  if (reducedMotion()) session.ease = target;
+  else if (target > session.ease) session.ease = Math.min(target, session.ease + dt / RAMP_IN_S);
+  else session.ease = Math.max(target, session.ease - dt / RAMP_OUT_S);
+  if (!target && session.ease <= 0) {
     stopTeleprompterFrames();
     return;
   }
   // A hold is putting the reader back on their line (a rotation, a resume, a
   // change of type): stand still until it has, and carry on from where it left
   // the text.
-  if (teleprompterSession.holding || isReflowHolding() || isResumeLanding()) {
+  if (session.holding || isReflowHolding() || isResumeLanding()) {
     clearSubPixel(view);
     setNotesAutoScrolling(false);
     resyncPosition();
     scheduleTeleprompterFrame();
     return;
   }
-  if (!teleprompterSession.wordsPerPx || now - teleprompterSession.measuredAt > DENSITY_MS) {
+  if (!session.wordsPerPx) {
     measureTeleprompterDensity(view);
-    teleprompterSession.measuredAt = now;
+    session.measuredAt = now;
   }
   easeTeleprompterDensity(dt);
   // Moved by something else — the reader's step, scroll anchoring: carried on
-  // from, and not a lag to make up.
-  if (Math.abs(view.scrollTop - teleprompterSession.lastWritten) > 1.5) {
-    teleprompterSession.pos = view.scrollTop;
-    rebaseWordClock(teleprompterSession.clock);
-    teleprompterSession.moves += 1;
+  // from, and not a lag to make up. lastWritten is what scrollTop read back
+  // after the last write, so anything past a rounding is a move; left alone,
+  // a pixel of scroll anchoring was taken back at the next write — a step
+  // backwards.
+  if (Math.abs(view.scrollTop - session.lastWritten) > 0.5) {
+    clearSubPixel(view);
+    session.pos = view.scrollTop;
+    session.lastWritten = view.scrollTop;
+    session.lastDevice = NaN;
+    rebaseWordClock(session.clock);
+    session.moves += 1;
   }
   const max = Math.max(0, view.scrollHeight - view.clientHeight);
-  const step = Math.max(0, Math.min(max - teleprompterSession.pos, teleprompterPxPerSecond() * teleprompterSession.ease * dt));
-  teleprompterSession.pos = Math.min(max, teleprompterSession.pos + step);
-  if (teleprompterSession.phase === "playing") {
-    const { clock } = teleprompterSession;
-    wordsDueFor(clock, teleprompterSession.wpm, teleprompterSession.ease, Math.min(FRAME_COUNT_MAX_S, elapsed));
-    wordsDone(clock, step * teleprompterSession.wordsPerPx, teleprompterSession.ease >= 1);
+  if (session.phase === "playing") easePace(session.clock, session.wpm, Math.min(FRAME_COUNT_MAX_S, elapsed));
+  const step = Math.max(0, Math.min(max - session.pos, teleprompterPxPerSecond() * session.ease * dt));
+  session.pos = Math.min(max, session.pos + step);
+  if (session.phase === "playing") {
+    const { clock } = session;
+    wordsDueFor(clock, session.wpm, session.ease, Math.min(FRAME_COUNT_MAX_S, elapsed));
+    // Counted at the density measured at the band, not the eased one the
+    // speed follows: through a list after prose the eased speed is still the
+    // prose's for a few seconds, and the words it then passes are fewer than
+    // the speed set. Counted at the eased one, the clock saw nothing owed and
+    // the note read a twelfth slow; counted as they are, the gentle nudge
+    // makes them up.
+    wordsDone(clock, step * (session.densityTarget || session.wordsPerPx), session.ease >= 1);
   }
   setNotesAutoScrolling(true);
-  // The whole pixels to scrollTop, the rest to the transform — see the header.
-  const whole = Math.floor(teleprompterSession.pos);
-  if (view.scrollTop !== whole) {
-    markProgrammaticNotesScroll();
-    view.scrollTop = whole;
-  }
-  teleprompterSession.lastWritten = view.scrollTop;
-  judgeSubPixel(view, elapsed * 1000);
-  if (!reducedMotion() && !teleprompterSession.subPixelDropped) {
-    placeSubPixel(view, view.scrollTop === whole ? teleprompterSession.pos - whole : 0);
-  }
-  if (teleprompterSession.phase === "playing" && teleprompterSession.pos >= max - 0.5 && !lastSpanPending(view)) {
+  placeText(view, session.pos);
+  judgeSubPixel(view, elapsedMs);
+  if (session.phase === "playing" && session.pos >= max - 0.5 && !lastSpanPending(view)) {
     finishTeleprompter();
     return;
   }
@@ -1090,13 +1190,18 @@ export function startTeleprompter() {
     wordsPerPx: 0,
     densityTarget: 0,
     screenWordsPerPx: 0,
-    clock: newWordClock(),
+    clock: newWordClock({ steady: true }),
     measuredAt: 0,
     subPixel: 0,
     subPixelOn: false,
     subPixelMotion: null,
     subPixelDropped: false,
     frameTimes: [],
+    fraction: null,
+    fractionRatio: devicePixelRatioNow(),
+    lastDevice: NaN,
+    cadence: newFrameCadence(),
+    aheadIndex: -1,
     lambda: 0,
     lambdaBase: null,
     moves: 0,
@@ -1397,6 +1502,61 @@ function readerScrollingTeleprompter() {
   return readerTouchDown() || performance.now() - (teleprompterSession?.handScrollAt || 0) < HAND_SCROLL_QUIET_MS;
 }
 
+// ── Between frames, while it plays ──────────────────────────────────────────
+//
+// Everything that measures the note runs here, from the watch, and never in
+// the frame that moves the text: the density at the band, the progress row
+// (whose own scroll listener stands aside while the loop runs — src/main.js),
+// and the next span of a long note, built a few screens before the band gets
+// there.
+const AHEAD_SCREENS = 3;
+
+function measureBetweenFrames() {
+  const session = teleprompterSession;
+  const view = el.notesView;
+  if (!session || !view) return;
+  const now = performance.now();
+  if (session.wordsPerPx && now - session.measuredAt >= DENSITY_MS) {
+    measureTeleprompterDensity(view);
+    session.measuredAt = now;
+  }
+  noteNotesScroll();
+  buildAheadOfBand(view);
+}
+
+function buildAheadOfBand(view) {
+  const session = teleprompterSession;
+  const plan = notesLazyPlan(view);
+  if (!plan?.chunks?.length || session.aheadIndex >= 0) return;
+  const bottom = view.getBoundingClientRect().top + view.clientHeight;
+  const reach = bottom + view.clientHeight * AHEAD_SCREENS;
+  const { chunks, built } = plan;
+  // The first chunk that ends below the foot of the screen.
+  let lo = 0;
+  let hi = chunks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (chunks[mid].getBoundingClientRect().bottom > bottom) hi = mid;
+    else lo = mid + 1;
+  }
+  for (let i = lo; i < chunks.length; i += 1) {
+    if (built[i]) continue;
+    const top = chunks[i].getBoundingClientRect().top;
+    // On screen already, the observer's to build; or not near yet.
+    if (top <= bottom || top > reach) return;
+    session.aheadIndex = i;
+    const owner = session;
+    const run = () => {
+      owner.aheadIndex = -1;
+      if (teleprompterSession !== owner || owner.phase !== "playing" || notesLazyPlan(view) !== plan) return;
+      buildNotesLazySpanAhead(view, i);
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 1000 });
+    else setTimeout(run, 0);
+    return;
+  }
+}
+
 function settleTeleprompterRunway() {
   if (teleprompterSession?.runwayStale && !readerScrollingTeleprompter()) relayoutTeleprompter({ compensate: true });
 }
@@ -1438,6 +1598,7 @@ function watchTeleprompter() {
   }
   if (teleprompterSession.phase !== "paused") {
     if (teleprompterSession.phase === "playing") {
+      measureBetweenFrames();
       if (performance.now() - teleprompterSession.capturedAt >= PLAY_CAPTURE_MS) savePlaceWhenIdle();
       paintTeleprompter();
     }
