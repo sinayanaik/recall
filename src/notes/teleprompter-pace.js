@@ -26,6 +26,18 @@ const PACE_CATCHUP_S = 8;
 const PACE_MIN = 0.8;
 export const PACE_MAX = 1.25;
 
+// A clock made `{ steady: true }` — the note's teleprompter — nudges far more
+// gently, and never in a step. The note moves the text at one visual speed,
+// and a nudge of a quarter, applied the frame the lag appeared, was a surge
+// the reader saw: a long frame, then the text racing for a second or two to
+// make it up. So the factor stays within an eighth either way, and is itself
+// eased (easePace) so it changes over a couple of seconds and never between
+// one frame and the next.
+// The PDF's glides between columns owe more, more often, and keep the
+// defaults above.
+const STEADY_PACE = { min: 0.88, max: 1.12, catchup: 10 };
+const STEADY_PACE_EASE_S = 1.5;
+
 // More behind or ahead than this is not carried: a page whose reading path
 // took a while to build, or a stall the frame clock could not see past, is
 // forgiven rather than rushed through for the next half-minute.
@@ -43,8 +55,8 @@ export const FRAME_COUNT_MAX_S = 2;
 // After this long at full speed the words counted are a measure worth showing.
 const MEASURE_MIN_S = 3;
 
-export function newWordClock() {
-  return { due: 0, done: 0, seconds: 0, counted: 0 };
+export function newWordClock({ steady = false } = {}) {
+  return { due: 0, done: 0, seconds: 0, counted: 0, steady, pace: 1 };
 }
 
 // A frame's worth of time at `ease` (0–1) of the speed set.
@@ -64,12 +76,62 @@ export function wordsDone(clock, words, full) {
   if (full) clock.counted += words;
 }
 
-// The factor on the speed set that closes the gap.
-export function paceFactor(clock, wpm) {
+// The factor that would close the gap now.
+function paceTarget(clock, wpm) {
   const rate = wpm / 60;
   if (!(rate > 0)) return 1;
   const lag = clock.due - clock.done;
+  if (clock.steady) {
+    return Math.min(STEADY_PACE.max, Math.max(STEADY_PACE.min, 1 + lag / (rate * STEADY_PACE.catchup)));
+  }
   return Math.min(PACE_MAX, Math.max(PACE_MIN, 1 + lag / (rate * PACE_CATCHUP_S)));
+}
+
+// The factor on the speed set that closes the gap: on a steady clock, the
+// eased one.
+export function paceFactor(clock, wpm) {
+  return clock.steady ? clock.pace : paceTarget(clock, wpm);
+}
+
+// A steady clock's factor, moved a frame's worth toward the one that would
+// close the gap now. Once a frame, by whoever moves the text.
+export function easePace(clock, wpm, dt) {
+  if (!clock.steady || !(dt > 0)) return;
+  clock.pace += (paceTarget(clock, wpm) - clock.pace) * (1 - Math.exp(-dt / STEADY_PACE_EASE_S));
+}
+
+// ── The frame's cadence ───────────────────────────────────────────────────
+//
+// How much of a frame to MOVE the text by. Not the whole of a long one: a
+// frame that came 200ms late, moved by all 200ms, is a jump of a dozen pixels
+// in a text otherwise moving one or two — the "periodic jumps" a slow phone
+// showed. So a frame moves by at most a little over the screen's own interval
+// (the median of the last few dozen, so a 60Hz and a 120Hz screen are each
+// held to their own), and the word clock makes up the rest, gently, over the
+// seconds after.
+const CADENCE_FRAMES = 31;
+const CADENCE_SLACK = 1.6;
+const CADENCE_DEFAULT_MS = 1000 / 60;
+
+export function newFrameCadence() {
+  return { intervals: [], median: CADENCE_DEFAULT_MS, sinceSort: 0 };
+}
+
+// `elapsedMs` since the last frame; the seconds this frame moves the text by.
+export function frameMoveSeconds(cadence, elapsedMs) {
+  if (!(elapsedMs > 0)) return 0;
+  // A stall is not the screen's interval; leave it out of the median.
+  if (elapsedMs < 100) {
+    cadence.intervals.push(elapsedMs);
+    if (cadence.intervals.length > CADENCE_FRAMES) cadence.intervals.shift();
+    cadence.sinceSort += 1;
+    if (cadence.sinceSort >= 8 || cadence.intervals.length < 8) {
+      cadence.sinceSort = 0;
+      const sorted = [...cadence.intervals].sort((a, b) => a - b);
+      cadence.median = sorted[sorted.length >> 1];
+    }
+  }
+  return Math.min(FRAME_MOVE_MAX_S, elapsedMs / 1000, (cadence.median * CADENCE_SLACK) / 1000);
 }
 
 // Nothing owed and nothing ahead; the measure, too, when `measure`.

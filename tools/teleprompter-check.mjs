@@ -23,7 +23,11 @@
 // keeps the band and moves nothing; and the time left is what the run then
 // takes, on a note of lists, tables and code. Last: the words a minute set are
 // the words a minute read — counted block by block as they cross the band — on
-// a phone, a tablet and a desktop alike, and on a phone whose frames stall.
+// a phone, a tablet and a desktop alike; nothing shakes — the speed holds
+// steady through headings, lists and long frames, a long frame is never a
+// jump, and on a screen whose scrollTop holds device pixels (every real phone)
+// the text is written there a device pixel at a time with no transform; and a
+// phone whose frames stall still reads at the speed set.
 //
 // Same harness as notes-menu-check: the app's own modules imported into the
 // page, a fake Supabase client, one fixture file created and opened in Notes.
@@ -1370,8 +1374,8 @@ try {
   // A fresh page on `profile`, the fixture opened, the teleprompter started
   // from the twentieth paragraph at WPM_CHECKED with no countdown, and the
   // words a minute read off it once it is up to speed. `stallMs`: a task that
-  // blocks the page that long every second, as a slow phone's layout does.
-  async function readWpm(profile, fixture, { stallMs = 0 } = {}) {
+  // blocks the page that long every `stallEveryMs`, as a slow phone's layout does.
+  async function readWpm(profile, fixture, { stallMs = 0, stallEveryMs = 1000 } = {}) {
     await page.call("Emulation.setCPUThrottlingRate", { rate: 1 });
     await page.call("Emulation.setDeviceMetricsOverride", profile.metrics);
     await page.call("Emulation.setTouchEmulationEnabled", { enabled: profile.metrics.mobile, maxTouchPoints: profile.metrics.mobile ? 5 : 1 });
@@ -1386,10 +1390,10 @@ try {
     }`);
     await sleep(300);
     await page.call("Emulation.setCPUThrottlingRate", { rate: profile.cpu });
-    await page.evaluate(`(stallMs) => {
+    await page.evaluate(`(stallMs, everyMs) => {
       window.__recall.api.toggleTeleprompter();
-      if (stallMs) window.__stall = setInterval(() => { const t = performance.now(); while (performance.now() - t < stallMs) { /* busy */ } }, 1000);
-    }`, stallMs);
+      if (stallMs) window.__stall = setInterval(() => { const t = performance.now(); while (performance.now() - t < stallMs) { /* busy */ } }, everyMs);
+    }`, stallMs, stallEveryMs);
     await sleep(3000);
     const read = await page.evaluate(CROSSINGS_SRC, 25000);
     await page.evaluate(`() => { clearInterval(window.__stall); window.__recall.api.exitTeleprompter(); }`);
@@ -1418,11 +1422,172 @@ try {
     return problems.filter(Boolean).join("; ") || null;
   });
 
+  // ── Shaking ──────────────────────────────────────────────────────────────
+  //
+  // "Severe shaking … the flow of texts are not smooth": the text stepping
+  // back and forth, jumping now and then, surging. Each on a fresh page, with
+  // the teleprompter started from the twentieth paragraph and up to speed.
+  async function openPlaying(profile, fixture, settings) {
+    await page.call("Emulation.setCPUThrottlingRate", { rate: 1 });
+    await page.call("Emulation.setDeviceMetricsOverride", profile.metrics);
+    await page.call("Emulation.setTouchEmulationEnabled", { enabled: profile.metrics.mobile, maxTouchPoints: profile.metrics.mobile ? 5 : 1 });
+    await page.goto(`${server.base}/index.html`);
+    await page.evaluate(`(settings) => localStorage.setItem("recall:teleprompter-v1", JSON.stringify(settings))`, { countdown: 0, ...settings });
+    await page.goto(`${server.base}/index.html`);
+    await page.evaluate(SETUP_SRC, API_SRC, fixture);
+    await page.evaluate(`() => {
+      const view = document.getElementById("notesView");
+      const p = view.querySelectorAll("p")[20];
+      view.scrollTop += p.getBoundingClientRect().top - view.getBoundingClientRect().top - 100;
+    }`);
+    await sleep(300);
+    await page.evaluate(`() => window.__recall.api.toggleTeleprompter()`);
+    await sleep(2500);
+  }
+
+  // The speed in pixels follows the words at the band, so it does change
+  // through headings, lists and quotations — over seconds, by a few percent a
+  // second at most. A long frame used to be made up at once, by a nudge of up
+  // to a quarter applied the frame it was owed, and the speed followed the
+  // density within a second or so: on a phone that drops frames, the text
+  // surged after every long one. Measured here on a phone whose frames stall
+  // for 450ms every 2.5s: 3.7% within a second before, under 2% now.
+  await check("the speed holds steady through headings, lists and long frames — no surges", async () => {
+    await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 300 });
+    const seen = await page.evaluate(`async () => {
+      const stall = setInterval(() => { const t = performance.now(); while (performance.now() - t < 450) { /* a long task */ } }, 2500);
+      const out = [];
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = (now) => {
+          out.push([now, window.__recall.api.teleprompterSnapshot().pxPerSecond]);
+          if (now - t0 < 15000) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+      clearInterval(stall);
+      const speeds = out.map((sample) => sample[1]);
+      const sorted = [...speeds].sort((a, b) => a - b);
+      const median = sorted[sorted.length >> 1];
+      let perSecond = 0;
+      for (let i = 0, j = 0; i < out.length; i += 1) {
+        while (out[j][0] < out[i][0] - 1000) j += 1;
+        perSecond = Math.max(perSecond, Math.abs(speeds[i] - speeds[j]) / median);
+      }
+      return { median, perSecond, phase: window.__recall.api.teleprompterSnapshot().phase };
+    }`);
+    await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+    console.log(`        ${seen.median.toFixed(1)}px/s; at most ${(seen.perSecond * 100).toFixed(1)}% faster or slower within a second`);
+    if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
+    if (seen.perSecond > 0.03) return `the speed changed by ${(seen.perSecond * 100).toFixed(1)}% within a second`;
+    return null;
+  });
+
+  // A frame that comes late — a slow phone's layout, a span of a long note
+  // being built — moves the text by little more than an ordinary frame's
+  // worth. It used to move it by up to a quarter of a second's: a lurch.
+  await check("a long frame is not a jump: the text moves on by about a frame's worth", async () => {
+    await openPlaying(PROFILES[2], FIXTURE, { wpm: 400 });
+    const seen = await page.evaluate(`async () => {
+      const view = document.getElementById("notesView");
+      const out = [];
+      const t0 = performance.now();
+      setTimeout(() => { const t = performance.now(); while (performance.now() - t < 300) { /* a long task */ } }, 1500);
+      await new Promise((resolve) => {
+        const frame = (now) => {
+          out.push([now, view.scrollTop]);
+          if (now - t0 < 3000) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+      let jump = 0;
+      let longest = 0;
+      for (let i = 1; i < out.length; i += 1) {
+        jump = Math.max(jump, out[i][1] - out[i - 1][1]);
+        longest = Math.max(longest, out[i][0] - out[i - 1][0]);
+      }
+      const rate = (out[out.length - 1][1] - out[0][1]) / ((out[out.length - 1][0] - out[0][0]) / 1000);
+      return { jump, longest, rate, phase: window.__recall.api.teleprompterSnapshot().phase };
+    }`);
+    await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+    if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
+    if (seen.longest < 250) return `no long frame was seen (the longest was ${Math.round(seen.longest)}ms)`;
+    // Two frames' worth at the speed it ran, and a whole pixel for rounding.
+    const allowed = (seen.rate * 2) / 60 + 1;
+    if (seen.jump > allowed) return `after a ${Math.round(seen.longest)}ms frame the text jumped ${seen.jump.toFixed(1)}px at ${seen.rate.toFixed(0)}px/s`;
+    return null;
+  });
+
+  // A real phone's scrollTop holds device pixels — Chrome on a 2.625× screen
+  // reads 11.047 back for 11 — where the emulated screens these cases run on
+  // round to whole CSS pixels. The transform used to be applied only when
+  // scrollTop read back the whole number written, so on a real screen it came
+  // and went from frame to frame: the text stepping back and forth. Here
+  // scrollTop is made to hold thirds of a pixel, as on a 3× phone: the text is
+  // then written a device pixel at a time to scrollTop alone, with no
+  // transform, never backwards.
+  await check("on a screen whose scrollTop holds device pixels, the text moves a device pixel at a time with no transform", async () => {
+    await openPlaying(PROFILES[0], FIXTURE, { wpm: 200, scroll: "manual" });
+    const seen = await page.evaluate(`async () => {
+      const { api } = window.__recall;
+      const view = document.getElementById("notesView");
+      const native = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop");
+      const ratio = devicePixelRatio;
+      let held = native.get.call(view);
+      const writes = [];
+      Object.defineProperty(view, "scrollTop", {
+        configurable: true,
+        get() {
+          const now = native.get.call(view);
+          if (Math.abs(now - held) >= 1) held = now;
+          return held;
+        },
+        set(value) {
+          native.set.call(view, value);
+          const max = view.scrollHeight - view.clientHeight;
+          held = Math.min(max, Math.max(0, Math.round(value * ratio) / ratio));
+          writes.push(held);
+        }
+      });
+      try {
+        // By itself from here, so the screen is judged from its first write.
+        document.querySelector('[data-tp-choice="scroll"][data-tp-choice-value="auto"]')?.click();
+        api.resumeTeleprompter();
+        await new Promise((resolve) => setTimeout(resolve, 4000));
+        const snap = api.teleprompterSnapshot();
+        const steps = writes.slice(1).map((value, i) => value - writes[i]);
+        return {
+          ratio, fraction: snap.fraction, phase: snap.phase, writes: writes.length,
+          backwards: steps.filter((step) => step < -0.001).length,
+          biggest: Math.max(0, ...steps),
+          offGrid: writes.filter((value) => Math.abs(value * ratio - Math.round(value * ratio)) > 0.01).length,
+          animations: view.getAnimations().length, willChange: view.style.willChange, translate: getComputedStyle(view).translate
+        };
+      } finally {
+        delete view.scrollTop;
+        api.exitTeleprompter();
+      }
+    }`);
+    if (seen.phase !== "playing") return `it was ${seen.phase}`;
+    if (seen.fraction !== "native") return `the screen was taken for "${seen.fraction}", not one whose scrollTop holds device pixels`;
+    if (seen.writes < 20) return `only ${seen.writes} writes to scrollTop in 4s`;
+    if (seen.animations || seen.willChange || (seen.translate && seen.translate !== "none")) return `a transform was used as well: ${JSON.stringify(seen)}`;
+    if (seen.backwards) return `${seen.backwards} writes went backwards`;
+    if (seen.offGrid) return `${seen.offGrid} writes were not on a device pixel`;
+    if (seen.biggest > 2 / seen.ratio + 0.001) return `a write moved the text ${seen.biggest.toFixed(3)}px at once, more than two device pixels`;
+    return null;
+  });
+
   // A frame longer than the loop moves by is time the text did not move: it
   // used to be lost, and a phone that janked read a fifth slow. The word clock
-  // makes it up.
+  // makes it up — gently, over the seconds after, because the text never jumps
+  // by a long frame's worth any more (frameMoveSeconds): so a stall every few
+  // seconds, as a slow phone's layout or a span being built makes, and not one
+  // every second, which no nudge an eye would not see could make up.
   await check("a slow phone's long frames are made up, not lost", async () => {
-    return wpmProblem("phone, 300ms stall every second", await readWpm(PROFILES[0], FIXTURE, { stallMs: 300 }));
+    return wpmProblem("phone, 300ms stall every 4s", await readWpm(PROFILES[0], FIXTURE, { stallMs: 300, stallEveryMs: 4000 }));
   });
 } finally {
   client.close();
