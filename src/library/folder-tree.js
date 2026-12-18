@@ -5,21 +5,26 @@
 // table — so a rename has to rewrite every descendant path too.
 
 import { newDeckInFolder } from "../cards/new-deck.js?v=__BUILD__";
-import { deckSyncStatus } from "../cloud/deck-list.js?v=__BUILD__";
+import { deckSyncStatus, fetchCloudDeckIndex } from "../cloud/deck-list.js?v=__BUILD__";
+import { isSignedIn, supabaseClient } from "../cloud/supabase-client.js?v=__BUILD__";
+import { backUpDecks } from "../backup/share-dialog.js?v=__BUILD__";
+import { exportMyDeck } from "../export/decks.js?v=__BUILD__";
 import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { buildFolderTree } from "./categories.js?v=__BUILD__";
-import { appendMarkedTitle, buildCloudDeckRow, buildDeckDeleteButton, buildDeckLoadButton, buildLocalDeckRow } from "./deck-rows.js?v=__BUILD__";
+import { appendMarkedTitle, buildCloudDeckRow, buildDeckLoadButton, buildLocalDeckRow, deleteDeckEntry } from "./deck-rows.js?v=__BUILD__";
 import { openFolderAsDeck } from "./folder-deck.js?v=__BUILD__";
-import { FOLDER_SEP, addKnownFolder, folderSegments, isCategoryUnder, normalizeDeckCategory, readExpandedFolders, readKnownFolders, rewriteCategoryPrefix, writeExpandedFolders, writeKnownFolders } from "./folders.js?v=__BUILD__";
-import { createDeckExportControl, deckCardInfo, deckSelOf, loadDeckEntry } from "./my-decks-actions.js?v=__BUILD__";
+import { FOLDER_SEP, addKnownFolder, folderSegments, forgetFolderTree, isCategoryUnder, normalizeDeckCategory, readExpandedFolders, readKnownFolders, rewriteCategoryPrefix, writeExpandedFolders, writeKnownFolders } from "./folders.js?v=__BUILD__";
+import { listLocalDecks } from "./local-library.js?v=__BUILD__";
+import { deckCardInfo, deckSelOf, loadDeckEntry } from "./my-decks-actions.js?v=__BUILD__";
 import { mdIcon } from "./my-decks-icons.js?v=__BUILD__";
 import { setMyDecksCwd, setMyDecksView } from "./my-decks-prefs.js?v=__BUILD__";
 import { renderMyDecksList, repaintMyDecks } from "./my-decks-render.js?v=__BUILD__";
-import { createDeckSelectControl, createFolderSelectControl, renameMyDeck, setMyDeckCategory } from "./my-decks-selection.js?v=__BUILD__";
+import { createDeckSelectControl, createFolderSelectControl, isFileSelected, pruneMyDecksSelection, renameMyDeck, setFileSelected, setMyDeckCategory, updateMyDecksBulkBar } from "./my-decks-selection.js?v=__BUILD__";
+import { isDeckTombstoned } from "./tombstones.js?v=__BUILD__";
 import { showConfirmModal, showPromptModal, showToast } from "../ui/feedback.js?v=__BUILD__";
-import { chooseDeckCategory } from "../ui/pickers.js?v=__BUILD__";
+import { chooseAction, chooseDeckCategory } from "../ui/pickers.js?v=__BUILD__";
 
 // ── Folder tree: drag-and-drop state & operations ──────────────────────────
 // The deck currently being dragged, or a folder being re-parented. Held at
@@ -35,6 +40,87 @@ export let myDecksRendered = { local: [], cloudOnly: [] };
 // library/my-decks-render.js is what fills this in.
 export function setMyDecksRendered(value) {
   myDecksRendered = value;
+}
+
+// The WHOLE library, as last read: every file on this device and every file
+// only in the cloud, with no folder filter and no search applied. Folder
+// rename / move / delete act on this, never on what happens to be drawn —
+// they used to use myDecksRendered, which is narrowed by Grid/Tree's folder
+// filter and holds no cloud-only file until the cloud fetch lands, so renaming
+// a folder in the first second after opening My Files (or while scoped to one
+// of its subfolders) moved only some of its files and split it in two.
+// `complete`: the cloud-only half is known (signed out counts — there is none).
+export let myDecksLibrary = { local: [], cloudOnly: [], complete: false };
+
+export function setMyDecksLibrary(value) {
+  myDecksLibrary = value;
+}
+
+const canReachCloud = () => Boolean(supabaseClient && isSignedIn && navigator.onLine);
+
+// Makes sure myDecksLibrary holds every cloud-only file before a folder
+// operation runs. Throws, with a message fit for a toast, when it can't — and
+// the operation then changes nothing.
+export async function ensureLibraryComplete() {
+  const local = listLocalDecks();
+  if (!supabaseClient || !isSignedIn) {
+    myDecksLibrary = { local, cloudOnly: [], complete: true };
+    return myDecksLibrary;
+  }
+  if (myDecksLibrary.complete && navigator.onLine) {
+    myDecksLibrary = { ...myDecksLibrary, local };
+    return myDecksLibrary;
+  }
+  if (!navigator.onLine) {
+    throw new Error("You're offline. Folder changes wait for a connection, so files that are only in the cloud move too.");
+  }
+  let cloudDecks;
+  try {
+    cloudDecks = await fetchCloudDeckIndex();
+  } catch (error) {
+    console.warn("Could not read the cloud file list before a folder change", error);
+    throw new Error("Couldn't reach the cloud to see every file in this folder — nothing was changed.");
+  }
+  const localCloudIds = new Set(local.map((d) => String(d.deckId)).filter((id) => id && id !== "null"));
+  const cloudOnly = cloudDecks.filter((deck) => !localCloudIds.has(String(deck.id)) && !isDeckTombstoned(deck.id));
+  myDecksLibrary = { local, cloudOnly, complete: true };
+  return myDecksLibrary;
+}
+
+// Every file (local + cloud-only, whole library) whose folder is `path` or
+// nested under it — what a folder rename/move/delete must touch.
+export function decksUnderFolderEverywhere(path) {
+  return entriesUnder(myDecksLibrary, path);
+}
+
+// Is there a folder at `path` — one somebody made, or one a file is filed in?
+export function folderExists(path) {
+  const target = normalizeDeckCategory(path);
+  if (target === defaultDeckCategory) return true;
+  if (readKnownFolders().includes(target)) return true;
+  const all = [...(myDecksLibrary.local || []), ...(myDecksLibrary.cloudOnly || []), ...(myDecksRendered.local || []), ...(myDecksRendered.cloudOnly || [])];
+  return all.some((deck) => isCategoryUnder(deck.category, target));
+}
+
+// The last folder name a person typed is checked here, so rename, move and
+// drop all refuse the same things.
+function folderNameProblem(name) {
+  const clean = String(name || "").replace(/\s+/g, " ").trim();
+  if (!clean) return "A folder needs a name";
+  if (clean.includes(FOLDER_SEP)) return `A folder name can't contain "${FOLDER_SEP}" — it would make a folder inside a folder`;
+  return "";
+}
+
+// When the destination already exists the two folders would merge, and a
+// merge can't be split apart again. Asked, never done silently.
+async function confirmMergeIfExists(nextPath, verb) {
+  if (!folderExists(nextPath)) return true;
+  const choice = await chooseAction({
+    title: "That folder already exists",
+    message: `There is already a folder "${nextPath}". ${verb} into it would put the two folders' files together, and they can't be told apart afterwards.`,
+    choices: [{ value: "merge", label: `Merge into "${nextPath}"`, detail: "Every file and subfolder ends up in the one folder." }]
+  });
+  return choice === "merge";
 }
 
 export function clearFolderDropHighlights() {
@@ -163,13 +249,17 @@ export function sortedFolderChildren(node) {
 // Every visible deck (local + cloud-only) whose category is `path` or nested
 // under it, as { sel, category } — the unit folder rename/move/delete act on.
 export function decksUnderFolder(path) {
+  return entriesUnder(myDecksRendered, path);
+}
+
+function entriesUnder(set, path) {
   const out = [];
-  (myDecksRendered.local || []).forEach((deck) => {
+  (set.local || []).forEach((deck) => {
     if (isCategoryUnder(deck.category, path)) {
       out.push({ sel: { localId: deck.id, deckId: deck.deckId || null }, category: normalizeDeckCategory(deck.category), title: deck.title || "" });
     }
   });
-  (myDecksRendered.cloudOnly || []).forEach((deck) => {
+  (set.cloudOnly || []).forEach((deck) => {
     if (isCategoryUnder(deck.category, path)) {
       out.push({ sel: { localId: null, deckId: String(deck.id) }, category: normalizeDeckCategory(deck.category), title: deck.title || "" });
     }
@@ -181,38 +271,51 @@ export function decksUnderFolder(path) {
 // registries) so the `fromPath` prefix becomes `toPath`. Used by folder
 // rename, move (re-parent), and delete-into-parent.
 export async function rewriteFolderPaths(fromPath, toPath) {
-  const affected = decksUnderFolder(fromPath);
-  // Per-deck, not all-or-nothing. The cloud category write now reports a
-  // zero-row update as a failure instead of silently succeeding, so one deck
-  // whose cloud row is gone (or belongs to another account) would otherwise
-  // abort the whole rename part-way and leave the folder split across two
-  // names. Every deck that CAN move still moves; the rest keep their old path
-  // and are named.
+  // The whole library, not the paint — see myDecksLibrary. Throws (and changes
+  // nothing) when the cloud's half of it can't be read.
+  await ensureLibraryComplete();
+  const affected = decksUnderFolderEverywhere(fromPath);
+  // Checked before anything moves: a file only in the cloud can only be moved
+  // in the cloud, and half a folder moved is worse than none.
+  if (affected.some((item) => !item.sel.localId) && !canReachCloud()) {
+    throw new Error("You're offline, and some of this folder's files are only in the cloud — nothing was changed.");
+  }
+  // Per-file, not all-or-nothing: one file whose cloud row is gone (or belongs
+  // to another account) must not abort the rest part-way. The ones that can't
+  // move keep their old folder and are named.
   const stuck = [];
   for (const item of affected) {
     try {
       await setMyDeckCategory(item.sel, rewriteCategoryPrefix(item.category, fromPath, toPath));
     } catch (error) {
-      console.warn(`Could not re-path deck "${item.title}"`, error);
+      console.warn(`Could not re-path file "${item.title}"`, error);
       stuck.push(item.title || "Untitled");
     }
   }
   if (stuck.length) {
     showToast(
-      `${stuck.length} file${stuck.length === 1 ? "" : "s"} couldn't be moved: ${stuck.slice(0, 2).join(", ")}` +
+      `${stuck.length} file${stuck.length === 1 ? "" : "s"} couldn't be moved and stayed in "${normalizeDeckCategory(fromPath)}": ${stuck.slice(0, 2).join(", ")}` +
       `${stuck.length > 2 ? ` and ${stuck.length - 2} more` : ""}`,
       "error"
     );
   }
-  writeKnownFolders(readKnownFolders().map((p) => rewriteCategoryPrefix(p, fromPath, toPath)));
+  // The registries follow. When something stayed behind, the old folder is
+  // still real (it holds those files), so both names are kept rather than the
+  // old one forgotten.
+  const known = readKnownFolders();
+  const movedKnown = known.map((p) => rewriteCategoryPrefix(p, fromPath, toPath));
+  writeKnownFolders(stuck.length ? [...known, ...movedKnown] : movedKnown);
   const nextExpanded = new Set();
-  readExpandedFolders().forEach((p) => nextExpanded.add(rewriteCategoryPrefix(p, fromPath, toPath)));
+  readExpandedFolders().forEach((p) => {
+    if (stuck.length) nextExpanded.add(p);
+    nextExpanded.add(rewriteCategoryPrefix(p, fromPath, toPath));
+  });
   writeExpandedFolders(nextExpanded);
   // Keep the Folder-view cwd pointing at the renamed/moved folder if we were in it.
-  if (state.myDecksCwd && isCategoryUnder(state.myDecksCwd, fromPath)) {
+  if (!stuck.length && state.myDecksCwd && isCategoryUnder(state.myDecksCwd, fromPath)) {
     setMyDecksCwd(rewriteCategoryPrefix(state.myDecksCwd, fromPath, toPath));
   }
-  return affected.length;
+  return affected.length - stuck.length;
 }
 
 export function createFolder(parentPath = "") {
@@ -220,8 +323,15 @@ export function createFolder(parentPath = "") {
     // Empty field, "New folder" placeholder — falls back to that indicative name
     // if left blank, so there's nothing to clear before typing.
     const name = String(rawName || "").trim() || "New folder";
+    const problem = folderNameProblem(name);
+    if (problem) { showToast(problem, "error"); return; }
     const path = normalizeDeckCategory(parentPath ? `${parentPath}${FOLDER_SEP}${name}` : name);
-    if (path === defaultDeckCategory) { showToast("Folder name can't be empty", "error"); return; }
+    if (path === defaultDeckCategory) { showToast("That name is the top level — choose another", "error"); return; }
+    if (folderExists(path)) {
+      showToast(`"${path}" already exists — opened it`, "info");
+      setMyDecksCwdAndRender(path);
+      return;
+    }
     addKnownFolder(path);
     if (parentPath) { const ex = readExpandedFolders(); ex.add(normalizeDeckCategory(parentPath)); writeExpandedFolders(ex); }
     showToast(`Folder "${path}" created`);
@@ -233,18 +343,21 @@ export function renameFolder(path) {
   const segments = folderSegments(path);
   const parent = segments.slice(0, -1).join(FOLDER_SEP);
   showPromptModal("Rename folder", "", segments[segments.length - 1] || "", async (name) => {
+    const problem = folderNameProblem(name);
+    if (problem) { showToast(problem, "error"); return; }
     const nextPath = normalizeDeckCategory(parent ? `${parent}${FOLDER_SEP}${name}` : name);
-    if (nextPath === defaultDeckCategory) { showToast("Folder name can't be empty", "error"); return; }
+    if (nextPath === defaultDeckCategory) { showToast("That name is the top level — choose another", "error"); return; }
     if (nextPath === normalizeDeckCategory(path)) return;
+    if (!(await confirmMergeIfExists(nextPath, "Renaming it"))) return;
     try {
       await rewriteFolderPaths(path, nextPath);
       showToast(`Renamed to "${nextPath}"`);
       renderMyDecksList();
     } catch (error) {
       console.error("Folder rename failed", error);
-      showToast("Couldn't rename — offline?", "error");
+      showToast(error?.message || "Couldn't rename the folder — nothing was changed", "error");
     }
-  });
+  }, { placeholder: "Folder name" });
 }
 
 // Re-parents `fromPath` under `newParentPath` (root when ""), keeping its own
@@ -258,24 +371,58 @@ export async function moveFolder(fromPath, newParentPath) {
   return rewriteFolderPaths(from, nextPath);
 }
 
-export function deleteFolder(path) {
+function movedFolderPath(fromPath, newParentPath) {
+  const leaf = folderSegments(fromPath).slice(-1)[0] || "";
+  return normalizeDeckCategory(newParentPath ? `${newParentPath}${FOLDER_SEP}${leaf}` : leaf);
+}
+
+// "Delete" on a folder has two honest meanings, and they used to be split
+// between two buttons: the folder's own menu moved its files up and kept them,
+// while ticking the folder and pressing the bulk Delete deleted every file in
+// it. Now the question is asked, by name, wherever the folder is deleted from.
+export async function deleteFolder(path) {
   const segments = folderSegments(path);
   const leaf = segments[segments.length - 1] || path;
   const parent = segments.slice(0, -1).join(FOLDER_SEP);
-  const total = decksUnderFolder(path).length;
-  const message = total > 0
-    ? `Delete folder "${leaf}"? Its ${total === 1 ? "1 file moves" : total + " files move"} to ${parent || "Uncategorized"}. No files are deleted.`
-    : `Delete empty folder "${leaf}"?`;
-  showConfirmModal(message, async () => {
+  const parentName = parent || "the top level";
+  try {
+    await ensureLibraryComplete();
+  } catch (error) {
+    showToast(error.message, "error");
+    return;
+  }
+  const entries = decksUnderFolderEverywhere(path);
+  const total = entries.length;
+  if (!total) {
+    showConfirmModal(`Delete the empty folder "${leaf}"?`, () => {
+      forgetFolderTree(path);
+      showToast(`Folder "${leaf}" deleted`);
+      renderMyDecksList();
+    }, { confirmLabel: "Delete folder", danger: true });
+    return;
+  }
+  const files = total === 1 ? "1 file" : `${total} files`;
+  const choice = await chooseAction({
+    title: `Delete folder "${leaf}"?`,
+    message: `It holds ${files}, counting its subfolders.`,
+    choices: [
+      { value: "keep", label: `Remove the folder, keep the ${files}`, detail: `Its files and subfolders move up into ${parentName}. Nothing is deleted.` },
+      { value: "delete", label: `Delete the folder and its ${files}`, detail: "They go to My Files → ⋯ → Recently deleted for 30 days, where you can restore them.", danger: true }
+    ]
+  });
+  if (choice === "keep") {
     try {
       await rewriteFolderPaths(path, parent);
-      showToast(`Folder "${leaf}" deleted`);
+      showToast(`Folder "${leaf}" removed — its files are in ${parentName}`);
       renderMyDecksList();
     } catch (error) {
       console.error("Folder delete failed", error);
-      showToast("Couldn't delete — offline?", "error");
+      showToast(error?.message || "Couldn't remove the folder — nothing was changed", "error");
     }
-  }, { confirmLabel: "Delete", danger: true });
+  } else if (choice === "delete") {
+    const { deleteFilesToTrash } = await import("./my-decks-actions.js?v=__BUILD__");
+    await deleteFilesToTrash(entries.map((entry) => entry.sel), { label: `folder "${leaf}" and its ${files}`, folders: [path] });
+  }
 }
 
 // Resolves a completed drop onto `folderPath` ("" = root/Uncategorized).
@@ -288,17 +435,20 @@ export async function handleDropOnFolder(folderPath) {
     if (drag.type === "deck") {
       if (normalizeDeckCategory(drag.category) === normalizeDeckCategory(folderPath)) return;
       await setMyDeckCategory(drag.sel, folderPath);
-      showToast(`Moved to "${normalizeDeckCategory(folderPath)}"`);
+      showToast(normalizeDeckCategory(folderPath) === defaultDeckCategory ? "Moved to the top level" : `Moved to "${normalizeDeckCategory(folderPath)}"`);
       renderMyDecksList();
     } else if (drag.type === "folder") {
       if (folderPath === drag.path || isCategoryUnder(folderPath, drag.path)) return;
+      const nextPath = movedFolderPath(drag.path, folderPath);
+      if (nextPath === normalizeDeckCategory(drag.path)) return;
+      if (!(await confirmMergeIfExists(nextPath, "Moving it"))) return;
       await moveFolder(drag.path, folderPath);
       showToast("Folder moved");
       renderMyDecksList();
     }
   } catch (error) {
     console.error("Drop failed", error);
-    showToast("Couldn't move — offline?", "error");
+    showToast(error?.message || "Couldn't move — offline?", "error");
   }
 }
 
@@ -506,14 +656,14 @@ export function renderMyDecksBreadcrumb() {
 export function folderActions(path) {
   return [
     ["Open", () => setMyDecksCwdAndRender(path)],
-    ["Read as one document", () => openFolderAsDeck(path)],
+    ["Read all as one document", () => openFolderAsDeck(path)],
     ["New file here", () => newDeckInFolder(path)],
-    ["New subfolder", () => createFolder(path)],
-    ["Rename", () => renameFolder(path)],
+    ["New folder inside", () => createFolder(path)],
+    ["Rename…", () => renameFolder(path)],
     ["Move to…", () => moveFolderViaMenu(path)],
     ["Back up this folder…", () => backUpFolder(path)],
     ["Save web pictures into these files", () => keepFolderWebPictures(path)],
-    ["Delete", () => deleteFolder(path)],
+    ["Delete folder…", () => deleteFolder(path), "danger"],
   ];
 }
 
@@ -555,10 +705,11 @@ export function buildFolderOverflowMenu(path, name) {
   const menu = document.createElement("div");
   menu.className = "deck-tile-overflow-menu";
   menu.hidden = true;
-  folderActions(path).forEach(([label, handler]) => {
+  folderActions(path).forEach(([label, handler, tone]) => {
     const item = document.createElement("button");
     item.type = "button";
     item.textContent = label;
+    if (tone === "danger") item.classList.add("is-danger");
     item.addEventListener("click", (e) => {
       e.stopPropagation();
       menu.hidden = true;
@@ -592,12 +743,17 @@ export function positionOverflowMenu(button, menu) {
   menu.style.right = "auto";
   menu.style.left = "0px";
   menu.style.top = "0px";
+  menu.style.maxHeight = `${Math.max(160, window.innerHeight - 16)}px`;
   const menuW = menu.offsetWidth;
   const menuH = menu.offsetHeight;
   menu.style.left = `${Math.max(4, Math.min(r.right - menuW, window.innerWidth - menuW - 4))}px`;
-  menu.style.top = (r.bottom + menuH + 4 > window.innerHeight)
-    ? `${r.top - menuH - 4}px`
-    : `${r.bottom + 4}px`;
+  // Below the button when it fits, above when that fits, else pinned inside the
+  // viewport — a long menu near the middle of a phone screen used to run off
+  // the top edge, taking Delete with it.
+  let top = r.bottom + 4;
+  if (top + menuH > window.innerHeight - 4) top = r.top - menuH - 4;
+  if (top < 4) top = Math.max(4, window.innerHeight - menuH - 4);
+  menu.style.top = `${top}px`;
 }
 
 // Re-parents a folder by picking its NEW PARENT from the same category picker
@@ -607,7 +763,7 @@ export async function moveFolderViaMenu(path) {
   const from = normalizeDeckCategory(path);
   const leaf = folderSegments(from).slice(-1)[0] || from;
   const currentParent = folderSegments(from).slice(0, -1).join(FOLDER_SEP);
-  const parent = await chooseDeckCategory(currentParent || defaultDeckCategory);
+  const parent = await chooseDeckCategory(currentParent || defaultDeckCategory, { heading: `Move folder "${leaf}" into…`, hint: "Pick the folder it should go inside. Uncategorized is the top level." });
   if (parent === null) return;
   // "Uncategorized" is how the picker spells the root; a folder moved there is
   // a top-level folder, not one nested inside a folder literally called that.
@@ -616,110 +772,75 @@ export async function moveFolderViaMenu(path) {
     showToast("A folder can't be moved inside itself", "error");
     return;
   }
+  const nextPath = movedFolderPath(from, parentPath);
+  if (nextPath === from) { showToast("That folder is already there", "info"); return; }
+  if (!(await confirmMergeIfExists(nextPath, "Moving it"))) return;
   try {
-    const moved = await moveFolder(from, parentPath);
-    showToast(moved ? `Moved "${leaf}" to ${parentPath || "the top level"}` : "That folder is already there");
+    await moveFolder(from, parentPath);
+    showToast(`Moved "${leaf}" to ${parentPath || "the top level"}`);
     renderMyDecksList();
   } catch (error) {
     console.error("Folder move failed", error);
-    showToast("Couldn't move the folder — offline?", "error");
+    showToast(error?.message || "Couldn't move the folder — nothing was changed", "error");
   }
 }
 
-// Two visible controls and a menu, not six icons in a row.
-//
-// It used to be Read / Deck / Folder / Import / Rename / Delete, all inline —
-// which was both too much furniture for a folder row AND missing the two things
-// people actually looked for, Open and Move. The two that stay visible are the
-// two that are about going somewhere; everything that CHANGES the folder is one
-// press away under ⋯, where each action can afford a real name.
+// One ⋯ per folder, carrying every folder action by name. The row or tile
+// itself opens the folder (Folder view) or folds it (Tree view); "Read all as
+// one document" is the first thing in the menu after Open.
 export function buildFolderActionCluster(path) {
   const wrap = document.createElement("div");
   wrap.className = "deck-folder-actions";
-  const mk = (icon, text, title, handler) => {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "deck-folder-action";
-    b.innerHTML = mdIcon(icon);
-    const label = document.createElement("span");
-    label.className = "md-btn-label";
-    label.textContent = text;
-    b.append(label);
-    b.title = title;
-    b.setAttribute("aria-label", title);
-    b.addEventListener("click", (e) => { e.stopPropagation(); handler(); });
-    return b;
-  };
-  wrap.append(
-    mk("folder", "Open", "Open this folder", () => setMyDecksCwdAndRender(path)),
-    mk("book", "Read", "Read every file in this folder as one document — edits are saved back to each file", () => openFolderAsDeck(path)),
-    buildFolderOverflowMenu(path, folderSegments(path).slice(-1)[0] || path),
-  );
+  wrap.append(buildFolderOverflowMenu(path, folderSegments(path).slice(-1)[0] || path));
   return wrap;
 }
 
-// A folder as a grid tile (Folder view, Tiles display). Double-click / Enter drills
-// in; it is a drop target and is itself draggable for re-parenting. Folder
-// MANAGEMENT still lives in the toolbar and Tree view — the one inline control
-// here is "read as one deck", because that is the only thing on the cluster
-// that is about reading rather than about the folder, and a tile with no way to
-// reach it is a feature that does not exist for anyone whose library is in
-// Tiles display.
+// A folder as a grid tile (Folder view, Tiles display). A press or Enter opens
+// it; it is a drop target and is itself draggable for re-parenting. Every
+// folder action — Read all as one document included — is in its ⋯, the same
+// menu the folder's list row carries.
 export function buildFolderTile(node) {
   const tile = document.createElement("div");
   tile.className = "folder-tile";
   tile.tabIndex = 0;
   tile.dataset.folderPath = node.path;
-  tile.title = "Open folder";
+  tile.title = `Open ${node.name}`;
+  tile.setAttribute("role", "button");
   const total = folderTotalDeckCount(node);
+  const subfolders = node.children.size;
 
-  // Same absolutely-positioned wrapper the deck tiles use (.deck-tile-select),
+  // Same absolutely-positioned wrapper the file tiles use (.deck-tile-select),
   // for identical placement AND because it's what keeps the global
-  // `input { width: 100% }` text-field rule from stretching the checkbox into a
-  // full-width slab — a bare checkbox in the flex row below does exactly that.
+  // `input { width: 100% }` text-field rule from stretching the checkbox.
   const selWrap = document.createElement("label");
   selWrap.className = "deck-tile-select";
   selWrap.title = "Select folder";
   selWrap.appendChild(createFolderSelectControl(node.path, node.name));
-  // The whole tile is a click-to-open target; ticking its checkbox must not
-  // also drill into the folder. Needed on the label as well as the checkbox —
-  // a click landing on the label's padding never touches the input itself.
+  // The whole tile opens the folder; ticking its box must not also drill in.
   selWrap.addEventListener("click", (e) => e.stopPropagation());
 
   const main = document.createElement("div");
   main.className = "folder-tile-main";
   main.innerHTML = `<span class="folder-tile-icon">${mdIcon("folderFilled")}</span><span class="folder-tile-name"></span>`;
   main.querySelector(".folder-tile-name").textContent = node.name;
+
+  const foot = document.createElement("div");
+  foot.className = "folder-tile-foot";
   const count = document.createElement("span");
   count.className = "folder-tile-count";
-  count.textContent = total === 1 ? "1 file" : `${total} files`;
-  // Read stays visible because it is the one action a folder tile could not
-  // otherwise offer at all (the tile's own click already Opens). Everything
-  // else — new deck, new subfolder, import, rename, move, delete — is in the
-  // same ⋯ menu the deck tiles carry, so a folder is no longer the one thing in
-  // the library you cannot manage without switching views.
-  const actions = document.createElement("div");
-  actions.className = "folder-tile-actions";
-  const read = document.createElement("button");
-  read.type = "button";
-  read.className = "folder-tile-read";
-  read.innerHTML = `${mdIcon("book")}<span class="md-btn-label">Read</span>`;
-  read.title = "Read every file in this folder as one document — edits are saved back to each file";
-  read.setAttribute("aria-label", read.title);
-  // The tile itself opens the folder, so this press must not also drill in.
-  read.addEventListener("click", (e) => { e.stopPropagation(); openFolderAsDeck(node.path); });
-  read.addEventListener("dblclick", (e) => e.stopPropagation());
+  count.textContent = [
+    total === 1 ? "1 file" : `${total} files`,
+    subfolders ? (subfolders === 1 ? "1 folder" : `${subfolders} folders`) : ""
+  ].filter(Boolean).join(" · ");
   const overflow = buildFolderOverflowMenu(node.path, node.name);
+  overflow.addEventListener("click", (e) => e.stopPropagation());
   overflow.addEventListener("dblclick", (e) => e.stopPropagation());
-  actions.append(read, overflow);
-  // A sibling row below the name (not crammed into the same flex row as the
-  // icon) — otherwise a long name has almost no width left to wrap into.
-  tile.append(selWrap, main, count, actions);
+  foot.append(count, overflow);
+  tile.append(selWrap, main, foot);
 
   const enter = () => setMyDecksCwdAndRender(node.path);
-  tile.addEventListener("click", enter);
-  tile.addEventListener("dblclick", enter);
-  tile.addEventListener("keydown", (e) => { if (e.target !== tile) return; if (e.key === "Enter") { e.preventDefault(); enter(); } });
+  tile.addEventListener("click", (e) => { if (e.target.closest("button, input, label, .deck-tile-overflow")) return; enter(); });
+  tile.addEventListener("keydown", (e) => { if (e.target !== tile) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); enter(); } });
   attachFolderDropTarget(tile, node.path);
   tile.draggable = true;
   tile.addEventListener("dragstart", (e) => {
@@ -749,17 +870,22 @@ export function buildFolderNavRow(node) {
   label.className = "deck-folder-label";
   label.innerHTML = `<span class="deck-folder-icon">${mdIcon("folderFilled")}</span><span class="deck-folder-name"></span>`;
   label.querySelector(".deck-folder-name").textContent = node.name;
-  label.addEventListener("click", () => setMyDecksCwdAndRender(node.path));
+  label.addEventListener("click", (e) => { e.stopPropagation(); setMyDecksCwdAndRender(node.path); });
   const total = folderTotalDeckCount(node);
   const count = document.createElement("span");
   count.className = "deck-folder-count";
   // data-count is the bare number; the phone layout swaps to it, because
-  // "12 decks" costs a third of the room the folder's own name needs.
+  // "12 files" costs a third of the room the folder's own name needs.
   count.dataset.count = String(total);
   count.textContent = total === 1 ? "1 file" : `${total} files`;
   wrap.append(label, count, buildFolderActionCluster(node.path));
   td.append(wrap);
   tr.append(td);
+  // The whole bar opens the folder, not just its name.
+  tr.addEventListener("click", (e) => {
+    if (e.target.closest("button, input, label, .deck-tile-overflow")) return;
+    setMyDecksCwdAndRender(node.path);
+  });
   attachFolderDropTarget(tr, node.path);
   tr.draggable = true;
   tr.addEventListener("dragstart", (e) => {
@@ -773,9 +899,17 @@ export function buildFolderNavRow(node) {
   return tr;
 }
 
-// The per-deck "⋯" menu (Rename / Move to folder / Delete), shared by grid tiles
-// and — below 720px, where the row has no space for four inline icons — list
-// rows. One implementation so both surfaces offer exactly the same actions.
+// The per-file "⋯" menu, shared by tiles and list rows, so both offer exactly
+// the same actions: everything except Open, which sits beside it.
+const FILE_EXPORT_FORMATS = [
+  ["pdf", "Cornell PDF"],
+  ["html", "Standalone HTML"],
+  ["doc", "Word (.docx)"],
+  ["markdown", "Markdown + pictures (.zip)"],
+  ["json", "JSON"],
+  ["sql", "SQL"]
+];
+
 export function buildDeckOverflowMenu(deck, kind, sel) {
   const overflow = document.createElement("div");
   overflow.className = "deck-tile-overflow";
@@ -786,29 +920,57 @@ export function buildDeckOverflowMenu(deck, kind, sel) {
   ovBtn.setAttribute("aria-haspopup", "true");
   ovBtn.setAttribute("aria-expanded", "false");
   ovBtn.title = "More actions";
-  ovBtn.setAttribute("aria-label", `More actions for ${deck.title || "deck"}`);
+  ovBtn.setAttribute("aria-label", `More actions for ${deck.title || "Untitled file"}`);
   ovBtn.innerHTML = mdIcon("more");
 
   const menu = document.createElement("div");
   menu.className = "deck-tile-overflow-menu";
+  menu.setAttribute("role", "menu");
   menu.hidden = true;
-  const mkItem = (text, handler) => {
+  const close = () => { menu.hidden = true; ovBtn.setAttribute("aria-expanded", "false"); };
+  const mkItem = (text, handler, tone = "") => {
     const b = document.createElement("button");
     b.type = "button";
+    b.setAttribute("role", "menuitem");
     b.textContent = text;
-    b.addEventListener("click", () => { menu.hidden = true; ovBtn.setAttribute("aria-expanded", "false"); handler(); });
+    if (tone) b.classList.add(`is-${tone}`);
+    b.addEventListener("click", (e) => { e.stopPropagation(); close(); handler(); });
     return b;
   };
+  const group = (text) => {
+    const g = document.createElement("div");
+    g.className = "deck-tile-overflow-group";
+    g.textContent = text;
+    return g;
+  };
+  // Ticks the file — the way to start a selection on a phone, where the list's
+  // checkboxes only appear once something is selected.
+  const selectItem = mkItem("Select", () => {
+    setFileSelected(sel, !isFileSelected(sel));
+    pruneMyDecksSelection();
+    updateMyDecksBulkBar();
+  });
   menu.append(
-    mkItem("Rename", () => renameMyDeck(sel, deck.title || "")),
+    mkItem("Open", () => loadDeckEntry(deck, kind)),
+    mkItem("Rename…", () => renameMyDeck(sel, deck.title || "")),
     mkItem("Move to folder…", () => moveDeckViaMenu(deck, kind)),
-    mkItem("Delete", () => buildDeckDeleteButton(deck, kind).click()),
+    selectItem,
+    group("Export"),
+    mkItem("Back up or share (.recall — everything)", () => backUpDecks([sel], [deck.title])),
+    ...FILE_EXPORT_FORMATS.map(([format, label]) => mkItem(label, () => exportMyDeck(sel, format), "sub")),
+    mkItem("Save web pictures into this file", async () => {
+      const { keepWebImagesWithFeedback } = await import("../images/keep-web-images.js?v=__BUILD__");
+      keepWebImagesWithFeedback([sel]);
+    }),
+    group(""),
+    mkItem("Delete…", () => deleteDeckEntry(deck, kind), "danger"),
   );
 
   ovBtn.addEventListener("click", (e) => {
     e.stopPropagation();
     const willOpen = menu.hidden;
     closeAllDeckTileMenus(menu);
+    selectItem.textContent = isFileSelected(sel) ? "Unselect" : "Select";
     menu.hidden = !willOpen;
     ovBtn.setAttribute("aria-expanded", String(willOpen));
     if (willOpen) positionOverflowMenu(ovBtn, menu);
@@ -833,8 +995,9 @@ export function closeAllDeckTileMenus(except) {
   });
 }
 
-// A deck as a grid tile. Reuses the shared select control, sync status, category,
-// and Load/Export/Rename/Delete operations so tiles behave exactly like rows.
+// A file as a grid tile. Reuses the shared select control, sync status and
+// actions so tiles behave exactly like rows. One press opens it — it used to
+// take a double-click, with nothing on the tile saying so.
 export function buildDeckTile(entry, ctx) {
   const { deck, kind } = entry;
   const sel = deckSelOf(deck, kind);
@@ -844,6 +1007,8 @@ export function buildDeckTile(entry, ctx) {
   const tile = document.createElement("div");
   tile.className = "deck-tile";
   tile.tabIndex = 0;
+  tile.setAttribute("role", "button");
+  tile.title = `Open ${deck.title || "Untitled file"}`;
   if (kind === "local" && deck.id === state.localDeckId) tile.classList.add("is-current-local-deck");
   if (kind === "cloud") tile.classList.add("is-cloud-only-deck");
 
@@ -851,6 +1016,7 @@ export function buildDeckTile(entry, ctx) {
   selWrap.className = "deck-tile-select";
   selWrap.title = "Select";
   selWrap.appendChild(createDeckSelectControl({ ...sel, title: deck.title }));
+  selWrap.addEventListener("click", (e) => e.stopPropagation());
 
   const title = document.createElement("div");
   title.className = "deck-tile-title";
@@ -861,18 +1027,28 @@ export function buildDeckTile(entry, ctx) {
   titleIcon.innerHTML = mdIcon("file");
   title.append(titleIcon);
   appendMarkedTitle(title, deck.title, entry.ranges);
-  title.title = deck.title || "";
 
-  const chip = document.createElement("span");
-  chip.className = "deck-tile-chip";
-  chip.textContent = normalizeDeckCategory(deck.category);
-  chip.title = normalizeDeckCategory(deck.category);
+  tile.append(selWrap, title);
+  // Which folder — only where that isn't already obvious: Grid shows every file
+  // at once and search results come from every folder. Inside a folder the
+  // breadcrumb says it, and a chip on every tile was just noise.
+  const path = normalizeDeckCategory(deck.category);
+  if ((ctx.search || state.myDecksView === "grid") && path !== defaultDeckCategory) {
+    const chip = document.createElement("span");
+    chip.className = "deck-tile-chip";
+    chip.textContent = path.split(FOLDER_SEP).join(" › ");
+    chip.title = path;
+    tile.append(chip);
+  }
 
   const meta = document.createElement("div");
   meta.className = "deck-tile-meta";
   const countEl = document.createElement("span");
   countEl.className = "deck-tile-count";
-  countEl.textContent = `${count ?? "—"} ${count === 1 ? "card" : "cards"}${hasNotes ? " · 📝" : ""}`;
+  const facts = [`${count ?? "—"} ${count === 1 ? "card" : "cards"}`];
+  if (hasNotes) facts.push("📝");
+  if (deck.pageCount > 0) facts.push(`✎ ${deck.pageCount}`);
+  countEl.textContent = facts.join(" · ");
   if (hasNotes) countEl.title = "This file has notes";
   const badge = document.createElement("span");
   badge.className = `deck-tile-sync ${status.cls}`;
@@ -882,29 +1058,31 @@ export function buildDeckTile(entry, ctx) {
 
   const actions = document.createElement("div");
   actions.className = "deck-tile-actions";
-  actions.append(buildDeckLoadButton(deck, kind), createDeckExportControl(sel, deck.title));
+  actions.append(buildDeckLoadButton(deck, kind), buildDeckOverflowMenu(deck, kind, sel));
 
-  actions.append(buildDeckOverflowMenu(deck, kind, sel));
+  tile.append(meta, actions);
 
-  tile.append(selWrap, title, chip, meta, actions);
-
-  // Enter / double-click loads the deck (checkbox handles selection).
-  tile.addEventListener("dblclick", (e) => { if (e.target.closest("button, input, label, .deck-tile-overflow")) return; loadDeckEntry(deck, kind); });
-  tile.addEventListener("keydown", (e) => { if (e.target !== tile) return; if (e.key === "Enter") { e.preventDefault(); loadDeckEntry(deck, kind); } });
+  tile.addEventListener("click", (e) => {
+    if (e.target.closest("button, input, label, .deck-tile-overflow, a")) return;
+    loadDeckEntry(deck, kind);
+  });
+  tile.addEventListener("keydown", (e) => { if (e.target !== tile) return; if (e.key === "Enter" || e.key === " ") { e.preventDefault(); loadDeckEntry(deck, kind); } });
   makeDeckDraggable(tile, sel, deck);
   return tile;
 }
 
 export async function moveDeckViaMenu(deck, kind) {
   const sel = deckSelOf(deck, kind);
-  const category = await chooseDeckCategory(normalizeDeckCategory(deck.category));
+  const category = await chooseDeckCategory(normalizeDeckCategory(deck.category), { heading: `Move "${deck.title || "Untitled file"}" to folder` });
   if (category === null) return;
+  if (normalizeDeckCategory(category) === normalizeDeckCategory(deck.category)) return;
   try {
     await setMyDeckCategory(sel, category);
-    showToast(`Moved to "${normalizeDeckCategory(category)}"`);
+    const where = normalizeDeckCategory(category) === defaultDeckCategory ? "the top level" : `"${normalizeDeckCategory(category)}"`;
+    showToast(`Moved to ${where}`);
     renderMyDecksList();
   } catch (error) {
     console.error("Move via menu failed", error);
-    showToast("Couldn't move — offline?", "error");
+    showToast(error?.message || "Couldn't move — offline?", "error");
   }
 }

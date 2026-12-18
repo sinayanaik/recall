@@ -399,7 +399,7 @@ export async function createLinkedNoteFlow(rawTitle, body = "", { into = "" } = 
   const title = String(rawTitle || "").trim();
   if (!title) return null;
 
-  const category = await chooseDeckCategory(normalizeDeckCategory(into || state.deckCategory));
+  const category = await chooseDeckCategory(normalizeDeckCategory(into || state.deckCategory), { heading: "Where should the new file go?", hint: "Pick a folder, or make a new one.", confirmLabel: "Create" });
   if (category === null) return null; // cancelled
 
   try {

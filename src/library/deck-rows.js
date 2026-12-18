@@ -1,119 +1,93 @@
-// One row of the My Decks list: its buttons, its card count, its notes marker.
+// One row of the My Files list: its buttons, its card count, its notes marker.
 
 import { deckSyncStatus, deckSyncStatusCell } from "../cloud/deck-list.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { webDeckCategories } from "./categories.js?v=__BUILD__";
 import { buildDeckOverflowMenu } from "./folder-tree.js?v=__BUILD__";
-import { createDeckExportControl, deckCardInfo, deckSelOf, loadDeckEntry } from "./my-decks-actions.js?v=__BUILD__";
+import { deckCardInfo, deckSelOf, deleteFilesToTrash, loadDeckEntry } from "./my-decks-actions.js?v=__BUILD__";
 import { mdIcon } from "./my-decks-icons.js?v=__BUILD__";
-import { renderMyDecksList } from "./my-decks-render.js?v=__BUILD__";
-import { createDeckCategoryControl, createDeckSelectCell, formatLocalDeckSavedDate, formatLocalDeckSavedDateShort, renameMyDeck } from "./my-decks-selection.js?v=__BUILD__";
-import { TOMBSTONE_REFUSED_MESSAGE, deleteDeckEverywhere } from "./tombstones.js?v=__BUILD__";
-import { showConfirmModal, showToast } from "../ui/feedback.js?v=__BUILD__";
+import { normalizeDeckCategory } from "./folders.js?v=__BUILD__";
+import { createDeckSelectCell, formatLocalDeckSavedDate, formatLocalDeckSavedDateShort } from "./my-decks-selection.js?v=__BUILD__";
+import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
+import { showConfirmModal } from "../ui/feedback.js?v=__BUILD__";
 
-// Tile actions carry an icon plus a label the phone layout drops, so a tile
-// stays usable at the ~130px track width two columns leave on a 360px screen.
+// Tile and row actions carry an icon plus a label the phone layout drops, so a
+// tile stays usable at the ~130px track width two columns leave on a 360px
+// screen.
 export function buildDeckLoadButton(deck, kind) {
   const loadBtn = document.createElement("button");
   loadBtn.type = "button";
-  loadBtn.className = "bulk-action-btn bulk-load";
+  loadBtn.className = "bulk-action-btn bulk-load my-deck-open-btn";
   loadBtn.innerHTML = mdIcon("play");
   const label = document.createElement("span");
   label.className = "md-btn-label";
-  label.textContent = "Load";
+  label.textContent = "Open";
   loadBtn.append(label);
-  loadBtn.title = "Load file";
-  loadBtn.setAttribute("aria-label", `Load ${deck.title || "deck"}`);
-  loadBtn.addEventListener("click", () => loadDeckEntry(deck, kind));
+  loadBtn.title = kind === "cloud" ? "Open — downloads it onto this device" : "Open file";
+  loadBtn.setAttribute("aria-label", `Open ${deck.title || "Untitled file"}`);
+  loadBtn.addEventListener("click", (event) => { event.stopPropagation(); loadDeckEntry(deck, kind); });
   return loadBtn;
 }
 
-export function buildDeckRenameButton(sel, deck) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "bulk-action-btn bulk-category";
-  b.textContent = "Rename";
-  b.addEventListener("click", () => renameMyDeck(sel, deck.title || ""));
-  return b;
-}
-
-// Confirms and deletes a deck (from device and/or cloud as appropriate).
+// Confirms and deletes one file. It goes to Recently deleted first (see
+// src/library/trash.js), so the confirm can say what is true: it can be
+// brought back.
 export function deleteDeckEntry(deck, kind) {
-  if (kind === "cloud") {
-    showConfirmModal(`Delete "${deck.title || "this file"}" from the cloud? This cannot be undone.`, async () => {
-      const { cloudError, refused } = await deleteDeckEverywhere({ localId: null, deckId: deck.id });
-      renderMyDecksList();
-      if (refused) showToast(TOMBSTONE_REFUSED_MESSAGE, "error");
-      else showToast(cloudError ? "Delete failed — will retry on next sync" : "File deleted everywhere", "info");
-    }, { confirmLabel: "Delete", danger: true });
-  } else {
-    const inCloud = Boolean(deck.deckId);
-    const scope = inCloud ? "from this device and the cloud" : "from this device";
-    showConfirmModal(`Delete "${deck.title || "this file"}" ${scope}? This cannot be undone.`, async () => {
-      const { cloudError, refused } = await deleteDeckEverywhere({ localId: deck.id, deckId: deck.deckId || null });
-      renderMyDecksList();
-      if (refused) showToast(TOMBSTONE_REFUSED_MESSAGE, "error");
-      else if (cloudError) showToast("Deleted here — cloud delete will retry on next sync", "info");
-      else showToast(inCloud ? "File deleted everywhere" : "File deleted from device", "info");
-    }, { confirmLabel: "Delete", danger: true });
-  }
+  const title = deck.title || "this file";
+  const where = kind === "cloud" || deck.deckId ? "from this device and the cloud" : "from this device";
+  showConfirmModal(
+    `Delete "${title}" ${where}? It stays in My Files → ⋯ → Recently deleted for 30 days, where you can restore it.`,
+    () => { deleteFilesToTrash([deckSelOf(deck, kind)], { label: `"${title}"` }); },
+    { confirmLabel: "Delete", danger: true }
+  );
 }
 
-export function buildDeckDeleteButton(deck, kind) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = "bulk-action-btn bulk-delete";
-  b.textContent = "Delete";
-  b.addEventListener("click", () => deleteDeckEntry(deck, kind));
-  return b;
+// The Title cell: a page icon, then the name as a button that opens the file.
+// The icon is what tells a file from a folder down a long list, and it adds no
+// text, so the cell's textContent is still the title.
+function deckTitleCell(deck, kind, ranges = null) {
+  const td = document.createElement("td");
+  td.dataset.label = "Title";
+  const icon = document.createElement("span");
+  icon.className = "deck-file-icon";
+  icon.innerHTML = mdIcon("file");
+  const name = document.createElement("button");
+  name.type = "button";
+  name.className = "my-deck-name";
+  name.title = deck.title ? `Open ${deck.title}` : "Open";
+  appendMarkedTitle(name, deck.title, ranges);
+  name.addEventListener("click", (event) => { event.stopPropagation(); loadDeckEntry(deck, kind); });
+  td.append(icon, name);
+  return td;
 }
 
-// A compact icon button for the My Decks list actions. Icon-only (with a tooltip
-// and aria-label) so the whole row stays tight and never overflows.
-// `icon` is an <svg> string from mdIcon() — every caller passes one of our own
-// constants, so there is no untrusted markup reaching innerHTML here.
-export function iconActionButton(icon, label, cls, deck, handler) {
-  const b = document.createElement("button");
-  b.type = "button";
-  b.className = `bulk-action-btn icon-action ${cls}`;
-  b.innerHTML = icon;
-  b.title = label;
-  b.setAttribute("aria-label", `${label} ${deck.title || "deck"}`);
-  b.addEventListener("click", handler);
-  return b;
-}
-
-// The action cluster for list rows — self-explanatory icons with tooltips and
-// aria-labels: play (load) · download (export) · pencil (rename) · trash (delete).
-//
-// Rename and Delete are also reachable from the "⋯" menu appended last. That
-// looks like duplication, but it is what lets one row markup serve both widths:
-// CSS hides the two inline icons below 720px (where four icons plus the meta
-// line don't fit a phone row) and hides "⋯" above it. Building both up front
-// keeps the row correct across a resize without any JS media-query plumbing.
+// The action cluster for list rows: Open, and everything else under one ⋯.
+// It used to be four icons (play, download, pencil, trash) on wide rows and a
+// different set on narrow ones, with both sets built into every row and CSS
+// hiding one; a single trash can one press from every title was also the
+// easiest way in the app to delete the wrong thing.
 export function buildDeckActions(deck, kind) {
   const sel = deckSelOf(deck, kind);
   const wrap = document.createElement("div");
   wrap.className = "my-deck-actions";
-  const rename = iconActionButton(mdIcon("pencil"), "Rename", "bulk-category", deck, () => renameMyDeck(sel, deck.title || ""));
-  const del = iconActionButton(mdIcon("trash"), "Delete", "bulk-delete", deck, () => deleteDeckEntry(deck, kind));
-  rename.classList.add("md-row-wide-only");
-  del.classList.add("md-row-wide-only");
-  const overflow = buildDeckOverflowMenu(deck, kind, sel);
-  overflow.classList.add("md-row-narrow-only");
-  wrap.append(
-    iconActionButton(mdIcon("play"), "Load", "bulk-load", deck, () => loadDeckEntry(deck, kind)),
-    createDeckExportControl(sel, deck.title, { compact: true }),
-    rename,
-    del,
-    overflow,
-  );
+  wrap.append(buildDeckLoadButton(deck, kind), buildDeckOverflowMenu(deck, kind, sel));
   return wrap;
 }
 
-// One row for a deck stored in the on-device library. `cloudById` (Map or null)
-// drives the Sync column — null renders a tentative state before the cloud
-// fetch resolves.
+// The Folder cell: where the file is, as text. It used to be a <select> that
+// MOVED the file the instant it changed — a stray scroll wheel or keypress over
+// a row was enough to misfile something. Moving is "Move to folder…" now.
+function deckFolderCell(deck) {
+  const td = document.createElement("td");
+  td.dataset.label = "Category";
+  td.className = "my-deck-folder";
+  const path = normalizeDeckCategory(deck.category);
+  const isTop = path === defaultDeckCategory;
+  td.textContent = isTop ? "—" : path.split("/").join(" › ");
+  td.title = isTop ? "Not in a folder" : path;
+  return td;
+}
+
 // The Cards cell: a bare number, plus an optional "has notes" marker after it.
 export function deckCardCountSpan(count) {
   const span = document.createElement("span");
@@ -142,20 +116,6 @@ export function deckPagesMarker(pages) {
   return span;
 }
 
-// The Title cell: a page icon, then the name. The icon is what tells a file
-// from a folder down a long list — folder rows wear a folder in the accent
-// colour — and it adds no text, so the cell's textContent is still the title.
-function deckTitleCell(deck, ranges = null) {
-  const td = document.createElement("td");
-  td.dataset.label = "Title";
-  const icon = document.createElement("span");
-  icon.className = "deck-file-icon";
-  icon.innerHTML = mdIcon("file");
-  td.append(icon);
-  appendMarkedTitle(td, deck.title, ranges);
-  return td;
-}
-
 // A file's title as text nodes, with the letters a search matched wrapped in
 // <mark>. `ranges` are [start, end) offsets into the title (library-search.js);
 // none, or no title, is just the plain name. Built from nodes, not HTML, so a
@@ -177,7 +137,10 @@ export function appendMarkedTitle(parent, title, ranges = null) {
   if (at < text.length) parent.append(document.createTextNode(text.slice(at)));
 }
 
-// `ranges`: where a search matched the title, to highlight (search results only).
+// One row for a file stored in the on-device library. `cloudById` (Map or null)
+// drives the Sync column — null renders a tentative state before the cloud
+// fetch resolves. `ranges`: where a search matched the title, to highlight
+// (search results only).
 export function buildLocalDeckRow(deck, cloudById = null, categories = webDeckCategories, { ranges = null } = {}) {
   const tr = document.createElement("tr");
   // Tagged here rather than in decorateDeckRow, which only the Tree renderer
@@ -189,11 +152,8 @@ export function buildLocalDeckRow(deck, cloudById = null, categories = webDeckCa
   const sel = deckSelOf(deck, "local");
   const { count, hasNotes } = deckCardInfo(deck, "local");
 
-  const tdTitle = deckTitleCell(deck, ranges);
-
-  const tdCategory = document.createElement("td");
-  tdCategory.dataset.label = "Category";
-  tdCategory.appendChild(createDeckCategoryControl(sel, deck.category, categories, deck.title));
+  const tdTitle = deckTitleCell(deck, "local", ranges);
+  const tdCategory = deckFolderCell(deck);
 
   const tdCount = document.createElement("td");
   tdCount.dataset.label = "Cards";
@@ -231,11 +191,8 @@ export function buildCloudDeckRow(deck, categories = webDeckCategories, { ranges
   const sel = deckSelOf(deck, "cloud");
   const { count, hasNotes } = deckCardInfo(deck, "cloud");
 
-  const tdTitle = deckTitleCell(deck, ranges);
-
-  const tdCategory = document.createElement("td");
-  tdCategory.dataset.label = "Category";
-  tdCategory.appendChild(createDeckCategoryControl(sel, deck.category, categories, deck.title));
+  const tdTitle = deckTitleCell(deck, "cloud", ranges);
+  const tdCategory = deckFolderCell(deck);
 
   const tdCount = document.createElement("td");
   tdCount.dataset.label = "Cards";
@@ -247,7 +204,9 @@ export function buildCloudDeckRow(deck, categories = webDeckCategories, { ranges
   tdSaved.dataset.label = "Saved";
   tdSaved.className = "my-deck-cloud-tag";
   tdSaved.textContent = "☁ Cloud";
-  tdSaved.title = "In the cloud — tap Load to pull it onto this device";
+  // The phone layout shows data-short in place of the full text.
+  tdSaved.dataset.short = "☁ Cloud";
+  tdSaved.title = "Only in the cloud — Open downloads it onto this device";
 
   const status = deckSyncStatus(deck, null, true);
   const tdSync = document.createElement("td");

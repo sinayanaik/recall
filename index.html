@@ -202,6 +202,7 @@
     <link rel="stylesheet" href="styles/b4-mermaid-builder.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b5-notes-map.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b6-heading-ink.css?v=__BUILD__">
+    <link rel="stylesheet" href="styles/b7-my-files.css?v=__BUILD__">
 
     <!-- ── Module preloads ────────────────────────────────────────────────
          The app is ~130 ES modules and the browser discovers them by PARSING
@@ -453,6 +454,8 @@
     <link rel="modulepreload" href="src/library/my-decks-render.js?v=__BUILD__">
     <link rel="modulepreload" href="src/library/my-decks-selection.js?v=__BUILD__">
     <link rel="modulepreload" href="src/library/tombstones.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/library/trash.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/library/trash-dialog.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/anchor-text.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/anchors.js?v=__BUILD__">
     <link rel="modulepreload" href="src/notes/band-steps.js?v=__BUILD__">
@@ -2400,7 +2403,6 @@
           <div class="web-decks-head-main">
             <h1>My Files</h1>
             <span class="web-decks-count" id="myDecksCount" hidden></span>
-            <p class="web-decks-head-sub">Saved on this device and synced to the cloud automatically.</p>
           </div>
           <button class="icon-button" id="closeMyDecksBtn" type="button" data-md-icon="close" aria-label="Close my files panel"></button>
         </div>
@@ -2416,13 +2418,20 @@
                 <button type="button" data-mydecks-display="tiles" data-md-icon="tiles" aria-pressed="true" title="Show files as tiles"><span class="md-btn-label">Tiles</span></button>
                 <button type="button" data-mydecks-display="list" data-md-icon="list" aria-pressed="false" title="Show files as a list"><span class="md-btn-label">List</span></button>
               </div>
-              <button class="web-decks-refresh web-decks-primary-btn" id="myDecksNewDeckBtn" type="button" data-md-icon="newDeck" title="Create a new file in the current folder"><span class="md-btn-label">New file</span></button>
-              <button class="web-decks-refresh" id="myDecksNewFolderBtn" type="button" data-md-icon="newFolder" title="Create a new folder"><span class="md-btn-label">New folder</span></button>
-              <!-- The one Import in the app. It sits beside New file / New folder
-                   because it is the third way to put something in the folder
-                   you're looking at, and it opens the full Import screen — files
-                   of every kind, pasted Markdown or a link — aimed at that folder. -->
-              <button class="web-decks-refresh" id="myDecksImportBtn" type="button" data-md-icon="importDeck" title="Import into this folder — files (Markdown, .recall, .epub, PDF, a saved web page), pasted Markdown or a link; you choose whether they become notes or cards"><span class="md-btn-label">Import</span></button>
+              <!-- New file, New folder and Import are the three ways to put
+                   something in the folder you're looking at, so they are one
+                   labelled menu rather than three buttons that a phone shrinks
+                   to three unlabelled icons. Import opens the full Import
+                   screen — files of every kind, pasted Markdown or a link —
+                   aimed at that folder. Ids are unchanged. -->
+              <div class="my-decks-new">
+                <button class="web-decks-refresh web-decks-primary-btn" id="myDecksNewBtn" type="button" data-md-icon="newDeck" aria-haspopup="true" aria-expanded="false" title="New file, new folder or import, in the folder on screen"><span class="md-btn-label">New</span></button>
+                <div class="my-decks-more-menu my-decks-new-menu" id="myDecksNewMenu" role="menu" hidden>
+                  <button class="md-menu-item" id="myDecksNewDeckBtn" type="button" role="menuitem" data-md-icon="newDeck" title="Create a new file in the current folder"><span>New file</span></button>
+                  <button class="md-menu-item" id="myDecksNewFolderBtn" type="button" role="menuitem" data-md-icon="newFolder" title="Create a new folder in the current folder"><span>New folder</span></button>
+                  <button class="md-menu-item" id="myDecksImportBtn" type="button" role="menuitem" data-md-icon="importDeck" title="Import into this folder — files (Markdown, .recall, .epub, PDF, a saved web page), pasted Markdown or a link; you choose whether they become notes or cards"><span>Import…</span></button>
+                </div>
+              </div>
               <!-- Everything else lives behind one "⋯" so the toolbar is a single
                    row at every width. Ids are unchanged, so the existing
                    listeners (and syncMyDecksChrome's hidden/label handling for
@@ -2434,6 +2443,7 @@
                     <span>Library</span>
                     <button type="button" class="md-menu-close" id="myDecksMoreCloseBtn" data-md-icon="close" aria-label="Close menu"></button>
                   </div>
+                  <button class="md-menu-item" id="myDecksTrashBtn" type="button" data-md-icon="trash" title="Files you deleted, kept on this device for 30 days — restore them or delete them for good"><span>Recently deleted</span></button>
                   <button class="md-menu-item" id="myDecksRefreshBtn" type="button" data-md-icon="refresh"><span>Refresh</span></button>
                   <button class="md-menu-item" id="myDecksTreeToggleAll" type="button" data-md-icon="expand" title="Expand or collapse all folders" hidden><span>Expand all</span></button>
                   <button class="md-menu-item" id="myDecksRestoreBtn" type="button" data-md-icon="upload" title="Restore your library from a backup (.recall, or an older .zip / .json)"><span>Restore backup</span></button>
@@ -2468,12 +2478,12 @@
                 <option value="title-desc">Title (Z–A)</option>
                 <option value="updated-desc">Last updated</option>
                 <option value="created-desc">Date created</option>
-                <option value="size-desc">Card count</option>
+                <option value="size-desc">Most cards</option>
               </select>
             </label>
             <label class="my-decks-filter" id="myDecksFolderFilterWrap" data-md-icon="folder">
-              <span>Folder</span>
-              <select id="myDecksCategoryFilter">
+              <span>In folder</span>
+              <select id="myDecksCategoryFilter" aria-label="Show files in folder">
                 <option value="">All folders</option>
               </select>
             </label>
@@ -2482,24 +2492,27 @@
         <div class="web-decks-body" id="myDecksBody">
           <div class="web-decks-table-wrap" id="myDecksTableWrap">
             <table class="web-decks-table my-decks-table">
+              <!-- Widths live in styles/b7-my-files.css, so the Folder column can
+                   fold away in Folder and Tree view, where every row would
+                   repeat the folder already on screen. -->
               <colgroup>
-                <col style="width:4%">
-                <col style="width:30%">
-                <col style="width:15%">
-                <col style="width:7%">
-                <col style="width:14%">
-                <col style="width:12%">
-                <col style="width:18%">
+                <col class="md-col-select">
+                <col class="md-col-name">
+                <col class="md-col-folder">
+                <col class="md-col-contents">
+                <col class="md-col-modified">
+                <col class="md-col-sync">
+                <col class="md-col-actions">
               </colgroup>
               <thead>
                 <tr>
-                  <th style="text-align: center;"><input type="checkbox" id="myDecksSelectAllCheckbox" aria-label="Select all files"></th>
-                  <th>Title</th>
-                  <th>Category</th>
-                  <th>Cards</th>
-                  <th>Saved</th>
+                  <th style="text-align: center;"><input type="checkbox" id="myDecksSelectAllCheckbox" aria-label="Select everything shown" title="Select everything shown"></th>
+                  <th>Name</th>
+                  <th class="my-decks-folder-col">Folder</th>
+                  <th>Contents</th>
+                  <th>Modified</th>
                   <th>Sync</th>
-                  <th>Actions</th>
+                  <th><span class="visually-hidden">Actions</span></th>
                 </tr>
               </thead>
               <tbody id="myDecksListTable">
@@ -2513,12 +2526,12 @@
              inside the toolbar, where it used to appear and disappear between
              the filters and push the whole list down on every selection. -->
         <div class="web-decks-bulk-actions" id="myDecksBulkActions" hidden>
-          <span class="bulk-title">Selected (<strong id="myDecksSelectedCount">0</strong>)</span>
+          <span class="bulk-title"><strong id="myDecksSelectedCount">0 files</strong> selected</span>
           <div class="bulk-buttons">
-            <button id="myDecksBulkLoadBtn" class="bulk-action-btn bulk-load" type="button">Load</button>
-            <button id="myDecksBulkCategoryBtn" class="bulk-action-btn bulk-category" type="button">Categorize</button>
+            <button id="myDecksBulkLoadBtn" class="bulk-action-btn bulk-load" type="button" title="Open one file, or read several as one document">Open</button>
+            <button id="myDecksBulkCategoryBtn" class="bulk-action-btn bulk-category" type="button" title="Move the selected files into a folder">Move to…</button>
             <div class="bulk-export-dropdown">
-              <button id="myDecksBulkExportBtn" class="bulk-action-btn bulk-export" type="button" aria-haspopup="true" aria-expanded="false">Export</button>
+              <button id="myDecksBulkExportBtn" class="bulk-action-btn bulk-export" type="button" aria-haspopup="true" aria-expanded="false">Export ▾</button>
               <div class="bulk-export-menu" id="myDecksBulkExportMenu" hidden>
                 <button type="button" id="myDecksBulkShareBtn" title="One .recall file with the chosen files and folders and everything in them — cards, notes, PDFs, Canvas pages, highlights, pen and pictures — plus an index.html that opens it offline in any browser">Back up or share (.recall — everything)</button>
                 <button type="button" id="myDecksBulkKeepWebBtn" title="Copy every picture these files show from another website into your own storage, so they stop depending on that website">Save web pictures into these files</button>
@@ -2530,7 +2543,10 @@
                 <button type="button" data-bulk-export="sql">SQL</button>
               </div>
             </div>
-            <button id="myDecksBulkDeleteBtn" class="bulk-action-btn bulk-delete" type="button">Delete</button>
+            <button id="myDecksBulkDeleteBtn" class="bulk-action-btn bulk-delete" type="button">Delete…</button>
+            <span class="bulk-sep" aria-hidden="true"></span>
+            <button id="myDecksBulkSelectAllBtn" class="bulk-action-btn bulk-quiet" type="button" title="Select every file and folder shown">Select all</button>
+            <button id="myDecksBulkClearBtn" class="bulk-action-btn bulk-quiet" type="button" title="Clear the selection (Esc)">Clear</button>
           </div>
         </div>
       </div>
@@ -2807,9 +2823,10 @@
               <li><strong>Sync is automatic</strong> — every file is mirrored to your account in the background; <strong>Sync Now</strong> runs one immediately. <strong>Auto-sync</strong>, under <strong>App</strong> in the same menu, is how often that happens on its own — and it also runs shortly after you stop typing, when you open a note another device has changed, and (with the current setup SQL) within seconds of a change on another device</li>
               <li><strong>Edits are combined, never thrown away</strong> — like merging in Git. If two devices (or two windows on one device) change different paragraphs, cards or highlights, both changes are kept. Two different edits to the same paragraph are even merged word by word. Only when both changed the <em>same words</em> differently does the pill say <strong>Both devices changed a paragraph — tap to choose</strong>: you see just that paragraph (or card), both versions side by side, and pick one or keep both. Each note is kept as one copy — there is no pile of old versions</li>
               <li><strong>The pill says where your edits are</strong> — <strong>Saved here · syncs soon</strong> means the edit is safe on this device and not in the cloud yet; <strong>Synced</strong> means the cloud has everything</li>
-              <li><strong>My Files</strong> — every file, on this device and in the cloud, with a live sync-status column. Per file: <strong>Load</strong>, <strong>Export</strong> (Back up or share, PDF / Markdown / JSON / SQL), <strong>Rename</strong>, <strong>Delete</strong>, and an inline <strong>category editor</strong>. Filter by category, select several files for <strong>bulk Load / Categorize / Export / Delete</strong>, or <strong>Export All</strong> to back up the whole library. Deletes propagate to your other devices</li>
+              <li><strong>My Files</strong> — every file, on this device and in the cloud, with a live sync-status column. One press on a file's name or tile <strong>opens</strong> it; its <strong>⋯</strong> holds the rest: <strong>Rename…</strong>, <strong>Move to folder…</strong>, <strong>Select</strong>, <strong>Export</strong> (Back up or share, PDF / HTML / Word / Markdown / JSON / SQL) and <strong>Delete…</strong>. <strong>＋ New</strong> makes a file or a folder, or imports. Tick files and folders (or <strong>⋯ → Select</strong> on a phone) for <strong>Open / Move to… / Export / Delete</strong> on all of them at once. A folder's <strong>⋯ → Delete folder…</strong> asks whether to keep its files (they move up a level) or delete them too. Deletes propagate to your other devices</li>
+              <li><strong>Recently deleted</strong> — a deleted file is not gone at once: the toast that says so has <strong>Undo</strong>, and <strong>My Files → ⋯ → Recently deleted</strong> keeps a copy of everything deleted on this device for 30 days, to <strong>Restore</strong> (it comes back as a new file, in its old folder, with its cards, notes, PDFs and Canvas) or <strong>Delete forever</strong>. The copies stay on this device: they are not synced and not in a backup</li>
               <li><strong>Search My Files</strong> — the search box looks in every folder at once and lists the matching <em>files</em>, best match first, each with the folder it lives in and the letters that matched highlighted. Words can come in any order, a word from the folder's name counts (<code>calculus</code> finds everything filed under Calculus), accents don't matter, and a small typo or a rough abbreviation is fine — <code>eignvalues</code> finds <em>Eigenvalues</em>, <code>chnrl</code> finds <em>Chain Rule</em>. Folders whose name matches are listed after the files; open one to go there. <strong>Enter</strong> opens the top result and <strong>Esc</strong> clears the search</li>
-              <li><strong>Back up &amp; share with .recall files</strong> — back up as much or as little as you like: the <strong>whole library</strong> (<strong>⋯ → Back up library</strong>), <strong>one file</strong> (its <strong>Export → Back up or share</strong>), <strong>one folder</strong> with everything under it (the folder's <strong>⋯ → Back up this folder…</strong>), or <strong>any files and folders you tick</strong> (<strong>Export → Back up or share</strong> on the bar that appears). Each saves everything — cards, notes, PDFs, Canvas pages, highlights, pen, pictures; for the whole library also folders, reading positions and settings — in one .recall file, with a live panel showing every file, image and PDF as it goes. <strong>⋯ → Restore backup</strong> merges a library backup back. Before it starts, a short list of choices: who it is for (<strong>me</strong> keeps your study progress; <strong>someone else</strong> leaves it out), the PDFs and pictures, the web pictures (below), the offline viewer, and <strong>.zip or .recall</strong> — the same file either way, and Restore and Import take both. Someone you send files to opens them with <strong>My Files → Import</strong> (or drops the file on the app) and gets them as their own, PDFs and all; importing the same file again offers to <strong>update</strong> the files instead of duplicating them</li>
+              <li><strong>Back up &amp; share with .recall files</strong> — back up as much or as little as you like: the <strong>whole library</strong> (<strong>⋯ → Back up library</strong>), <strong>one file</strong> (its <strong>⋯ → Back up or share</strong>), <strong>one folder</strong> with everything under it (the folder's <strong>⋯ → Back up this folder…</strong>), or <strong>any files and folders you tick</strong> (<strong>Export → Back up or share</strong> on the bar that appears). Each saves everything — cards, notes, PDFs, Canvas pages, highlights, pen, pictures; for the whole library also folders, reading positions and settings — in one .recall file, with a live panel showing every file, image and PDF as it goes. <strong>⋯ → Restore backup</strong> merges a library backup back. Before it starts, a short list of choices: who it is for (<strong>me</strong> keeps your study progress; <strong>someone else</strong> leaves it out), the PDFs and pictures, the web pictures (below), the offline viewer, and <strong>.zip or .recall</strong> — the same file either way, and Restore and Import take both. Someone you send files to opens them with <strong>My Files → Import</strong> (or drops the file on the app) and gets them as their own, PDFs and all; importing the same file again offers to <strong>update</strong> the files instead of duplicating them</li>
               <li><strong>Open a backup without Recall — index.html</strong> — every backup has an <strong>offline viewer</strong> inside it. Unzip the backup into a folder (a .recall is a zip: rename it to .zip, or choose <strong>Save as .zip</strong> when you make it) and open <strong>index.html</strong> in any browser, on any computer, with no internet and no account. It shows your folders and every file, with search across their titles, Notes and Cards, and each file as it looks in Recall: <strong>Notes</strong> with their maths, code, diagrams, highlights (tap one for its note), clozes to reveal and a contents list; <strong>Cards</strong> as a list or to <strong>Study</strong> one at a time (Space shows the answer, ← → move); <strong>PDFs</strong> in the browser's own PDF reader beside their highlights, page by page; and the <strong>Canvas</strong> pages with their paper, pen, shapes, connectors, Blocks and pictures. Two parts go <strong>side by side</strong>, the theme can be light or dark, and the address keeps your place. Every picture and PDF comes out of the backup itself. It is <strong>read-only</strong> — nothing you do there is saved; to change the files, restore or import the backup into Recall</li>
               <li><strong>Pictures from other websites, kept for good</strong> — a picture in a note, a card or a Block that is only a web address breaks the day that site moves it. When you back up, <strong>Download pictures from other websites too</strong> (on to start) puts the picture itself in the backup, not just its link — a site that refuses is asked through <strong>wsrv.nl</strong>, a public image proxy that sees only the picture's address. <strong>Also save those web pictures into my files</strong> goes further: each one is copied into your own storage and the file is changed to show the copy, so it no longer depends on the website at all. The same is on a file's <strong>Export</strong> menu, a folder's <strong>⋯</strong> and the bar for ticked files: <strong>Save web pictures into this file</strong>. A picture that cannot be downloaded keeps its link, and you are told how many</li>
               <li><strong>Exporting the file you have open</strong> is not in this menu — it is the <strong>⇓</strong> beside the Cards / Notes / PDFs / Canvas tabs, which always offers the formats for the tab you are on: the cards as Cornell PDF, Markdown, JSON or SQL; the notes as PDF, HTML, Word or Markdown; a paper as its annotated pages, all its pages, the notes alone or the original file; the Canvas &mdash; on the paper you see it on, dark or light &mdash; as one PDF of its pages, exactly as they look on screen — with each Block's words still words in it, so you can select, copy and search them in any PDF reader — or as a <strong>Web page (.html)</strong>: one file, with every picture inside it, that opens offline in any browser on a phone, tablet or computer, where the paper and ink stay sharp at any zoom and <strong>moving pictures (GIFs) play</strong>, which no PDF can do. <strong>Highlights…</strong> sits at the bottom of that menu on Notes and PDF</li>

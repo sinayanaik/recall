@@ -1,103 +1,18 @@
-// The per-deck and bulk actions on the My Decks list: open, categorise,
-// delete.
+// The per-file and bulk actions on the My Files list: open, move, delete.
 
-import { closeWebDeckExportMenus, loadWebDeck, markWebDeckExportMenuOpen, touchLocalDeckAccess } from "../cloud/web-decks.js?v=__BUILD__";
-import { state } from "../core/state.js?v=__BUILD__";
-import { backUpDecks } from "../backup/share-dialog.js?v=__BUILD__";
-import { exportMyDeck } from "../export/decks.js?v=__BUILD__";
+import { loadWebDeck, touchLocalDeckAccess } from "../cloud/web-decks.js?v=__BUILD__";
+import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
 import { openSelectionAsOneDeck } from "./folder-deck.js?v=__BUILD__";
 import { decksUnderFolder } from "./folder-tree.js?v=__BUILD__";
 import { forgetFolderTree, normalizeDeckCategory } from "./folders.js?v=__BUILD__";
 import { loadDeckFromLibrary } from "./local-library.js?v=__BUILD__";
-import { mdIcon } from "./my-decks-icons.js?v=__BUILD__";
 import { renderMyDecksList } from "./my-decks-render.js?v=__BUILD__";
-import { myDeckSelKey, setMyDeckCategory } from "./my-decks-selection.js?v=__BUILD__";
-import { TOMBSTONE_REFUSED_MESSAGE, deleteDeckEverywhere } from "./tombstones.js?v=__BUILD__";
+import { clearMyDecksSelection, describeSelection, myDeckSelKey, setMyDeckCategory } from "./my-decks-selection.js?v=__BUILD__";
+import { listTrash, restoreFromTrash, trashAndDelete } from "./trash.js?v=__BUILD__";
 import { closeMyDecksPanel } from "../ui/deck-header.js?v=__BUILD__";
 import { flushWorkingDeck } from "../ui/edit-mode.js?v=__BUILD__";
 import { setStatus, showConfirmModal, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { chooseDeckCategory } from "../ui/pickers.js?v=__BUILD__";
-
-export function createDeckExportControl(sel, deckTitle, { compact = false } = {}) {
-  const wrap = document.createElement("div");
-  wrap.className = "web-deck-export-wrap";
-
-  const button = document.createElement("button");
-  button.className = compact ? "bulk-action-btn bulk-export icon-action" : "bulk-action-btn bulk-export";
-  button.type = "button";
-  button.setAttribute("aria-haspopup", "true");
-  button.setAttribute("aria-expanded", "false");
-  button.title = "Export file";
-  button.setAttribute("aria-label", `Export ${deckTitle || "Untitled"}`);
-  button.innerHTML = mdIcon("download");
-  if (!compact) {
-    const label = document.createElement("span");
-    label.className = "md-btn-label";
-    label.textContent = "Export";
-    button.append(label);
-  }
-
-  const menu = document.createElement("div");
-  menu.className = "web-deck-export-menu";
-  menu.hidden = true;
-
-  [
-    ["pdf", "Cornell PDF"],
-    ["html", "Standalone HTML"],
-    ["doc", "Word (.docx)"],
-    ["markdown", "Markdown + pictures (.zip)"],
-    ["json", "JSON"],
-    ["sql", "SQL"]
-  ].forEach(([format, label]) => {
-    const item = document.createElement("button");
-    item.type = "button";
-    item.textContent = label;
-    item.addEventListener("click", (event) => {
-      event.stopPropagation();
-      menu.hidden = true;
-      button.setAttribute("aria-expanded", "false");
-      exportMyDeck(sel, format);
-    });
-    menu.appendChild(item);
-  });
-  // The whole deck — papers, pictures, highlights and all — as one file: a
-  // backup for yourself, or a copy for somebody else to import, with an
-  // index.html that opens it offline. See src/backup/share-dialog.js.
-  const share = document.createElement("button");
-  share.type = "button";
-  share.textContent = "Back up or share (.recall — everything)";
-  share.addEventListener("click", (event) => {
-    event.stopPropagation();
-    menu.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    backUpDecks([sel], [deckTitle]);
-  });
-  // Every picture the file shows from another website, copied into storage —
-  // see src/images/keep-web-images.js.
-  const keepWeb = document.createElement("button");
-  keepWeb.type = "button";
-  keepWeb.textContent = "Save web pictures into this file";
-  keepWeb.addEventListener("click", async (event) => {
-    event.stopPropagation();
-    menu.hidden = true;
-    button.setAttribute("aria-expanded", "false");
-    const { keepWebImagesWithFeedback } = await import("../images/keep-web-images.js?v=__BUILD__");
-    keepWebImagesWithFeedback([sel]);
-  });
-  menu.prepend(share, keepWeb);
-
-  button.addEventListener("click", (event) => {
-    event.stopPropagation();
-    const shouldOpen = menu.hidden;
-    closeWebDeckExportMenus(menu);
-    menu.hidden = !shouldOpen;
-    if (shouldOpen) markWebDeckExportMenuOpen(menu);
-    button.setAttribute("aria-expanded", String(shouldOpen));
-  });
-
-  wrap.append(button, menu);
-  return wrap;
-}
 
 export async function loadSelectedMyDecks(selections) {
   if (!selections.length) return;
@@ -111,7 +26,7 @@ export async function loadSelectedMyDecks(selections) {
       if (await loadDeckFromLibrary(sel.localId)) {
         touchLocalDeckAccess(sel.localId);
         closeMyDecksPanel();
-        showToast("File loaded");
+        showToast("File opened");
       }
     } else if (sel.deckId) {
       closeMyDecksPanel();
@@ -146,77 +61,128 @@ export async function loadSelectedMyDecks(selections) {
 
 export async function categorizeSelectedMyDecks(selections) {
   if (!selections.length) return;
-  const category = await chooseDeckCategory();
+  const category = await chooseDeckCategory(defaultDeckCategory, {
+    heading: `Move ${selections.length} file${selections.length === 1 ? "" : "s"} to folder`
+  });
   if (category === null) return;
 
-  setStatus(`Updating category for ${selections.length} file${selections.length === 1 ? "" : "s"}...`);
+  const n = selections.length;
+  setStatus(`Moving ${n} file${n === 1 ? "" : "s"}...`);
   let failed = 0;
   for (const sel of selections) {
     try {
       await setMyDeckCategory(sel, category);
     } catch (error) {
       failed += 1;
-      console.error("Failed to update deck category", sel, error);
+      console.error("Failed to move file", sel, error);
     }
   }
   renderMyDecksList();
+  const where = normalizeDeckCategory(category) === defaultDeckCategory ? "the top level" : `"${normalizeDeckCategory(category)}"`;
   if (failed) {
-    setStatus(`Category updated, but ${failed} file${failed === 1 ? "" : "s"} failed.`, "error");
-    showToast(`Couldn't update ${failed} file${failed === 1 ? "" : "s"}`, "error");
+    setStatus(`Moved, but ${failed} file${failed === 1 ? "" : "s"} could not be.`, "error");
+    showToast(`${failed} of ${n} file${n === 1 ? "" : "s"} couldn't be moved — offline? The rest are in ${where}.`, "error");
   } else {
-    setStatus("File categories updated.");
-    showToast(`Set category "${normalizeDeckCategory(category)}" on ${selections.length} file${selections.length === 1 ? "" : "s"}`);
+    clearMyDecksSelection();
+    setStatus(`Moved to ${where}.`);
+    showToast(`Moved ${n} file${n === 1 ? "" : "s"} to ${where}`);
   }
 }
 
-// `folders` are the checked folder paths (see selectedMyFolders). Their decks
-// are already flattened into `selections`; the paths are needed on top of that
-// so the folder itself goes away instead of lingering as an empty "0 decks"
-// shell. An empty folder is a valid delete on its own, hence no deck guard.
+// Deletes files the one safe way: each is copied into Recently deleted first
+// (src/library/trash.js) and a file whose copy could not be kept is left where
+// it is. `folders` are folder paths to forget once this empties them.
+// Resolves with the counts, after the toast — with Undo — is up.
+export async function deleteFilesToTrash(selections, { label = "", folders = [] } = {}) {
+  const n = selections.length;
+  const what = label || describeSelection(n, folders.length);
+  setStatus(`Deleting ${what}...`);
+  const trashIds = [];
+  const doneKeys = new Set();
+  let notKept = 0;
+  let refused = 0;
+  let cloudFailures = 0;
+  // Which folders this delete may forget is decided BEFORE anything goes: a
+  // folder is forgotten only if every file in it is one of these AND actually
+  // went. Under a search a folder keeps files the filter hid, and those still
+  // imply the folder.
+  const folderMembers = folders.map((path) => ({ path, keys: decksUnderFolder(path).map((entry) => myDeckSelKey(entry.sel)) }));
+  for (const sel of selections) {
+    const result = await trashAndDelete(sel);
+    if (!result.kept) { notKept += 1; continue; }
+    if (result.refused) { refused += 1; continue; }
+    doneKeys.add(myDeckSelKey(sel));
+    if (result.trashId) trashIds.push(result.trashId);
+    if (result.cloudError) cloudFailures += 1;
+  }
+  folderMembers
+    .filter(({ keys }) => keys.every((key) => doneKeys.has(key)))
+    .forEach(({ path }) => forgetFolderTree(path));
+
+  clearMyDecksSelection();
+  renderMyDecksList();
+  const deleted = doneKeys.size;
+  // A file whose copy or tombstone could not be written was LEFT IN PLACE —
+  // saying "deleted" would report something that did not happen.
+  if (notKept || refused) {
+    const left = notKept + refused;
+    const why = notKept ? "a copy couldn't be kept in Recently deleted (offline, or storage full)" : "storage is full";
+    showToast(`${left} file${left === 1 ? " was" : "s were"} not deleted — ${why}.${deleted ? ` ${deleted} deleted.` : ""}`, "error");
+  }
+  if (deleted) {
+    // Says where it went, so Undo is not the only way back anyone knows of.
+    const message = `Moved ${deleted === n && label ? label : `${deleted} file${deleted === 1 ? "" : "s"}`} to Recently deleted${cloudFailures ? " — the cloud copy goes on the next sync" : ""}`;
+    showToast(message, "info", {
+      action: trashIds.length ? { label: "Undo", onClick: () => { restoreTrashItems(trashIds); } } : null
+    });
+  } else if (!notKept && !refused && folders.length) {
+    showToast(`Deleted ${what}`, "info");
+  }
+  setStatus(deleted ? `Deleted ${deleted} file${deleted === 1 ? "" : "s"}.` : "Nothing was deleted.");
+  return { deleted, notKept, refused, trashIds };
+}
+
+// Brings items back out of Recently deleted, as new files. Used by Undo and by
+// the Recently deleted list.
+export async function restoreTrashItems(trashIds) {
+  let restored = 0;
+  let failed = 0;
+  // Undo on a toast after the same file was already restored from the list (or
+  // deleted forever there) finds nothing to bring back — that is not a failure.
+  const present = new Set((await listTrash()).map((item) => item.trashId));
+  const ids = trashIds.filter((id) => present.has(id));
+  if (!ids.length) { showToast("Already restored or deleted forever", "info"); return { restored, failed }; }
+  for (const id of ids) {
+    try {
+      await restoreFromTrash(id);
+      restored += 1;
+    } catch (error) {
+      failed += 1;
+      console.error("Could not restore a deleted file", error);
+    }
+  }
+  renderMyDecksList();
+  if (failed) showToast(`${failed} file${failed === 1 ? "" : "s"} could not be restored — still in Recently deleted`, "error");
+  if (restored) showToast(`Restored ${restored} file${restored === 1 ? "" : "s"}`);
+  return { restored, failed };
+}
+
+// The bulk Delete. `folders` are the ticked folder paths (see
+// selectedMyFolders): their files are already flattened into `selections`, and
+// the paths are needed on top so the folder itself goes too instead of
+// lingering as an empty shell. An empty folder is a valid delete on its own.
 export function deleteSelectedMyDecks(selections, folders = []) {
   if (!selections.length && !folders.length) return;
-
-  const deckPart = `${selections.length} ${selections.length === 1 ? "deck" : "decks"}`;
-  const folderPart = `${folders.length} ${folders.length === 1 ? "folder" : "folders"}`;
-  const what = folders.length
-    ? (selections.length ? `${folderPart} and ${deckPart}` : folderPart)
-    : deckPart;
-
+  const what = describeSelection(selections.length, folders.length);
+  const inCloud = selections.some((sel) => sel.deckId);
+  const nested = folders.length && selections.length
+    ? ` That includes every file inside the ticked folder${folders.length === 1 ? "" : "s"}, at every level.`
+    : "";
   showConfirmModal(
-    `Delete ${what} from this device and the cloud? This cannot be undone.`,
-    async () => {
-      setStatus(`Deleting ${what}...`);
-      // Snapshot which decks are being removed BEFORE deleting, so a folder is
-      // only forgotten when the delete empties it. Under an active search a
-      // folder keeps decks the filter hid, and those still imply the folder.
-      const deletedKeys = new Set(selections.map(myDeckSelKey));
-      const emptiedByThisDelete = folders.filter((path) =>
-        decksUnderFolder(path).every((entry) => deletedKeys.has(myDeckSelKey(entry.sel)))
-      );
-
-      let cloudFailures = 0;
-      let refusals = 0;
-      for (const sel of selections) {
-        const { cloudError, refused } = await deleteDeckEverywhere({ localId: sel.localId, deckId: sel.deckId });
-        if (refused) refusals += 1;
-        else if (cloudError) cloudFailures += 1;
-      }
-      emptiedByThisDelete.forEach(forgetFolderTree);
-
-      renderMyDecksList();
-      // A deck whose tombstone could not be written was LEFT IN PLACE — saying
-      // "deleted" here would be reporting something that did not happen, and
-      // the reader would find it back where it was.
-      if (refusals) {
-        showToast(TOMBSTONE_REFUSED_MESSAGE, "error");
-      } else if (cloudFailures) {
-        showToast("Deleted here — cloud delete will retry on next sync", "info");
-      } else {
-        showToast(`Deleted ${what} everywhere`, "info");
-      }
-      setStatus(`Deleted ${what}.`);
-    },
-    { confirmLabel: "Delete All", danger: true }
+    `Delete ${what} ${inCloud ? "from this device and the cloud" : "from this device"}?${nested}` +
+    (selections.length ? " Files stay in My Files → ⋯ → Recently deleted for 30 days, where you can restore them." : ""),
+    () => { deleteFilesToTrash(selections, { folders }); },
+    { confirmLabel: selections.length > 1 || folders.length ? `Delete ${what}` : "Delete", danger: true }
   );
 }
 
@@ -254,6 +220,6 @@ export async function loadDeckEntry(deck, kind) {
     loadWebDeck(deck.id);
   } else if (await loadDeckFromLibrary(deck.id)) {
     touchLocalDeckAccess(deck.id);
-    showToast(`Loaded "${deck.title || "deck"}"`);
+    showToast(`Opened "${deck.title || "Untitled file"}"`);
   }
 }

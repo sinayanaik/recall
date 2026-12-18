@@ -81,19 +81,23 @@ const FEATURES = [
   ["The offline viewer in every backup", "src/backup/viewer-pack.js", ["index.html", "offline viewer", "read-only"]],
   [".zip or .recall", "src/backup/backup.js", ["Save as .zip"]],
   ["Web pictures downloaded into a backup", "src/backup/backup.js", ["Download pictures from other websites too", "wsrv.nl"]],
-  ["Web pictures saved into a file", "src/images/keep-web-images.js", ["Save web pictures into this file"]]
+  ["Web pictures saved into a file", "src/images/keep-web-images.js", ["Save web pictures into this file"]],
+  ["Recently deleted and Undo", "src/library/trash.js", ["Recently deleted", "Undo", "30 days", "Delete forever"]],
+  ["One choice when a folder is deleted", "src/library/folder-tree.js", ["Delete folder…", "keep its files"]]
 ];
 
 // Words that described something the app no longer does.
 const RETIRED = [
   ["◢ corner", "a Block's resize corner is no longer painted (9084466)"],
   ["up to the page's right edge, then taller", "a Canvas Block grows to the reading width, not the page's edge (d81b270)"],
-  ["Export → Share (.recall — everything)", "the menu item is Back up or share now"]
+  ["Export → Share (.recall — everything)", "the menu item is Back up or share now"],
+  ["category editor", "the per-row folder <select> is gone — Move to folder… in ⋯ (my-files polish)"],
+  ["bulk Load", "Load is Open everywhere in My Files"]
 ];
 
 // [file text, file name, phrases it must hold]
 const OWNED = [
-  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js"]],
+  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js"]],
   [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage"]]
 ];
 

@@ -1,0 +1,395 @@
+/* My Files, polished — loaded last so these rules win without editing the
+ * frozen slices of the original styles.css (06-rendered, 07-library, 11-chrome).
+ *
+ * What it covers:
+ *   - the list's column widths (the <colgroup> in index.html names the columns;
+ *     the widths live here so the Folder column can fold away);
+ *   - the name-as-a-button and the plain-text Folder cell that replaced the
+ *     inline folder <select>;
+ *   - selection that is visible (tinted rows/tiles) and reachable on phones;
+ *   - quieter folder rows, tiles that read as one press to open;
+ *   - the ⋯ menu's groups, danger item and indented export formats;
+ *   - the New ▾ menu, the bulk bar, the Recently deleted dialog and the
+ *     two-or-three-way choice dialog (src/ui/pickers.js chooseAction).
+ */
+
+/* ── Columns ───────────────────────────────────────────────────────────────
+   table-layout: fixed sizes columns from the first row it meets: the <col>
+   elements. 07-library.css used to rely on inline widths there; with the
+   Folder column able to collapse, they are classes now. */
+#myDecksPanel .my-decks-table col.md-col-select { width: 40px; }
+#myDecksPanel .my-decks-table col.md-col-name { width: auto; }
+#myDecksPanel .my-decks-table col.md-col-folder { width: 17%; }
+#myDecksPanel .my-decks-table col.md-col-contents { width: 12%; }
+#myDecksPanel .my-decks-table col.md-col-modified { width: 15%; }
+#myDecksPanel .my-decks-table col.md-col-sync { width: 12%; }
+#myDecksPanel .my-decks-table col.md-col-actions { width: 118px; }
+
+/* 06-rendered.css sizes the shared Web Decks table by nth-child; those widths
+   would fight the <col> ones here. */
+#myDecksPanel .my-decks-table th,
+#myDecksPanel .my-decks-table td { width: auto; }
+
+/* In Folder and Tree view every row would repeat the folder that is already
+   on screen (the breadcrumb, or the folder row above it). The column folds to
+   nothing there; Grid view and search results, which mix folders, keep it.
+   Width 0 rather than display:none — a hidden cell would shift every later
+   cell one column left under the wrong header. Desktop only: at ≤720px the
+   Category cell is the phone layout's invisible line-break spacer. */
+@media (min-width: 1081px) {
+  #myDecksPanel:not([data-view="grid"]):not([data-searching="true"]) .my-decks-table col.md-col-folder { width: 0; }
+  #myDecksPanel:not([data-view="grid"]):not([data-searching="true"]) .my-decks-table th.my-decks-folder-col,
+  #myDecksPanel:not([data-view="grid"]):not([data-searching="true"]) .my-decks-table td[data-label="Category"] {
+    padding: 0;
+    border-left: 0;
+    border-right: 0;
+    overflow: hidden;
+    visibility: hidden;
+    font-size: 0;
+  }
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Name and Folder cells ───────────────────────────────────────────────── */
+#myDecksPanel .my-decks-table td[data-label="Title"] {
+  white-space: nowrap;
+}
+#myDecksPanel .my-deck-name {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  min-height: 0;
+  font: inherit;
+  font-weight: 700;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  max-width: calc(100% - 24px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  vertical-align: middle;
+  border-radius: 4px;
+}
+#myDecksPanel .my-deck-name:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+#myDecksPanel .my-deck-name:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#myDecksPanel .my-decks-table td[data-label="Title"] .deck-file-icon {
+  vertical-align: middle;
+  margin-right: 7px;
+}
+
+#myDecksPanel .my-decks-table td.my-deck-folder {
+  color: var(--muted);
+  font-size: 0.76rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+#myDecksPanel .my-decks-table th.my-decks-folder-col { text-align: left; }
+#myDecksPanel .my-decks-table td[data-label="Actions"] { text-align: right; }
+#myDecksPanel .my-decks-table .my-deck-actions { justify-content: flex-end; align-items: center; }
+
+/* Contents: "24 📝 ✎ 4" — the markers had no room and ran into the number. */
+#myDecksPanel .my-decks-table td[data-label="Cards"] .deck-has-notes,
+#myDecksPanel .my-decks-table td[data-label="Cards"] .deck-has-pages {
+  margin-left: 6px;
+  white-space: nowrap;
+}
+
+/* Open is the one visible action per row; ⋯ carries the rest. */
+#myDecksPanel .my-deck-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+#myDecksPanel .my-deck-open-btn .md-ico { --md-ico: 13px; }
+
+/* Rows are click targets through their name and Open; the drag "grab" cursor
+   on the whole row made the name look un-clickable. */
+#myDecksPanel .my-decks-table tr.my-deck-row { cursor: default; }
+#myDecksPanel .my-decks-table tr.my-deck-row[draggable="true"] td[data-label="Title"] .deck-file-icon { cursor: grab; }
+
+/* ── Selection ─────────────────────────────────────────────────────────────
+   pruneMyDecksSelection (my-decks-selection.js) puts .is-selected on every
+   row and tile whose box is ticked, so the tint survives a repaint even
+   before :has() catches up. */
+#myDecksPanel .my-decks-table tr.my-deck-row.is-selected > td,
+#myDecksPanel .my-decks-table tr.deck-folder-row.is-selected > td {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+#myDecksPanel .deck-tile.is-selected,
+#myDecksPanel .folder-tile.is-selected {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card));
+}
+
+/* Tile checkboxes stay out of the way until they mean something: on hover or
+   focus, once anything is selected, or always where there is no hover. */
+#myDecksPanel .deck-tile .deck-tile-select,
+#myDecksPanel .folder-tile .deck-tile-select {
+  opacity: 0;
+  transition: opacity 0.12s ease;
+}
+#myDecksPanel .deck-tile:hover .deck-tile-select,
+#myDecksPanel .deck-tile:focus-within .deck-tile-select,
+#myDecksPanel .deck-tile.is-selected .deck-tile-select,
+#myDecksPanel .folder-tile:hover .deck-tile-select,
+#myDecksPanel .folder-tile:focus-within .deck-tile-select,
+#myDecksPanel .folder-tile.is-selected .deck-tile-select,
+#myDecksPanel.has-selection .deck-tile-select {
+  opacity: 1;
+}
+@media (hover: none) {
+  #myDecksPanel .deck-tile .deck-tile-select,
+  #myDecksPanel .folder-tile .deck-tile-select { opacity: 1; }
+}
+
+/* Tiles open on one press now. */
+#myDecksPanel .deck-tile,
+#myDecksPanel .folder-tile { cursor: pointer; }
+
+#myDecksPanel .folder-tile {
+  gap: 10px;
+}
+#myDecksPanel .folder-tile-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: auto;
+}
+#myDecksPanel .folder-tile-foot .deck-tile-overflow { margin-left: auto; }
+#myDecksPanel .deck-tile-actions { justify-content: space-between; flex-wrap: nowrap; }
+
+/* ── Folder rows (List display) ─────────────────────────────────────────────
+   The teal band across every folder was louder than the files it held. */
+#myDecksPanel .my-decks-table .deck-folder-row:not(.drag-over) > td {
+  background: transparent;
+  border-top: 0;
+}
+#myDecksPanel .my-decks-table .deck-folder-row:not(.drag-over):hover > td {
+  background: color-mix(in srgb, var(--accent) 6%, transparent);
+}
+#myDecksPanel .my-decks-table .deck-folder-row.is-selected:not(.drag-over) > td {
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+}
+#myDecksPanel .deck-folder-nav { cursor: pointer; }
+#myDecksPanel .deck-folder-row .deck-folder-actions { opacity: 1; }
+
+/* ── ⋯ menus ────────────────────────────────────────────────────────────── */
+#myDecksPanel .deck-tile-overflow-menu {
+  min-width: 210px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.deck-tile-overflow-menu .deck-tile-overflow-group {
+  padding: 8px 10px 3px;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+/* An empty group label is a divider. */
+.deck-tile-overflow-menu .deck-tile-overflow-group:empty {
+  padding: 0;
+  margin: 4px 6px;
+  border-top: 1px solid var(--line);
+}
+.deck-tile-overflow-menu button.is-sub {
+  padding-left: 22px;
+  font-weight: 600;
+  font-size: 0.8rem;
+}
+.deck-tile-overflow-menu button.is-danger { color: var(--danger); }
+.deck-tile-overflow-menu button.is-danger:hover {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* ── Toolbar: New ▾ ─────────────────────────────────────────────────────── */
+#myDecksPanel .my-decks-new { position: relative; }
+#myDecksPanel .my-decks-new-menu { min-width: 190px; }
+.my-decks-more-menu .md-menu-item.is-danger { color: var(--danger); }
+
+/* ── Bulk bar ───────────────────────────────────────────────────────────── */
+#myDecksPanel .bulk-action-btn.bulk-quiet {
+  background: transparent;
+  border-color: transparent;
+  color: var(--muted);
+}
+#myDecksPanel .bulk-action-btn.bulk-quiet:hover { color: var(--text); border-color: var(--line); }
+#myDecksPanel .bulk-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 4px 2px;
+  background: var(--line);
+}
+#myDecksPanel .bulk-action-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+#myDecksPanel .bulk-action-btn[data-busy] { cursor: progress; }
+
+/* ── Phone and tablet list ──────────────────────────────────────────────── */
+@media (max-width: 1080px) {
+  /* The header row is gone at this width, so the field-name prefixes come
+     back — with the names the header used to say. */
+  #myDecksPanel .my-decks-table td[data-label="Category"]::before { content: "Folder: "; }
+  #myDecksPanel .my-decks-table td[data-label="Cards"]::before { content: ""; display: none; }
+  #myDecksPanel .my-decks-table td[data-label="Saved"]::before { content: "Modified: "; }
+  #myDecksPanel .my-decks-table td[data-label="Title"] { white-space: normal; }
+  #myDecksPanel .my-deck-name {
+    max-width: none;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    text-align: left;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+  #myDecksPanel .my-decks-table td[data-label="Title"] .deck-file-icon { margin-right: 6px; flex: 0 0 auto; }
+
+  /* Checkboxes come back once a selection exists (started from a row's
+     ⋯ → Select), so it can be grown and seen. */
+  #myDecksPanel.has-selection .my-decks-table td.web-deck-select-cell { display: inline-flex; }
+  #myDecksPanel.has-selection .deck-folder-wrap .my-folder-row-checkbox { display: inline-block; }
+  #myDecksPanel .my-decks-table tr.my-deck-row.is-selected {
+    background: color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+  #myDecksPanel .my-decks-table tr.my-deck-row.is-selected > td { background: transparent; }
+}
+
+@media (max-width: 720px) {
+  #myDecksPanel .my-decks-table td[data-label="Saved"]::before { content: "· " attr(data-short); }
+  #myDecksPanel .my-decks-table td[data-label="Title"] {
+    display: flex;
+    align-items: flex-start;
+  }
+  #myDecksPanel .my-deck-name {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-weight: 700;
+  }
+  /* Room for a thumb: the ⋯ and Open buttons on a row. */
+  #myDecksPanel .my-decks-table .my-deck-actions .deck-tile-overflow-btn,
+  #myDecksPanel .my-decks-table .my-deck-open-btn {
+    min-width: 36px;
+    min-height: 36px;
+  }
+  #myDecksPanel .bulk-sep { display: none; }
+}
+
+/* ── Choice dialog (pickers.js chooseAction) ────────────────────────────── */
+.action-choice-list {
+  display: grid;
+  gap: 8px;
+}
+.action-choice {
+  display: grid;
+  gap: 3px;
+  width: 100%;
+  text-align: left;
+  border: 1px solid var(--line);
+  border-radius: var(--toolbar-button-radius, 8px);
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 10px 12px;
+  font: inherit;
+  cursor: pointer;
+}
+.action-choice:hover,
+.action-choice:focus-visible {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 8%, var(--panel-2));
+}
+.action-choice-label { font-weight: 800; font-size: 0.9rem; }
+.action-choice-detail { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+.action-choice.is-danger .action-choice-label { color: var(--danger); }
+.action-choice.is-danger:hover,
+.action-choice.is-danger:focus-visible {
+  border-color: var(--danger);
+  background: color-mix(in srgb, var(--danger) 9%, var(--panel-2));
+}
+
+/* ── Recently deleted ───────────────────────────────────────────────────────
+   Below the confirm modal (230, 11-chrome.css) on purpose: "Delete forever?"
+   and "Empty?" are asked from inside this dialog and must paint over it. The
+   app's other dialogs sit at 660 (54-stacking.css); this one is only ever
+   opened from My Files (100). */
+.category-choice-modal.trash-modal { z-index: 225; }
+.trash-shell {
+  width: min(620px, 100%);
+  max-height: min(80vh, 720px);
+  max-height: min(80dvh, 720px);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.trash-list {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+}
+.trash-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+  border-radius: 9px;
+  background: var(--card);
+  padding: 8px 10px;
+}
+.trash-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 2px; }
+.trash-title {
+  font-weight: 800;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+.trash-meta { color: var(--muted); font-size: 0.74rem; }
+.trash-buttons { display: flex; gap: 6px; flex: 0 0 auto; }
+.trash-buttons button,
+.trash-empty-btn {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: var(--toolbar-button-radius, 8px);
+  background: var(--panel-2);
+  color: var(--text);
+  padding: 0 12px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.trash-buttons .trash-restore {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast);
+}
+.trash-buttons .trash-erase,
+.trash-empty-btn { color: var(--danger); }
+.trash-buttons .trash-erase:hover,
+.trash-empty-btn:hover { border-color: var(--danger); }
+.trash-none {
+  color: var(--muted);
+  text-align: center;
+  padding: 24px 8px;
+}
+.trash-modal .category-choice-actions { justify-content: space-between; }
+@media (max-width: 520px) {
+  .trash-row { flex-wrap: wrap; }
+  .trash-buttons { width: 100%; justify-content: flex-end; }
+}

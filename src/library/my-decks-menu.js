@@ -1,9 +1,10 @@
-// The My Decks overflow menu, and importing straight into a folder.
+// The My Files overflow menu, the ＋ New menu, and importing straight into a folder.
 
 import { backupNudgeDue, describeLastBackup, readLastBackup } from "../backup/history.js?v=__BUILD__";
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { readLocalDeckIndex } from "./local-library.js?v=__BUILD__";
+import { trashCount } from "./trash.js?v=__BUILD__";
 
 // ── The toolbar's "⋯" menu ──────────────────────────────────────────────────
 // Holds Refresh, Expand all, Import EPUB, Restore and every Export All format,
@@ -19,7 +20,33 @@ export function toggleMyDecksMoreMenu() {
   const willOpen = el.myDecksMoreMenu.hidden;
   el.myDecksMoreMenu.hidden = !willOpen;
   el.myDecksMoreBtn?.setAttribute("aria-expanded", String(willOpen));
-  if (willOpen) paintBackupStatusRow();
+  if (willOpen) {
+    paintBackupStatusRow();
+    paintTrashCountRow();
+  }
+}
+
+// "Recently deleted (3)": how many files Undo can still bring back.
+async function paintTrashCountRow() {
+  const label = document.querySelector("#myDecksTrashBtn span");
+  if (!label) return;
+  const n = await trashCount();
+  label.textContent = n ? `Recently deleted (${n})` : "Recently deleted";
+}
+
+// ── ＋ New ──────────────────────────────────────────────────────────────────
+export function closeMyDecksNewMenu() {
+  if (!el.myDecksNewMenu || el.myDecksNewMenu.hidden) return;
+  el.myDecksNewMenu.hidden = true;
+  el.myDecksNewBtn?.setAttribute("aria-expanded", "false");
+}
+
+export function toggleMyDecksNewMenu() {
+  if (!el.myDecksNewMenu) return;
+  const willOpen = el.myDecksNewMenu.hidden;
+  el.myDecksNewMenu.hidden = !willOpen;
+  el.myDecksNewBtn?.setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) el.myDecksNewMenu.querySelector("button")?.focus();
 }
 
 // "Last backup: 3 days ago", above the row that takes one.

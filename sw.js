@@ -406,6 +406,7 @@ const APP_SHELL = [
   `./styles/b4-mermaid-builder.css?v=${STAMP}`,
   `./styles/b5-notes-map.css?v=${STAMP}`,
   `./styles/b6-heading-ink.css?v=${STAMP}`,
+  `./styles/b7-my-files.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
   // cache-first handler below serve them without revalidating and still never
@@ -646,6 +647,8 @@ const APP_SHELL = [
   `./src/library/my-decks-render.js?v=${STAMP}`,
   `./src/library/my-decks-selection.js?v=${STAMP}`,
   `./src/library/tombstones.js?v=${STAMP}`,
+  `./src/library/trash.js?v=${STAMP}`,
+  `./src/library/trash-dialog.js?v=${STAMP}`,
   `./src/notes/anchor-text.js?v=${STAMP}`,
   `./src/notes/anchors.js?v=${STAMP}`,
   `./src/notes/band-steps.js?v=${STAMP}`,

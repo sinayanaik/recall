@@ -698,6 +698,12 @@ const checks = [
     // and then draw the survivors as the folders they were in (Folder view, the
     // default), so a search for a file showed a folder. This drives every view.
     ["library-srch-b", ["node", ["tools/library-search-browser-check.mjs"], ROOT]],
+    // ...and keeping it. Every delete in My Files keeps a copy in Recently
+    // deleted first, Undo and Restore bring it back as a new file, a folder's
+    // Delete asks whether to keep its files, and renaming a folder re-paths
+    // every file under it rather than only the ones on screen — see the file's
+    // header.
+    ["my-files-b    ", ["node", ["tools/my-files-browser-check.mjs"], ROOT]],
     // The two halves of handwriting a browser is the only instrument for.
     // tools/ink-check.mjs can ask whether a stroke survives being stored; it
     // cannot ask whether the line follows the nib. So: a stroke held still

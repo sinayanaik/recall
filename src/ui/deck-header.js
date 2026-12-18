@@ -165,6 +165,9 @@ export function openMyDecksPanel() {
   state.myDecksSearch = "";
   if (el.myDecksSearch) el.myDecksSearch.value = "";
   renderMyDecksList();
+  // Recently deleted keeps a file for 30 days; anything older goes now. Off
+  // the paint's path, and a failure only means it goes next time.
+  import("../library/trash.js?v=__BUILD__").then(({ purgeExpiredTrash }) => purgeExpiredTrash()).catch(() => {});
 }
 
 export function closeMyDecksPanel() {
