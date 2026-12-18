@@ -2282,9 +2282,29 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
           `${count} on this device are no longer in the cloud: ${names}${more}.\n\n` +
           "If you deleted them on another device, remove them here too. If not — this can also happen " +
           "when the cloud can't be read properly — keep them, and they'll be uploaded again on the next sync.",
-          () => {
-            const removed = removeDecksMissingFromCloud(removalNeedsConfirmation);
-            showToast(`${removed} file${removed === 1 ? "" : "s"} removed from this device`, "success");
+          async () => {
+            // Each one is copied into Recently deleted first, and one whose copy
+            // could not be kept stays put — exactly what declining does, so the
+            // next sync asks about it again.
+            const { keepCopyBeforeDelete } = await import("../library/trash.js?v=__BUILD__");
+            const kept = [];
+            for (const entry of removalNeedsConfirmation) {
+              const meta = readLocalDeckIndex().find((m) => String(m.deckId) === String(entry.deckId || ""));
+              if (!meta) { kept.push(entry); continue; }
+              try {
+                await keepCopyBeforeDelete({ localId: meta.id, deckId: null }, { origin: "sync" });
+                kept.push(entry);
+              } catch (error) {
+                console.warn("Could not keep a copy of a file missing from the cloud — leaving it here", error);
+              }
+            }
+            const removed = removeDecksMissingFromCloud(kept);
+            const skipped = removalNeedsConfirmation.length - kept.length;
+            showToast(
+              `${removed} file${removed === 1 ? "" : "s"} removed from this device — kept in My Files → ⋯ → Recently deleted for 30 days` +
+              (skipped ? `. ${skipped} could not be copied and ${skipped === 1 ? "was" : "were"} left in place.` : ""),
+              skipped ? "info" : "success"
+            );
             if (el.myDecksPanel && !el.myDecksPanel.hidden) renderMyDecksList();
             updateDeckEmptyStatus();
           },

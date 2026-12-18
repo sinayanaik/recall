@@ -265,7 +265,12 @@ export const NOT_BACKED_UP_STORES = {
     "Which address each picture's bytes were uploaded to, so the same picture "
     + "put in a file again is not uploaded twice (src/images/media-reuse.js). A "
     + "cache: losing it costs one more upload, and the addresses are already in "
-    + "the files that use them."
+    + "the files that use them.",
+  "recall-trash":
+    "Recently deleted (src/library/trash.js): a copy of each file deleted on "
+    + "this device, kept 30 days so a delete can be undone. Deliberately not "
+    + "carried: a backup is what you have, and restoring one must not bring "
+    + "back files you deleted. A file you want to keep, restore first."
 };
 
 // ── What a SHARE does with each key ─────────────────────────────────────────

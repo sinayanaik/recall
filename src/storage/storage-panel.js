@@ -21,6 +21,7 @@ import { LOCAL_IMAGE_SCHEME, allOutboxImages, deleteOutboxImage, revokeLocalImag
 import { findSourceImages, sourceMayHaveImages } from "../images/surface-controls.js?v=__BUILD__";
 import { IMAGE_BUCKET, IMAGE_STORAGE_EXT, OFFLINE_IMAGE_CACHE, imageStorageHost, supabaseImagePathFromUrl } from "../images/upload.js?v=__BUILD__";
 import { readLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
+import { forEachTrashSnapshot } from "../library/trash.js?v=__BUILD__";
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
 import { resetActiveDeckAfterDelete } from "../library/tombstones.js?v=__BUILD__";
 import { allDeckSnapshotIds, clearAllDeckSnapshots, forEachDeckSnapshot, storagePersisted } from "./deck-store.js?v=__BUILD__";
@@ -106,11 +107,16 @@ export async function collectReferencedStoragePaths(onProgress) {
   // has its own `notes` field and isn't listed in the index at all — a real
   // image referenced only from an unresolved conflict used to be able to
   // read as orphaned and get deleted out from under it.
-  await forEachDeckSnapshot((id, snapshot) => {
+  const addSnapshot = (snapshot) => {
     add(snapshot.notes);
     for (const card of snapshot.cards || []) { add(card.question); add(card.answer); }
     addBlocks(snapshot.meta?.pdfBlocks);
-  });
+  };
+  await forEachDeckSnapshot((id, snapshot) => addSnapshot(snapshot));
+  // ...and the files in Recently deleted. They are in no index and no cloud row,
+  // but each can be restored for 30 days, and it comes back pointing at the
+  // same pictures — which "Delete unused images" would otherwise have taken.
+  await forEachTrashSnapshot(addSnapshot);
 
   // Ordered by id, every page. Without an order Postgres is free to return the
   // rows of consecutive pages in different orders, so a row can fall between

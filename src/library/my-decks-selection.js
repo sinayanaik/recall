@@ -7,7 +7,7 @@ import { applyWebDeckCategory, fetchWebDeckPayload, normalizeWebDeckPayload, upd
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { categoriesFromDecks, setKnownWebDeckCategories, webDeckCategories } from "./categories.js?v=__BUILD__";
+import { setKnownWebDeckCategories, webDeckCategories } from "./categories.js?v=__BUILD__";
 import { decksUnderFolder } from "./folder-tree.js?v=__BUILD__";
 import { normalizeDeckCategory } from "./folders.js?v=__BUILD__";
 import { libraryDeckMatches } from "./library-search.js?v=__BUILD__";
@@ -112,30 +112,105 @@ export function myDeckMatchesSearch(deck) {
   return libraryDeckMatches(deck, search) !== null;
 }
 
-// Checking a folder is equivalent to checking every deck inside it (recursively,
-// via decksUnderFolder — same helper folder rename/move/delete already use) — so
-// bulk actions Just Work on folders without exportSelectedMyDecks/deleteSelectedMyDecks/
-// etc. needing to know folders exist at all. Deduped so a deck both individually
-// checked AND covered by a checked ancestor folder isn't acted on twice.
+// ── What is selected ─────────────────────────────────────────────────────
+//
+// Held here, not read back off the checkboxes. Every repaint rebuilds the rows
+// — the cloud fetch landing a second after the panel opens, a sync, the search
+// debounce — and a selection that lived only in the DOM was silently wiped by
+// each of them, so ticking three files and pressing Delete could act on none,
+// or (worse) the bulk bar could vanish under the pointer.
+//
+// Keys: a file is "d:" + myDeckSelKey(sel), a folder "f:" + its path. After a
+// paint, anything no longer drawn is dropped (pruneMyDecksSelection) — you only
+// ever act on what you can see.
+const selectedFiles = new Map(); // key -> { localId, deckId }
+const selectedFolders = new Set(); // paths
+
+function selectedFileKey(sel) { return `d:${myDeckSelKey(sel)}`; }
+
+export function myDecksHasSelection() { return selectedFiles.size + selectedFolders.size > 0; }
+
+export function isFileSelected(sel) { return selectedFiles.has(selectedFileKey(sel)); }
+export function isFolderSelected(path) { return selectedFolders.has(String(path)); }
+
+export function setFileSelected(sel, on) {
+  const key = selectedFileKey(sel);
+  if (on) selectedFiles.set(key, { localId: sel.localId || null, deckId: sel.deckId || null });
+  else selectedFiles.delete(key);
+}
+
+export function setFolderSelected(path, on) {
+  if (on) selectedFolders.add(String(path));
+  else selectedFolders.delete(String(path));
+}
+
+export function clearMyDecksSelection() {
+  selectedFiles.clear();
+  selectedFolders.clear();
+  const host = el.myDecksBody;
+  host?.querySelectorAll(".my-deck-row-checkbox:checked, .my-folder-row-checkbox:checked").forEach((cb) => { cb.checked = false; });
+  host?.querySelectorAll(".is-selected").forEach((node) => node.classList.remove("is-selected"));
+  updateMyDecksBulkBar();
+}
+
+// Ticks everything drawn right now — the files and folders on screen, never
+// what a search or a collapsed folder is hiding.
+export function selectAllShownMyDecks(on = true) {
+  const host = el.myDecksBody;
+  host?.querySelectorAll(".my-deck-row-checkbox, .my-folder-row-checkbox").forEach((cb) => {
+    if (cb.closest("[hidden]")) return;
+    cb.checked = on;
+    applyCheckbox(cb);
+  });
+  updateMyDecksBulkBar();
+}
+
+// After a paint: tick the boxes of what is still selected and forget what is
+// no longer drawn.
+export function pruneMyDecksSelection() {
+  const host = el.myDecksBody;
+  const seenFiles = new Set();
+  const seenFolders = new Set();
+  host?.querySelectorAll(".my-deck-row-checkbox").forEach((cb) => {
+    const key = selectedFileKey({ localId: cb.dataset.localId || null, deckId: cb.dataset.deckId || null });
+    seenFiles.add(key);
+    cb.checked = selectedFiles.has(key);
+    markSelected(cb);
+  });
+  host?.querySelectorAll(".my-folder-row-checkbox").forEach((cb) => {
+    seenFolders.add(cb.dataset.folderPath);
+    cb.checked = selectedFolders.has(cb.dataset.folderPath);
+    markSelected(cb);
+  });
+  [...selectedFiles.keys()].forEach((key) => { if (!seenFiles.has(key)) selectedFiles.delete(key); });
+  [...selectedFolders].forEach((path) => { if (!seenFolders.has(path)) selectedFolders.delete(path); });
+}
+
+function markSelected(cb) {
+  cb.closest(".my-deck-row, .deck-tile, .folder-tile, .deck-folder-row")?.classList.toggle("is-selected", cb.checked);
+}
+
+function applyCheckbox(cb) {
+  if (cb.classList.contains("my-folder-row-checkbox")) setFolderSelected(cb.dataset.folderPath, cb.checked);
+  else setFileSelected({ localId: cb.dataset.localId || null, deckId: cb.dataset.deckId || null }, cb.checked);
+  markSelected(cb);
+}
+
+// Checking a folder is equivalent to checking every file inside it (recursively,
+// via decksUnderFolder), so the bulk actions act on folders without knowing they
+// exist. Deduped so a file both ticked itself AND covered by a ticked folder is
+// not acted on twice.
 export function selectedMyDecks() {
-  const host = el.myDecksBody || el.myDecksListTable;
-  const direct = Array.from(host?.querySelectorAll(".my-deck-row-checkbox:checked") || [])
-    .map((checkbox) => ({
-      localId: checkbox.dataset.localId || null,
-      deckId: checkbox.dataset.deckId || null
-    }));
-  const fromFolders = Array.from(host?.querySelectorAll(".my-folder-row-checkbox:checked") || [])
-    .map((checkbox) => checkbox.dataset.folderPath)
-    .filter(Boolean)
+  const direct = [...selectedFiles.values()];
+  const fromFolders = [...selectedFolders]
     // Search-filtered to match the folder row the user actually clicked: while a
     // search is active that row is built from — and counts — only the matching
-    // decks, so selecting it must not reach the ones hiding behind the filter.
+    // files, so selecting it must not reach the ones hiding behind the filter.
     .flatMap((path) => decksUnderFolder(path).filter(myDeckMatchesSearch).map((entry) => entry.sel));
-
   const seen = new Set();
   const merged = [];
   [...direct, ...fromFolders].forEach((sel) => {
-    const key = `${sel.localId || ""}\u0000${sel.deckId || ""}`;
+    const key = myDeckSelKey(sel);
     if (seen.has(key)) return;
     seen.add(key);
     merged.push(sel);
@@ -143,55 +218,61 @@ export function selectedMyDecks() {
   return merged;
 }
 
-// The checked folders themselves. selectedMyDecks() above flattens them away
-// into decks, which is all Export/Load/Categorize need — but Delete also has to
-// remove the folder, so it needs the paths that selection came from.
+// The ticked folders themselves. selectedMyDecks() flattens them away into
+// files, which is all Export/Open/Move need — but Delete also has to remove the
+// folder, so it needs the paths that selection came from.
 export function selectedMyFolders() {
-  const host = el.myDecksBody || el.myDecksListTable;
-  return Array.from(host?.querySelectorAll(".my-folder-row-checkbox:checked") || [])
-    .map((checkbox) => checkbox.dataset.folderPath)
-    .filter(Boolean);
+  return [...selectedFolders];
 }
 
 export function myDeckSelKey(sel) {
-  return `${sel.localId || ""} ${sel.deckId || ""}`;
+  return `${sel.localId || ""}\u0000${sel.deckId || ""}`;
+}
+
+export function describeSelection(fileCount, folderCount) {
+  const bits = [];
+  if (folderCount) bits.push(`${folderCount} folder${folderCount === 1 ? "" : "s"}`);
+  if (fileCount || !folderCount) bits.push(`${fileCount} file${fileCount === 1 ? "" : "s"}`);
+  return bits.join(" · ");
 }
 
 export function updateMyDecksBulkBar() {
-  // Query the whole body host, not just the table — tiles live in a sibling grid.
-  const host = el.myDecksBody || el.myDecksListTable;
-  const allBoxes = host?.querySelectorAll(".my-deck-row-checkbox, .my-folder-row-checkbox") || [];
-  const checkedBoxes = host?.querySelectorAll(".my-deck-row-checkbox:checked, .my-folder-row-checkbox:checked") || [];
-  // Counts what a bulk action will actually touch — a checked folder stands in
-  // for the decks inside it — rather than the raw number of ticked boxes. The
-  // folder count is spelled out separately because it isn't derivable from the
-  // deck count: an empty folder contributes 0 decks but is still deletable.
-  const deckCount = selectedMyDecks().length;
-  const folderCount = selectedMyFolders().length;
-  if (el.myDecksSelectedCount) {
-    const bits = [];
-    if (folderCount) bits.push(`${folderCount} folder${folderCount === 1 ? "" : "s"}`);
-    bits.push(`${deckCount} file${deckCount === 1 ? "" : "s"}`);
-    el.myDecksSelectedCount.textContent = folderCount ? bits.join(" · ") : String(deckCount);
-  }
-  if (el.myDecksBulkActions) el.myDecksBulkActions.hidden = checkedBoxes.length === 0;
+  const host = el.myDecksBody;
+  const shown = host?.querySelectorAll(".my-deck-row-checkbox, .my-folder-row-checkbox") || [];
+  const anyTicked = selectedFiles.size + selectedFolders.size > 0;
+  // Counts what a bulk action will actually touch — a ticked folder stands in
+  // for the files inside it. Folders are named separately: an empty folder adds
+  // no files but is still deletable.
+  const fileCount = anyTicked ? selectedMyDecks().length : 0;
+  if (el.myDecksSelectedCount) el.myDecksSelectedCount.textContent = describeSelection(fileCount, selectedFolders.size);
+  if (el.myDecksBulkActions) el.myDecksBulkActions.hidden = !anyTicked;
+  el.myDecksPanel?.classList.toggle("has-selection", anyTicked);
+  // Open and Move need files; a lone empty folder can still be deleted.
+  ["myDecksBulkLoadBtn", "myDecksBulkCategoryBtn", "myDecksBulkExportBtn"].forEach((id) => {
+    const b = document.getElementById(id);
+    if (b && !b.dataset.busy) b.disabled = fileCount === 0;
+  });
   if (el.myDecksSelectAllCheckbox) {
-    el.myDecksSelectAllCheckbox.checked = allBoxes.length > 0 && checkedBoxes.length === allBoxes.length;
-    el.myDecksSelectAllCheckbox.indeterminate = checkedBoxes.length > 0 && checkedBoxes.length < allBoxes.length;
+    let ticked = 0;
+    shown.forEach((cb) => { if (cb.checked) ticked += 1; });
+    el.myDecksSelectAllCheckbox.checked = shown.length > 0 && ticked === shown.length;
+    el.myDecksSelectAllCheckbox.indeterminate = ticked > 0 && ticked < shown.length;
   }
 }
 
 // The bare selection checkbox, shared by table rows (wrapped in a <td>) and grid
 // tiles. Both keep the same `.my-deck-row-checkbox` class + data-* so bulk
-// selection works identically regardless of how the deck is drawn.
+// selection works identically regardless of how the file is drawn.
 export function createDeckSelectControl({ localId = null, deckId = null, title = "" } = {}) {
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.className = "my-deck-row-checkbox web-deck-row-checkbox";
   if (localId) checkbox.dataset.localId = localId;
   if (deckId) checkbox.dataset.deckId = deckId;
-  checkbox.setAttribute("aria-label", `Select ${title || "deck"}`);
-  checkbox.addEventListener("change", updateMyDecksBulkBar);
+  checkbox.checked = isFileSelected({ localId, deckId });
+  checkbox.setAttribute("aria-label", `Select ${title || "Untitled file"}`);
+  checkbox.addEventListener("click", (e) => e.stopPropagation());
+  checkbox.addEventListener("change", () => { applyCheckbox(checkbox); updateMyDecksBulkBar(); });
   return checkbox;
 }
 
@@ -204,18 +285,19 @@ export function createDeckSelectCell({ localId = null, deckId = null, title = ""
 }
 
 // Folder counterpart to createDeckSelectControl — same class family (so
-// select-all and the bulk-bar counters see it) plus data-folder-path instead
-// of a deck id, which selectedMyDecks() expands via decksUnderFolder().
+// select-all and the bulk bar see it) plus data-folder-path instead of a file
+// id, which selectedMyDecks() expands via decksUnderFolder().
 export function createFolderSelectControl(path, name = "") {
   const checkbox = document.createElement("input");
   checkbox.type = "checkbox";
   checkbox.className = "my-folder-row-checkbox web-deck-row-checkbox";
   checkbox.dataset.folderPath = path;
+  checkbox.checked = isFolderSelected(path);
   checkbox.setAttribute("aria-label", `Select folder ${name || path}`);
   // Stop click/dragstart from bubbling to the row/tile's own handlers (enter
   // folder, start a re-parent drag) — checking the box should only check it.
   checkbox.addEventListener("click", (e) => e.stopPropagation());
-  checkbox.addEventListener("change", updateMyDecksBulkBar);
+  checkbox.addEventListener("change", () => { applyCheckbox(checkbox); updateMyDecksBulkBar(); });
   return checkbox;
 }
 
@@ -256,117 +338,31 @@ export async function setMyDeckCategory({ localId = null, deckId = null } = {}, 
   return normalized;
 }
 
-export function createDeckCategoryControl(sel, currentCategory, categories, deckTitle) {
-  const wrap = document.createElement("div");
-  wrap.className = "web-deck-category-editor";
-
-  const select = document.createElement("select");
-  select.className = "web-deck-category-select";
-  select.setAttribute("aria-label", `Category for ${deckTitle || "Untitled"}`);
-
-  categoriesFromDecks([], [...categories, currentCategory]).forEach((category) => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    select.appendChild(option);
-  });
-  const newOption = document.createElement("option");
-  newOption.value = "__new__";
-  newOption.textContent = "+ New category";
-  select.appendChild(newOption);
-  select.value = normalizeDeckCategory(currentCategory);
-
-  const newRow = document.createElement("div");
-  newRow.className = "web-deck-category-new";
-  newRow.hidden = true;
-
-  const input = document.createElement("input");
-  input.type = "text";
-  input.placeholder = "New category";
-  input.autocomplete = "off";
-  input.spellcheck = false;
-
-  const saveBtn = document.createElement("button");
-  saveBtn.type = "button";
-  saveBtn.textContent = "Save";
-
-  const cancelBtn = document.createElement("button");
-  cancelBtn.type = "button";
-  cancelBtn.textContent = "Cancel";
-
-  const commit = async (nextCategory) => {
-    select.disabled = true;
-    saveBtn.disabled = true;
-    try {
-      setStatus("Updating file category...");
-      const normalized = await setMyDeckCategory(sel, nextCategory);
-      setStatus("File category updated.");
-      showToast(`Category set to "${normalized}"`);
-      renderMyDecksList();
-    } catch (error) {
-      console.error("Failed to update deck category", error);
-      setStatus("Failed to update file category.", "error");
-      showToast("Couldn't update category", "error");
-      select.disabled = false;
-      saveBtn.disabled = false;
-      select.value = normalizeDeckCategory(currentCategory);
-    }
-  };
-
-  select.addEventListener("change", () => {
-    if (select.value === "__new__") {
-      newRow.hidden = false;
-      input.value = "";
-      input.focus();
-      return;
-    }
-    const nextCategory = normalizeDeckCategory(select.value);
-    if (nextCategory === normalizeDeckCategory(currentCategory)) return;
-    commit(nextCategory);
-  });
-
-  const saveNewCategory = () => {
-    if (!input.value.trim()) {
-      setStatus("Category cannot be empty.", "error");
-      input.focus();
-      return;
-    }
-    commit(input.value);
-  };
-  input.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") saveNewCategory();
-    if (event.key === "Escape") {
-      newRow.hidden = true;
-      select.value = normalizeDeckCategory(currentCategory);
-    }
-  });
-  saveBtn.addEventListener("click", saveNewCategory);
-  cancelBtn.addEventListener("click", () => {
-    newRow.hidden = true;
-    select.value = normalizeDeckCategory(currentCategory);
-  });
-
-  newRow.append(input, saveBtn, cancelBtn);
-  wrap.append(select, newRow);
-  return wrap;
-}
-
 export function renameMyDeck({ localId = null, deckId = null } = {}, currentTitle = "") {
-  showPromptModal("Rename File", "", currentTitle || "Untitled", async (nextTitle) => {
+  const canCloud = Boolean(supabaseClient && isSignedIn && navigator.onLine);
+  // A file that is only in the cloud has no copy here to rename: say so now,
+  // rather than take a name, change nothing and report "Renamed".
+  if (!localId && !canCloud) {
+    showToast("Offline — a file that is only in the cloud can't be renamed right now", "error");
+    return;
+  }
+  showPromptModal("Rename file", "", currentTitle || "Untitled", async (nextTitle) => {
     const title = nextTitle.trim();
     if (!title) {
-      setStatus("File title cannot be empty.", "error");
+      showToast("A file needs a name", "error");
       return;
     }
+    if (title === String(currentTitle || "").trim()) return;
     try {
       if (localId) await renameDeckInLibrary(localId, title);
-      if (deckId && supabaseClient && isSignedIn && navigator.onLine) {
-        // Best-effort immediate cloud rename (also re-aligns the local
-        // mirror's timestamp); on failure the local rename, whose updatedAt
-        // was just bumped, is pushed by the next reconcile anyway.
+      if (deckId && canCloud && navigator.onLine) {
         try {
           await updateWebDeckTitle(deckId, title);
         } catch (error) {
+          // With a copy here, the local rename (whose updatedAt was just
+          // bumped) is pushed by the next sync anyway. Without one, nothing
+          // was renamed, and that is what has to be said.
+          if (!localId) throw error;
           console.warn("Cloud rename failed — the next sync will push it", error);
         }
       }
@@ -379,9 +375,9 @@ export function renameMyDeck({ localId = null, deckId = null } = {}, currentTitl
       setStatus("File renamed.");
       showToast(`Renamed to "${title}"`);
     } catch (error) {
-      console.error("Failed to rename deck", error);
+      console.error("Failed to rename file", error);
       setStatus("Failed to rename file.", "error");
-      showToast("Couldn't rename file", "error");
+      showToast("Couldn't rename the file — nothing was changed", "error");
     }
-  });
+  }, { placeholder: "File name" });
 }

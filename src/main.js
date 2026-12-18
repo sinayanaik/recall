@@ -54,11 +54,12 @@ import { READING_PLACE_META_KEYS, flushIndexBatch, lastAdoptedMetaChanges, readL
 import { checkDeckFreshness, startRealtimeSync, stopRealtimeSync } from "./sync/live-sync.js?v=__BUILD__";
 import { categorizeSelectedMyDecks, deleteSelectedMyDecks, loadDeckEntry, loadSelectedMyDecks } from "./library/my-decks-actions.js?v=__BUILD__";
 import { hydrateMyDecksIcons } from "./library/my-decks-icons.js?v=__BUILD__";
-import { closeMyDecksMoreMenu, currentMyDecksFolder, myDecksSearchTimer, setMyDecksSearchTimer, toggleMyDecksMoreMenu } from "./library/my-decks-menu.js?v=__BUILD__";
+import { closeMyDecksMoreMenu, closeMyDecksNewMenu, currentMyDecksFolder, myDecksSearchTimer, setMyDecksSearchTimer, toggleMyDecksMoreMenu, toggleMyDecksNewMenu } from "./library/my-decks-menu.js?v=__BUILD__";
 import { setMyDecksDisplay, setMyDecksSort, setMyDecksView } from "./library/my-decks-prefs.js?v=__BUILD__";
 import { myDecksSearchTop, renderMyDecksList, repaintMyDecks } from "./library/my-decks-render.js?v=__BUILD__";
 import { FOLDERS_SYNCED_EVENT, pushFoldersSoon } from "./cloud/folder-sync.js?v=__BUILD__";
-import { selectedMyDecks, selectedMyFolders, updateMyDecksBulkBar } from "./library/my-decks-selection.js?v=__BUILD__";
+import { clearMyDecksSelection, selectAllShownMyDecks, selectedMyDecks, selectedMyFolders, updateMyDecksBulkBar } from "./library/my-decks-selection.js?v=__BUILD__";
+import { openTrashDialog } from "./library/trash-dialog.js?v=__BUILD__";
 import { captureNotesAnchor, captureSourceAnchor, jumpToNoteForCurrentCard, scheduleNoteJump } from "./notes/anchors.js?v=__BUILD__";
 import { createCardFromNotesSelection } from "./notes/frame-card.js?v=__BUILD__";
 import { markOpenOffsets, noteMarkNode, verifiedSourceMarkIndexFor } from "./notes/anchors.js?v=__BUILD__";
@@ -2447,19 +2448,30 @@ window.addEventListener(FOLDERS_SYNCED_EVENT, () => {
 });
 
 
-el.myDecksMoreBtn?.addEventListener("click", (e) => { e.stopPropagation(); toggleMyDecksMoreMenu(); });
+el.myDecksMoreBtn?.addEventListener("click", (e) => { e.stopPropagation(); closeMyDecksNewMenu(); toggleMyDecksMoreMenu(); });
 document.getElementById("myDecksMoreCloseBtn")?.addEventListener("click", closeMyDecksMoreMenu);
 document.addEventListener("click", (e) => {
   if (!e.target.closest(".my-decks-more")) closeMyDecksMoreMenu();
 });
 
 
-el.myDecksNewFolderBtn?.addEventListener("click", () => createFolder(currentMyDecksFolder()));
-el.myDecksNewDeckBtn?.addEventListener("click", () => newDeckInFolder(currentMyDecksFolder()));
+// ＋ New: New file, New folder and Import, in the folder on screen.
+el.myDecksNewBtn?.addEventListener("click", (e) => { e.stopPropagation(); closeMyDecksMoreMenu(); toggleMyDecksNewMenu(); });
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".my-decks-new")) closeMyDecksNewMenu();
+});
+el.myDecksNewFolderBtn?.addEventListener("click", () => { closeMyDecksNewMenu(); createFolder(currentMyDecksFolder()); });
+el.myDecksNewDeckBtn?.addEventListener("click", () => { closeMyDecksNewMenu(); newDeckInFolder(currentMyDecksFolder()); });
 
 
 // The one Import: the full Import screen, aimed at the folder on screen.
-el.myDecksImportBtn?.addEventListener("click", () => openImportPanel({ folder: currentMyDecksFolder() }));
+el.myDecksImportBtn?.addEventListener("click", () => { closeMyDecksNewMenu(); openImportPanel({ folder: currentMyDecksFolder() }); });
+
+// ⋯ → Recently deleted (src/library/trash-dialog.js).
+document.getElementById("myDecksTrashBtn")?.addEventListener("click", () => {
+  closeMyDecksMoreMenu();
+  openTrashDialog();
+});
 
 // The same file, onto the deck already open, for a deck that was created without
 // a PDF. Not an import: nothing about the deck's title, category, cards or notes
@@ -2549,28 +2561,59 @@ el.myDecksSort?.addEventListener("change", () => {
 });
 
 el.myDecksSelectAllCheckbox?.addEventListener("change", (e) => {
-  const checked = e.target.checked;
-  const host = el.myDecksBody || el.myDecksListTable;
-  host?.querySelectorAll(".my-deck-row-checkbox, .my-folder-row-checkbox").forEach((cb) => {
-    cb.checked = checked;
-  });
-  updateMyDecksBulkBar();
+  selectAllShownMyDecks(e.target.checked);
+});
+document.getElementById("myDecksBulkSelectAllBtn")?.addEventListener("click", () => selectAllShownMyDecks(true));
+document.getElementById("myDecksBulkClearBtn")?.addEventListener("click", () => clearMyDecksSelection());
+
+// One bulk action at a time: a second press while the first is still moving
+// or deleting files would act on the same files twice.
+async function runBulkAction(button, action) {
+  if (!button || button.dataset.busy) return;
+  const bar = el.myDecksBulkActions;
+  const buttons = bar ? [...bar.querySelectorAll("button")] : [button];
+  buttons.forEach((b) => { b.dataset.busy = "1"; b.disabled = true; });
+  try {
+    await action();
+  } finally {
+    buttons.forEach((b) => { delete b.dataset.busy; b.disabled = false; });
+    updateMyDecksBulkBar();
+  }
+}
+
+document.getElementById("myDecksBulkLoadBtn")?.addEventListener("click", (e) => {
+  const selections = selectedMyDecks();
+  if (selections.length) runBulkAction(e.currentTarget, () => loadSelectedMyDecks(selections));
 });
 
-document.getElementById("myDecksBulkLoadBtn")?.addEventListener("click", () => {
+document.getElementById("myDecksBulkCategoryBtn")?.addEventListener("click", (e) => {
   const selections = selectedMyDecks();
-  if (selections.length) loadSelectedMyDecks(selections);
-});
-
-document.getElementById("myDecksBulkCategoryBtn")?.addEventListener("click", () => {
-  const selections = selectedMyDecks();
-  if (selections.length) categorizeSelectedMyDecks(selections);
+  if (selections.length) runBulkAction(e.currentTarget, () => categorizeSelectedMyDecks(selections));
 });
 
 document.getElementById("myDecksBulkDeleteBtn")?.addEventListener("click", () => {
-  // Folders are passed alongside the decks (rather than guarding on deck count)
-  // so a checked empty folder is still deletable.
+  // Folders are passed alongside the files (rather than guarding on file count)
+  // so a ticked empty folder is still deletable.
   deleteSelectedMyDecks(selectedMyDecks(), selectedMyFolders());
+});
+
+// Delete / Backspace on a focused file deletes it (to Recently deleted, after
+// the usual question); with a selection, the selection.
+el.myDecksBody?.addEventListener("keydown", (event) => {
+  if (event.key !== "Delete" && event.key !== "Backspace") return;
+  // A ticked checkbox is the usual focus here, so it counts; a text field
+  // never does — Backspace there is typing.
+  if (event.target.closest("input:not([type=checkbox]), textarea, select, [contenteditable=\"true\"]")) return;
+  if (selectedMyDecks().length || selectedMyFolders().length) {
+    event.preventDefault();
+    deleteSelectedMyDecks(selectedMyDecks(), selectedMyFolders());
+    return;
+  }
+  const holder = event.target.closest(".my-deck-row, .deck-tile");
+  const box = holder?.querySelector(".my-deck-row-checkbox");
+  if (!box) return;
+  event.preventDefault();
+  deleteSelectedMyDecks([{ localId: box.dataset.localId || null, deckId: box.dataset.deckId || null }], []);
 });
 
 {
@@ -3214,7 +3257,7 @@ el.importDeckSelectAll?.addEventListener("change", (event) => {
 });
 el.importFolderChangeBtn?.addEventListener("click", async () => {
   if (!importStaging) return;
-  const chosen = await chooseDeckCategory(importDestinationFolder());
+  const chosen = await chooseDeckCategory(importDestinationFolder(), { heading: "Import into folder", hint: "Pick the folder the imported files go into, or make a new one.", confirmLabel: "Choose" });
   if (chosen == null || !importStaging) return;
   importStaging.folder = normalizeDeckCategory(chosen);
   renderImportReview();

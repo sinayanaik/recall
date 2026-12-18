@@ -8,21 +8,22 @@ import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { buildFolderTree, categoriesFromDecks, setKnownWebDeckCategories, webDeckCategories } from "./categories.js?v=__BUILD__";
 import { buildCloudDeckRow, buildLocalDeckRow } from "./deck-rows.js?v=__BUILD__";
-import { allFoldersExpanded, buildDeckTile, buildFolderNavRow, buildFolderTile, buildRootDropRow, findTreeNode, makeDeckDraggable, myDecksSortComparator, renderFolderChildren, renderFolderDecks, renderMyDecksBreadcrumb, setMyDecksRendered, sortedFolderChildren } from "./folder-tree.js?v=__BUILD__";
+import { allFoldersExpanded, buildDeckTile, buildFolderNavRow, buildFolderTile, buildRootDropRow, findTreeNode, makeDeckDraggable, myDecksLibrary, myDecksSortComparator, renderFolderChildren, renderFolderDecks, renderMyDecksBreadcrumb, setMyDecksLibrary, setMyDecksRendered, sortedFolderChildren } from "./folder-tree.js?v=__BUILD__";
 import { isCategoryUnder, normalizeDeckCategory, readExpandedFolders, readKnownFolders } from "./folders.js?v=__BUILD__";
 import { listLocalDecks } from "./local-library.js?v=__BUILD__";
 import { deckSelOf } from "./my-decks-actions.js?v=__BUILD__";
 import { hydrateMyDecksIcons } from "./my-decks-icons.js?v=__BUILD__";
 import { setMyDecksCwd } from "./my-decks-prefs.js?v=__BUILD__";
 import { libraryDeckMatches, parseLibraryQuery, scoreLibraryFolder } from "./library-search.js?v=__BUILD__";
-import { myDecksSearchTerm, updateMyDecksBulkBar } from "./my-decks-selection.js?v=__BUILD__";
+import { myDecksSearchTerm, pruneMyDecksSelection, updateMyDecksBulkBar } from "./my-decks-selection.js?v=__BUILD__";
 import { isDeckTombstoned } from "./tombstones.js?v=__BUILD__";
 
 // ── Empty states ────────────────────────────────────────────────────────────
 export function myDecksEmptyMessage(ctx) {
   if (ctx.search) return `No files or folders match “${ctx.rawSearch || ctx.search}”. Try fewer letters, or another word from the name or its folder.`;
-  if (ctx.totalDecks === 0) return ctx.loading ? "Checking the cloud for your files…" : "No files yet. Use ＋ New file to create your first one.";
-  return "Nothing filed here yet. Use ＋ New file, or drag a file onto a folder.";
+  if (ctx.totalDecks === 0) return ctx.loading ? "Checking the cloud for your files…" : "No files yet. Use ＋ New to make your first file, or Import to bring one in.";
+  if (ctx.scope) return `Nothing in "${ctx.scope}". Choose All folders to see everything.`;
+  return "This folder is empty. Use ＋ New to make a file here, or drag a file onto it.";
 }
 
 export function buildEmptyCard(message) {
@@ -303,10 +304,18 @@ export function paintMyDecks(localDecks, cloudById, { cloudOnly = [], categories
     el.myDecksCount.hidden = false;
   }
   syncMyDecksChrome({ searching: Boolean(search) });
+  // For the stylesheet: which view is on screen, so e.g. the Folder column can
+  // stand down inside Folder view, where every row would say the same thing.
+  if (el.myDecksPanel) {
+    el.myDecksPanel.dataset.view = state.myDecksView;
+    el.myDecksPanel.dataset.searching = search ? "true" : "false";
+  }
   if (search) renderMyDecksSearchResults(entries, matchingFolderNodes(entries, ctx), ctx);
   else if (state.myDecksView === "grid") renderMyDecksGridView(entries, ctx);
   else if (state.myDecksView === "folder") renderMyDecksFolderView(entries, ctx);
   else renderMyDecksTreeView(entries, ctx);
+  // The rows were just rebuilt; put the ticks back on what is still drawn.
+  pruneMyDecksSelection();
   updateMyDecksBulkBar();
 }
 
@@ -332,6 +341,15 @@ export async function renderMyDecksList() {
   let selectedCategory = state.myDecksView === "folder" ? "" : filterValue;
   const inScope = (deck) => !selectedCategory || isCategoryUnder(deck.category, selectedCategory);
 
+  // The whole library, for folder operations (see myDecksLibrary). The
+  // cloud-only half from an earlier read is kept until this one replaces it;
+  // `complete` says whether it can be trusted as all of it.
+  setMyDecksLibrary({
+    local: localDecks,
+    cloudOnly: canCloud ? (myDecksLibrary.cloudOnly || []).filter((deck) => !localCloudIds.has(String(deck.id)) && !isDeckTombstoned(deck.id)) : [],
+    complete: !canCloud
+  });
+
   // Paint on-device decks immediately (tentative Sync column) so the library never
   // waits on the network; the cloud fetch below repaints with real sync state.
   paintMyDecks(localDecks.filter(inScope), null, { categories, scope: selectedCategory, loading: canCloud && navigator.onLine });
@@ -343,6 +361,7 @@ export async function renderMyDecksList() {
     if (seq !== myDecksRenderSeq) return; // a newer render superseded this one
     const cloudById = new Map(cloudDecks.map((d) => [String(d.id), d]));
     const cloudOnly = cloudDecks.filter((deck) => !localCloudIds.has(String(deck.id)) && !isDeckTombstoned(deck.id));
+    setMyDecksLibrary({ local: localDecks, cloudOnly, complete: true });
     categories = categoriesFromDecks([...localDecks, ...cloudOnly], [...webDeckCategories, ...readKnownFolders()]);
     setKnownWebDeckCategories(categoriesFromDecks([...localDecks, ...cloudOnly], webDeckCategories));
     const filterValue2 = populateMyDecksCategoryFilter(categories);
@@ -351,7 +370,7 @@ export async function renderMyDecksList() {
     paintMyDecks(localDecks.filter(inScope2), cloudById, { cloudOnly: cloudOnly.filter(inScope2), categories, scope: selectedCategory, loading: false });
   } catch (error) {
     if (seq !== myDecksRenderSeq) return;
-    console.warn("Could not fetch cloud decks for My Decks", error);
+    console.warn("Could not fetch cloud files for My Files", error);
     // The on-device paint already stands; nothing more to show.
   }
 }

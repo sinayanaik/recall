@@ -375,6 +375,15 @@ for the Canvas one, so the two are never confused.
 A `.recall` file is a zip: "Save as .zip" in the dialog names it `.zip`, with the
 same bytes, and Restore and Import take either.
 
+## My Files
+
+| Say | Meaning | Data | Code |
+|---|---|---|---|
+| **Open** | Load a file into the app. Say "Open", not "Load" | — | `loadDeckEntry` in `src/library/my-decks-actions.js` |
+| **Folder** (column) | Where a file is, shown as `Math › Calculus`; "—" is the top level. Moving is **Move to folder…** in a file's ⋯ (or **Move to…** on the bar of ticked files), never an inline picker. Say "folder", not "category" | the file's `category` string, `/` between levels | `deckFolderCell` in `src/library/deck-rows.js`; `chooseDeckCategory` in `src/ui/pickers.js` |
+| **Recently deleted** | Every file deleted on this device, kept 30 days to **Restore** or **Delete forever**; the toast after a delete offers **Undo**. This device's only: not synced, not in a backup. A restored file is a **new** file (new id, new card ids) in its old folder; links that named the old one still find it | IndexedDB `recall-trash` (one row per deleted file: the whole snapshot, plus its title, folder and `deletedAt`) | `src/library/trash.js` (`trashAndDelete`, `restoreFromTrash`), `src/library/trash-dialog.js` |
+| **Delete folder…** | Asks which: keep the files (they move up a level) or delete them too (to Recently deleted). A ticked folder on the bar's Delete deletes its files, with the count in the confirm | — | `deleteFolder` in `src/library/folder-tree.js`; `chooseAction` in `src/ui/pickers.js` |
+
 ## Where each name lives
 
 **The code still says `deck`, `notebook` and `handwriting`, on purpose.** Those

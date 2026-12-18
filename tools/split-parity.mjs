@@ -370,7 +370,25 @@ const REMOVED = {
     "markdown plus an aggregate over the cards table — to render a title and a " +
     "sync pill, on every My Decks repaint that hits the network. Nothing ever " +
     "read `notes` or the count off it, so leaving it in place would only be a " +
-    "trap for the next caller who reached for the obvious-looking name."
+    "trap for the next caller who reached for the obvious-looking name.",
+  createDeckCategoryControl:
+    "the per-row folder <select> in My Files. It MOVED the file on `change`, " +
+    "so a stray scroll wheel, arrow key or phone tap over a row misfiled it " +
+    "with no confirm. The Folder column is plain text now (deckFolderCell in " +
+    "src/library/deck-rows.js); moving goes through ⋯ → Move to folder…, which " +
+    "asks first.",
+  createDeckExportControl:
+    "the per-row Export dropdown. Its formats moved into the one ⋯ menu every " +
+    "row and tile shares (buildDeckOverflowMenu in src/library/folder-tree.js), " +
+    "so a row carries Open plus ⋯ instead of four controls.",
+  buildDeckRenameButton:
+    "the row's pencil icon — Rename… is in the ⋯ menu now (see above).",
+  buildDeckDeleteButton:
+    "the row's trash icon, one press from every title and the easiest way in " +
+    "the app to delete the wrong file. Delete… is the last, danger-tinted item " +
+    "in ⋯, and it moves the file to Recently deleted (src/library/trash.js).",
+  iconActionButton:
+    "the helper that built the two icons above; nothing else used it."
 };
 
 function walk(dir, out = []) {

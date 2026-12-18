@@ -13,7 +13,9 @@ import { closeWebDeckExportMenus, isAnyWebDeckExportMenuOpen } from "../cloud/we
 import { el } from "../core/dom.js?v=__BUILD__";
 import { closeMainMenu, isMainMenuOpen } from "../editor/toolbars.js?v=__BUILD__";
 import { closeAllDeckTileMenus } from "../library/folder-tree.js?v=__BUILD__";
-import { closeMyDecksMoreMenu } from "../library/my-decks-menu.js?v=__BUILD__";
+import { closeMyDecksMoreMenu, closeMyDecksNewMenu } from "../library/my-decks-menu.js?v=__BUILD__";
+import { clearMyDecksSelection, myDecksHasSelection } from "../library/my-decks-selection.js?v=__BUILD__";
+import { closeTrashDialog, isTrashDialogOpen } from "../library/trash-dialog.js?v=__BUILD__";
 import { cancelFrontFrameCard, isFrameCardOpen } from "../notes/frame-card.js?v=__BUILD__";
 import { dismissInkSheet, isInkSheetOpen } from "../notes/ink-sheet.js?v=__BUILD__";
 import { closeHighlightNoteEditor, isHighlightNoteEditorOpen } from "../notes/highlight-note-editor.js?v=__BUILD__";
@@ -73,6 +75,7 @@ export const OVERLAY_LAYERS = [
   { isOpen: () => isInkRailPopupOpen(), close: () => closeInkRailPopups() },
   { isOpen: () => Boolean(document.querySelector(".qn-cat-menu")), close: () => closeQnCatMenu() },
   { isOpen: () => Boolean(el.myDecksMoreMenu && !el.myDecksMoreMenu.hidden), close: () => closeMyDecksMoreMenu() },
+  { isOpen: () => Boolean(el.myDecksNewMenu && !el.myDecksNewMenu.hidden), close: () => closeMyDecksNewMenu() },
   { isOpen: () => Boolean(el.myDecksBody?.querySelector(".deck-tile-overflow-menu:not([hidden])")), close: () => closeAllDeckTileMenus() },
   { isOpen: () => isAnyWebDeckExportMenuOpen(), close: () => closeWebDeckExportMenus() },
   // ONE export menu, where there were two. #exportMenu and #exportNotesMenu
@@ -117,6 +120,12 @@ export const OVERLAY_LAYERS = [
   // what to do with it.
   { isOpen: () => Boolean(el.confirmModal && !el.confirmModal.hidden), close: () => el.confirmModalCancelBtn?.click() },
   { isOpen: () => Boolean(el.promptModal && !el.promptModal.hidden), close: () => el.promptModalCancelBtn?.click() },
+  // My Files' named-choice question (chooseAction in src/ui/pickers.js) and its
+  // Recently deleted list (src/library/trash-dialog.js). Both are built when
+  // needed, so they are read off the DOM. The confirms the list opens sit over
+  // it, which is why they are tested first, above.
+  { isOpen: () => Boolean(document.querySelector(".action-choice-modal")), close: () => document.querySelector(".action-choice-modal .category-choice-actions button")?.click() },
+  { isOpen: () => isTrashDialogOpen(), close: () => closeTrashDialog() },
   // A section's style popover (src/ui/style-popover.js): over whatever it was
   // opened on — the note window, a panel, the page — so it goes before them.
   { isOpen: () => isSectionStyleOpen(), close: () => closeSectionStyle() },
@@ -157,6 +166,10 @@ export const OVERLAY_LAYERS = [
   { isOpen: () => Boolean(el.stylePanel && !el.stylePanel.hidden), close: () => closeStylePanel() },
   { isOpen: () => Boolean(el.storagePanel && !el.storagePanel.hidden), close: () => closeStoragePanel() },
   { isOpen: () => Boolean(el.bucketPanel && !el.bucketPanel.hidden), close: () => closeBucketPanel() },
+  // With files ticked in My Files, the first press clears the ticks and the
+  // next closes the panel — a press that dropped a long selection together
+  // with the panel would throw away the work of choosing it.
+  { isOpen: () => Boolean(el.myDecksPanel && !el.myDecksPanel.hidden && myDecksHasSelection()), close: () => clearMyDecksSelection() },
   { isOpen: () => Boolean(el.myDecksPanel && !el.myDecksPanel.hidden), close: () => closeMyDecksPanel() },
   { isOpen: () => Boolean(el.importPanel && el.importPanel.classList.contains("is-open")), close: () => closeImportPanel() },
 

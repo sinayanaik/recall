@@ -64,6 +64,8 @@ export const el = {
   myDecksRefreshBtn: document.querySelector("#myDecksRefreshBtn"),
   myDecksNewFolderBtn: document.querySelector("#myDecksNewFolderBtn"),
   myDecksImportBtn: document.querySelector("#myDecksImportBtn"),
+  myDecksNewBtn: document.querySelector("#myDecksNewBtn"),
+  myDecksNewMenu: document.querySelector("#myDecksNewMenu"),
   closeImportBtn: document.querySelector("#closeImportBtn"),
   importPanel: document.querySelector("#importPanel"),
   quickNotesBoardBtn: document.querySelector("#quickNotesBoardBtn"),

@@ -65,6 +65,11 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b7-my-files.css":
+    "My Files (src/library/my-decks-*.js, folder-tree.js, deck-rows.js): the " +
+    "list's column widths, the name and folder cells, selection, quieter folder " +
+    "rows, the ⋯ menu's groups, the New menu, the bulk bar, the choice dialog " +
+    "and Recently deleted (src/library/trash-dialog.js).",
   "b6-heading-ink.css":
     "◐ Cards / Notes / Canvas → Headings → Colour: one colour for all six " +
     "heading levels, words, underline and fold arrow alike, worked out on the " +
