@@ -388,7 +388,13 @@ const REMOVED = {
     "the app to delete the wrong file. Delete… is the last, danger-tinted item " +
     "in ⋯, and it moves the file to Recently deleted (src/library/trash.js).",
   iconActionButton:
-    "the helper that built the two icons above; nothing else used it."
+    "the helper that built the two icons above; nothing else used it.",
+  populateMyDecksCategoryFilter:
+    "filled My Files' \"In folder\" <select>, Grid and Tree view's own answer " +
+    "to \"where am I\" — separate from Folder view's cwd, forgotten on reload, " +
+    "and the reason switching view lost your place and ＋ New put things " +
+    "somewhere other than where the breadcrumb said. There is one location now " +
+    "(state.myDecksCwd), shown by the location bar in every view."
 };
 
 function walk(dir, out = []) {

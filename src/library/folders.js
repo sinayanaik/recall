@@ -202,6 +202,15 @@ export function applyFolderSyncMap(merged) {
   return before.length !== after.length || before.some((path) => !after.includes(path));
 }
 
+// When a folder was made, as epoch ms — 0 when nothing recorded it (folders
+// older than the sync map, or ones that exist only because a file names them).
+// The sync map's `at` is stamped once, when the path first joins the known
+// list, and is the same on every device, so it doubles as the folder's birth.
+export function folderCreatedTime(path) {
+  const entry = readFolderSyncMap()[normalizeDeckCategory(path)];
+  return entry && !entry.deleted ? entry.at : 0;
+}
+
 export function addKnownFolder(path) {
   const normalized = normalizeDeckCategory(path);
   if (normalized === defaultDeckCategory) return;

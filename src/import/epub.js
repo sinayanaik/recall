@@ -17,11 +17,11 @@ import { storageFolderSlug, storageGroupId, storedImageNames, supabaseImagePathF
 import { canReachS3 } from "../cloud/s3-config.js?v=__BUILD__";
 import { canonicalImageParts, storedS3ImageNames } from "../cloud/s3-images.js?v=__BUILD__";
 import { htmlToMarkdown } from "./html-to-markdown.js?v=__BUILD__";
-import { decksUnderFolder } from "../library/folder-tree.js?v=__BUILD__";
+import { decksUnderFolder, revealLocationInTree } from "../library/folder-tree.js?v=__BUILD__";
 import { FOLDER_SEP, addKnownFolder, normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
 import { currentMyDecksFolder } from "../library/my-decks-menu.js?v=__BUILD__";
-import { setMyDecksCwd, setMyDecksView } from "../library/my-decks-prefs.js?v=__BUILD__";
+import { setMyDecksCwd } from "../library/my-decks-prefs.js?v=__BUILD__";
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
 import { enhanceRenderedMarkdown } from "../render/enhance.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../render/preprocess.js?v=__BUILD__";
@@ -1472,8 +1472,11 @@ export async function runEpubImport(zip, pkg, bookTitle, imageEntries, markers, 
     Object.assign(state, savedState);
     persistWorkingDeck();
 
-    setMyDecksView("folder");
+    // Lands where they went, in whichever view you use (the location is shared).
+
     setMyDecksCwd(targetFolder);
+
+    revealLocationInTree();
     // renderMyDecksList, NOT repaintMyDecks: repaint redraws from the cached
     // deck set captured before this import, so the new book folder would render
     // from the known-folder registry alone — visible but claiming "0 decks",

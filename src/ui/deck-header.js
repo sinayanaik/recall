@@ -9,7 +9,7 @@ import { showImportSourceDrawer } from "../import/files.js?v=__BUILD__";
 import { clearImportStaging, setImportAimFolder } from "../import/staging.js?v=__BUILD__";
 import { normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
-import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
+import { renderMyDecksList, restoreMyFilesScrollOnNextPaint } from "../library/my-decks-render.js?v=__BUILD__";
 import { renameDeckInLibrary } from "../library/tombstones.js?v=__BUILD__";
 import { setStatus, showPromptModal, showToast } from "./feedback.js?v=__BUILD__";
 import { lockPageScroll, unlockPageScroll } from "./overlays.js?v=__BUILD__";
@@ -164,6 +164,8 @@ export function openMyDecksPanel() {
   // the user with a stale filter; keep the persisted view/display/cwd.
   state.myDecksSearch = "";
   if (el.myDecksSearch) el.myDecksSearch.value = "";
+  // ...and lands where you left it: same view, same folder, same scroll.
+  restoreMyFilesScrollOnNextPaint();
   renderMyDecksList();
   // Recently deleted keeps a file for 30 days; anything older goes now. Off
   // the paint's path, and a failure only means it goes next time.

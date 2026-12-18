@@ -446,7 +446,8 @@ export const NOT_BACKED_UP_SETTINGS_KEYS = {
   // Where this device was, a moment ago.
   "swipe-notes-current-deck-v1": "The deck open on this device.",
   "recall:deckTab-v1": "Which tab each deck was on, on this device.",
-  flashcards_mydecks_cwd_v1: "The folder My Decks was showing.",
+  flashcards_mydecks_cwd_v1: "The folder My Files was showing.",
+  "recall:myFilesScroll-v1": "How far down each folder in My Files was scrolled, on this device's screen.",
   flashcards_last_import_folder_v1: "The folder the last import went to.",
   "swipe-hint-seen": "Whether this device has seen the swipe hint.",
   // Reading progress and time spent (src/stats/).

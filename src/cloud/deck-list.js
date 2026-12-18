@@ -8,7 +8,6 @@
 
 import { CLOUD_TIMEOUT_MS, abortable, mapWithConcurrency, withTimeout } from "./net.js?v=__BUILD__";
 import { isSignedIn, supabaseClient } from "./supabase-client.js?v=__BUILD__";
-import { el } from "../core/dom.js?v=__BUILD__";
 import { showNotesConflictModal } from "../sync/notes-conflict.js?v=__BUILD__";
 import { tsMs } from "../sync/stats.js?v=__BUILD__";
 
@@ -440,26 +439,4 @@ export function deckSyncStatusCell(deck, cloudById) {
   }
   td.title = title;
   return td;
-}
-
-// Repopulates the category filter from every known category, preserving the
-// current selection when it still exists. Returns the active filter value.
-export function populateMyDecksCategoryFilter(categories) {
-  const filter = el.myDecksCategoryFilter;
-  if (!filter) return "";
-
-  const selected = filter.value || "";
-  filter.innerHTML = "";
-  const allOption = document.createElement("option");
-  allOption.value = "";
-  allOption.textContent = "All folders";
-  filter.appendChild(allOption);
-  categories.forEach((category) => {
-    const option = document.createElement("option");
-    option.value = category;
-    option.textContent = category;
-    filter.appendChild(option);
-  });
-  filter.value = categories.includes(selected) ? selected : "";
-  return filter.value;
 }

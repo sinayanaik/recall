@@ -11,8 +11,15 @@
 //   - A folder's Delete asks which it means: keep the files (they move up a
 //     level, nothing is deleted) or delete them (to Recently deleted).
 //   - Renaming a folder re-paths EVERY file under it, not only the ones the
-//     current view happens to show (the Grid view's "In folder" filter used to
-//     narrow what a rename touched, splitting the folder in two).
+//     current view happens to show (Grid inside a subfolder shows part of it;
+//     the old "In folder" filter used to narrow what a rename touched,
+//     splitting the folder in two).
+//   - One location for every view: Grid, Folder and Tree show the same
+//     folder, the location bar names it (folding a deep middle into …), Tree
+//     opens down to it, ＋ New makes things there, and a reload comes back to
+//     the same view, folder and scroll position.
+//   - Under the recency sorts a folder made just now is first, even empty,
+//     and is lit for a moment; under Name it takes its place by name.
 //   - A rename onto a folder that exists asks before merging; "/" is refused.
 //   - Ticks survive a repaint (the cloud fetch, a sync, the search debounce
 //     used to wipe them).
@@ -242,27 +249,46 @@ try {
   const eig = await byTitle("Eigenvalues");
   check("keeping them moves the files up a level, deleting nothing", eig && eig.category === "Math", JSON.stringify(eig));
 
-  // ── Rename a folder while the Grid filter narrows the view ───────────────
-  await page.evaluate(`async () => {
+  // ── Rename a folder while Grid shows only part of it ─────────────────────
+  // Grid shows the files under the location, so standing in a subfolder is
+  // exactly the narrowed view a rename used to act on alone.
+  const narrowed = await page.evaluate(`async () => {
     const prefs = await import("/src/library/my-decks-prefs.js?v=__BUILD__");
-    prefs.setMyDecksView("grid");
-    const filter = document.getElementById("myDecksCategoryFilter");
-    (await import("/src/library/my-decks-render.js?v=__BUILD__")).renderMyDecksList();
-    await new Promise((r) => setTimeout(r, 300));
-    if (filter) {
-      const option = Array.from(filter.options).find((o) => o.value === "Math/Calculus/Foundations");
-      if (option) { filter.value = option.value; filter.dispatchEvent(new Event("change", { bubbles: true })); }
-    }
+    prefs.setMyDecksView("grid"); prefs.setMyDecksDisplay("list");
+    (await import("/src/library/folder-tree.js?v=__BUILD__")).setMyDecksCwdAndRender("Math/Calculus/Foundations");
     await new Promise((r) => setTimeout(r, 400));
-    (await import("/src/library/folder-tree.js?v=__BUILD__")).renameFolder("Math");
+    const shown = Array.from(document.querySelectorAll("#myDecksBody .my-deck-row .my-deck-name")).map((n) => n.textContent);
+    const crumbs = Array.from(document.querySelectorAll("#myDecksBreadcrumb .breadcrumb-crumb")).map((n) => n.textContent);
+    // Four levels deep: the bar keeps the first and the last two, folding
+    // the rest into a … that opens them. (Only the bar is drawn here; the
+    // location itself is not moved.)
+    const { state } = await import("/src/core/state.js?v=__BUILD__");
+    const ft = await import("/src/library/folder-tree.js?v=__BUILD__");
+    state.myDecksCwd = "A/B/C/D/E";
+    ft.renderMyDecksBreadcrumb();
+    const deepCrumbs = () => Array.from(document.querySelectorAll("#myDecksBreadcrumb .breadcrumb-crumb")).map((n) => n.textContent);
+    const folded = deepCrumbs();
+    document.querySelector("#myDecksBreadcrumb .breadcrumb-more")?.click();
+    const unfolded = deepCrumbs();
+    state.myDecksCwd = "Math/Calculus/Foundations";
+    ft.renderMyDecksBreadcrumb();
+    ft.renameFolder("Math");
+    return { shown, crumbs, folded, unfolded };
   }`);
+  check("Grid in a subfolder shows only the files under it", JSON.stringify(narrowed.shown) === JSON.stringify(["Limits"]), JSON.stringify(narrowed));
+  check("...under a location bar that names every level", JSON.stringify(narrowed.crumbs) === JSON.stringify(["All files", "Math", "Calculus", "Foundations"]), JSON.stringify(narrowed.crumbs));
+  check("a deeper location bar folds its middle into …", JSON.stringify(narrowed.folded) === JSON.stringify(["All files", "A", "…", "D", "E"]), JSON.stringify(narrowed.folded));
+  check("...which opens to show them", JSON.stringify(narrowed.unfolded) === JSON.stringify(["All files", "A", "B", "C", "D", "E"]), JSON.stringify(narrowed.unfolded));
   await answerPrompt("Mathematics");
   await settle(1000);
   const lib = await index();
   const stillMath = lib.filter((e) => e.category === "Math" || e.category.startsWith("Math/"));
   const moved = lib.filter((e) => e.category === "Mathematics" || e.category.startsWith("Mathematics/"));
   check("renaming a folder re-paths every file under it, not only the ones on screen", stillMath.length === 0 && moved.length === 5, JSON.stringify(lib));
-  await page.evaluate(`() => { const f = document.getElementById("myDecksCategoryFilter"); if (f) { f.value = ""; f.dispatchEvent(new Event("change", { bubbles: true })); } }`);
+  const cwdAfter = await page.evaluate(`() => localStorage.getItem("flashcards_mydecks_cwd_v1")`);
+  check("...and the location follows the rename", cwdAfter === "Mathematics/Calculus/Foundations", cwdAfter);
+  await page.evaluate(`async () => (await import("/src/library/folder-tree.js?v=__BUILD__")).setMyDecksCwdAndRender("")`);
+  await settle(300);
 
   // ── Names ────────────────────────────────────────────────────────────────
   await page.evaluate(`async () => { (await import("/src/library/folder-tree.js?v=__BUILD__")).renameFolder("Reading"); }`);
@@ -335,6 +361,114 @@ try {
     return { early, late, left: await trash.trashCount() };
   }`);
   check("nothing is purged before 30 days, and it is after", purge.early === 0 && purge.late === 1 && purge.left === 0, JSON.stringify(purge));
+
+  // ── One location, every view ─────────────────────────────────────────────
+  const views = await page.evaluate(`async () => {
+    const settle = (ms) => new Promise((r) => setTimeout(r, ms));
+    const prefs = await import("/src/library/my-decks-prefs.js?v=__BUILD__");
+    const ft = await import("/src/library/folder-tree.js?v=__BUILD__");
+    prefs.setMyDecksView("folder"); prefs.setMyDecksDisplay("list");
+    ft.setMyDecksCwdAndRender("Mathematics/Calculus");
+    await settle(300);
+    const press = async (view) => { document.querySelector('[data-mydecks-view="' + view + '"]').click(); await settle(350); };
+    const crumb = () => document.querySelector("#myDecksBreadcrumb [aria-current]")?.textContent || "";
+    await press("grid");
+    const grid = { crumb: crumb(), files: Array.from(document.querySelectorAll("#myDecksBody .my-deck-row .my-deck-name")).map((n) => n.textContent),
+      folders: Array.from(document.querySelectorAll("#myDecksBody .deck-folder-nav .deck-folder-name")).map((n) => n.textContent) };
+    await press("tree");
+    const loc = document.querySelector("#myDecksBody tr.deck-folder-row.is-location");
+    const tree = { crumb: crumb(), location: loc?.dataset.folderPath || null,
+      foundationsShown: Boolean(document.querySelector('#myDecksBody tr.deck-folder-row[data-folder-path="Mathematics/Calculus/Foundations"]')) };
+    // The name goes there; the chevron only folds.
+    document.querySelector('#myDecksBody tr.deck-folder-row[data-folder-path="Mathematics/Calculus/Foundations"] .deck-folder-label').click();
+    await settle(300);
+    const afterName = localStorage.getItem("flashcards_mydecks_cwd_v1");
+    document.querySelector('#myDecksBody tr.deck-folder-row[data-folder-path="Reading"] .deck-folder-twisty').click();
+    await settle(300);
+    const afterTwisty = localStorage.getItem("flashcards_mydecks_cwd_v1");
+    const menu = await import("/src/library/my-decks-menu.js?v=__BUILD__");
+    return { grid, tree, afterName, afterTwisty, newGoesTo: menu.currentMyDecksFolder() };
+  }`);
+  check("switching Folder → Grid keeps the location", views.grid.crumb === "Calculus" && JSON.stringify(views.grid.files) === JSON.stringify(["Limits"]), JSON.stringify(views.grid));
+  check("...and Grid lists the location's subfolders first", JSON.stringify(views.grid.folders) === JSON.stringify(["Foundations"]), JSON.stringify(views.grid));
+  check("Grid → Tree keeps it too, opened down to it and marked", views.tree.crumb === "Calculus" && views.tree.location === "Mathematics/Calculus" && views.tree.foundationsShown, JSON.stringify(views.tree));
+  check("in Tree, a folder's name goes there", views.afterName === "Mathematics/Calculus/Foundations", views.afterName);
+  check("...and its chevron only folds", views.afterTwisty === "Mathematics/Calculus/Foundations", views.afterTwisty);
+  check("＋ New makes things where the location bar says, in Tree too", views.newGoesTo === "Mathematics/Calculus/Foundations", views.newGoesTo);
+
+  // ── Made just now: first, even empty ─────────────────────────────────────
+  await page.evaluate(`async () => {
+    const prefs = await import("/src/library/my-decks-prefs.js?v=__BUILD__");
+    prefs.setMyDecksView("folder"); prefs.setMyDecksDisplay("list"); prefs.setMyDecksSort("recent");
+    const ft = await import("/src/library/folder-tree.js?v=__BUILD__");
+    ft.setMyDecksCwdAndRender("");
+    await new Promise((r) => setTimeout(r, 200));
+    ft.createFolder("");
+  }`);
+  await answerPrompt("Zeta");
+  await settle(500);
+  const fresh = await page.evaluate(`async () => {
+    const names = () => Array.from(document.querySelectorAll("#myDecksBody .deck-folder-nav .deck-folder-name")).map((n) => n.textContent);
+    const first = names();
+    const lit = document.querySelector('#myDecksBody tr.deck-folder-row[data-folder-path="Zeta"]')?.classList.contains("is-new") || false;
+    const prefs = await import("/src/library/my-decks-prefs.js?v=__BUILD__");
+    prefs.setMyDecksView("grid");
+    (await import("/src/library/my-decks-render.js?v=__BUILD__")).repaintMyDecks();
+    await new Promise((r) => setTimeout(r, 200));
+    const grid = names();
+    prefs.setMyDecksView("folder"); prefs.setMyDecksSort("title-asc");
+    (await import("/src/library/my-decks-render.js?v=__BUILD__")).repaintMyDecks();
+    await new Promise((r) => setTimeout(r, 200));
+    const byName = names();
+    prefs.setMyDecksSort("recent");
+    return { first, lit, grid, byName };
+  }`);
+  check("a folder made just now is the first folder, though empty", fresh.first[0] === "Zeta", JSON.stringify(fresh));
+  check("...lit for a moment so the eye finds it", fresh.lit, JSON.stringify(fresh));
+  check("...first in Grid's folders too", fresh.grid[0] === "Zeta", JSON.stringify(fresh));
+  check("...and in its place by name under the Name sort", fresh.byName.at(-1) === "Zeta", JSON.stringify(fresh));
+
+  // ── Where you were, after a reload ───────────────────────────────────────
+  const seededTop = await page.evaluate(`async () => {
+    const lib = await import("/src/library/local-library.js?v=__BUILD__");
+    const now = Date.now();
+    const extra = Array.from({ length: 40 }, (_, i) => ({
+      id: "ld_x" + i, title: "Extra " + String(i).padStart(2, "0"), category: "Mathematics", cardCount: 1, hasNotes: false,
+      updatedAt: new Date(now - 3600000 - i * 1000).toISOString(), createdAt: new Date(now - 3600000).toISOString(),
+      accessedAt: new Date(now - 3600000 - i * 1000).toISOString(), lastSyncedAt: null, deckId: null, linkIds: ["ld_x" + i]
+    }));
+    lib.writeLocalDeckIndex([...lib.readLocalDeckIndex(), ...extra]);
+    const prefs = await import("/src/library/my-decks-prefs.js?v=__BUILD__");
+    prefs.setMyDecksView("grid"); prefs.setMyDecksDisplay("list");
+    (await import("/src/library/folder-tree.js?v=__BUILD__")).setMyDecksCwdAndRender("Mathematics");
+    (await import("/src/library/my-decks-render.js?v=__BUILD__")).renderMyDecksList();
+    await new Promise((r) => setTimeout(r, 600));
+    const host = document.getElementById("myDecksTableWrap");
+    host.scrollTop = 600;
+    await new Promise((r) => setTimeout(r, 500));
+    return host.scrollTop;
+  }`);
+  check("(the library is long enough to scroll)", seededTop === 600, String(seededTop));
+  await page.goto(`${server.base}/index.html`);
+  await settle(1500);
+  const returned = await page.evaluate(`async () => {
+    const imp = (p) => import(p + "?v=__BUILD__");
+    for (let i = 0; i < 80 && document.getElementById("setupOverlay")?.hidden !== false; i += 1) await new Promise((r) => setTimeout(r, 50));
+    (await imp("/src/ui/boot-screens.js")).showAuthenticatedUI();
+    (await imp("/src/boot.js")).initAppForUser();
+    await new Promise((r) => setTimeout(r, 500));
+    (await imp("/src/ui/deck-header.js")).openMyDecksPanel();
+    await new Promise((r) => setTimeout(r, 600));
+    return {
+      view: document.querySelector('[data-mydecks-view][aria-pressed="true"]')?.dataset.mydecksView,
+      crumb: document.querySelector("#myDecksBreadcrumb [aria-current]")?.textContent || "",
+      top: document.getElementById("myDecksTableWrap").scrollTop
+    };
+  }`);
+  check("after a reload My Files opens in the same view, in the same folder", returned.view === "grid" && returned.crumb === "Mathematics", JSON.stringify(returned));
+  check("...scrolled to where it was", Math.abs(returned.top - 600) <= 2, JSON.stringify(returned));
+  await page.evaluate(`async () => (await import("/src/library/folder-tree.js?v=__BUILD__")).setMyDecksCwdAndRender("")`);
+  check("there is no separate In folder picker", await page.evaluate(`() => !document.getElementById("myDecksCategoryFilter")`));
 
   // ── One press opens ──────────────────────────────────────────────────────
   const opened = await page.evaluate(`async () => {
