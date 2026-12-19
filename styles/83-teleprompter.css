@@ -456,6 +456,12 @@
   font-size: 0.8rem;
 }
 
+/* The usual seconds as buttons, and the box for any other after them, pushed
+   to the end of the line (or onto the next one, on a narrow phone). */
+.tp-preset-row .tp-entry {
+  margin-left: auto;
+}
+
 .tp-choice[aria-pressed="true"] {
   border-color: var(--accent);
   background: var(--accent);

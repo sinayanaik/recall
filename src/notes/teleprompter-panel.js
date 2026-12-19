@@ -43,7 +43,19 @@ export const TELEPROMPTER_RANGES = {
   width: { label: "Width", min: 40, max: 100, step: 5, floor: 10, ceiling: 100, decimals: 0, unit: "%", less: "Narrower", more: "Wider" },
   bandPos: { label: "Height", min: 15, max: 60, step: 1, floor: 0, ceiling: 100, decimals: 0, unit: "%", less: "Higher", more: "Lower" },
   bandSize: { label: "Size", min: 1, max: 6, step: 0.5, floor: 0.5, ceiling: 20, decimals: 1, unit: "lines", less: "Thinner", more: "Thicker" },
-  dim: { label: "Dim", min: 0, max: 80, step: 5, floor: 0, ceiling: 100, decimals: 0, unit: "%", less: "Less", more: "More" }
+  dim: { label: "Dim", min: 0, max: 80, step: 5, floor: 0, ceiling: 100, decimals: 0, unit: "%", less: "Less", more: "More" },
+  // The two waits. No slider: a row of the usual choices, and a box beside
+  // them for any other number of seconds (tpPresetRow).
+  countdown: { label: "Countdown", min: 0, max: 10, step: 1, floor: 0, ceiling: 60, decimals: 1, unit: "s", less: "Shorter", more: "Longer" },
+  autoResume: { label: "Carry on by itself", min: 0, max: 30, step: 1, floor: 0, ceiling: 300, decimals: 1, unit: "s", less: "Sooner", more: "Later" },
+  // How far back it goes before it carries on, so the reader picks up the
+  // sentence they were in rather than the word they stopped on.
+  rewind: { label: "Back up", min: 0, max: 5, step: 1, floor: 0, ceiling: 50, decimals: 0, unit: "lines", less: "Fewer", more: "More" },
+  // What one press moves: − / + and Shift+↑ ↓ for the speed, A− / A+ and the
+  // + − keys for the type, ← → for the lines.
+  speedStep: { label: "Speed step", min: 5, max: 50, step: 5, floor: 1, ceiling: 500, decimals: 0, unit: "wpm", less: "Smaller", more: "Bigger" },
+  sizeStep: { label: "Size step", min: 0.5, max: 8, step: 0.5, floor: 0.5, ceiling: 40, decimals: 1, unit: "px", less: "Smaller", more: "Bigger" },
+  lineStep: { label: "← → jump", min: 1, max: 10, step: 1, floor: 1, ceiling: 50, decimals: 0, unit: "lines", less: "Fewer", more: "More" }
 };
 
 export const TELEPROMPTER_FONTS = [
@@ -53,9 +65,18 @@ export const TELEPROMPTER_FONTS = [
   ["mono", "Mono"]
 ];
 
-export const TELEPROMPTER_COUNTDOWNS = [0, 3, 5];
+// The usual waits, as buttons beside the box that takes any other.
+export const TELEPROMPTER_COUNTDOWNS = [0, 3, 5, 10];
 
-export const TELEPROMPTER_AUTO_RESUMES = [0, 3, 5, 10];
+export const TELEPROMPTER_AUTO_RESUMES = [0, 3, 5, 10, 30];
+
+// Which pauses it carries on from by itself: only a touch on the text, or ❚❚
+// and Space as well. Never from another tab or the app in the background,
+// where nobody is looking.
+export const TELEPROMPTER_RESUME_AFTER = [
+  ["touch", "After touching the text"],
+  ["any", "After any pause"]
+];
 
 // Who moves the text: the teleprompter, at the speed set, or the reader, with
 // the band, the dimming and the type all kept — a reading band to scroll under.
@@ -145,6 +166,23 @@ function tpChoiceRow(key, label, choices) {
   return row;
 }
 
+// The usual values as buttons, and a box for any other: a typed 7 lights no
+// button, and the box says 7.
+function tpPresetRow(key, presets) {
+  const range = TELEPROMPTER_RANGES[key];
+  const row = tpNode("div", "tp-row tp-choice-row tp-preset-row");
+  const group = tpNode("div", "tp-choices", { role: "group", "aria-label": range.label });
+  presets.forEach((value) => {
+    group.append(tpNode("button", "tp-btn tp-choice", {
+      type: "button", "data-tp-choice": key, "data-tp-choice-value": String(value), "aria-pressed": "false",
+      text: value ? `${value} ${range.unit}` : "Off"
+    }));
+  });
+  group.append(tpRangeEntry(key, range));
+  row.append(tpNode("span", "tp-row-label", { text: range.label }), group);
+  return row;
+}
+
 function tpSwitchRow(key, label, hint) {
   const button = tpNode("button", "tp-btn tp-switch-row", { type: "button", "data-tp-switch": key, "aria-pressed": "false" });
   const text = tpNode("span", "tp-switch-text", { text: label });
@@ -180,10 +218,13 @@ function buildTeleprompterSheet(kind) {
     tpSection("Reading band", tpRangeRow("bandPos"), tpRangeRow("bandSize"), tpRangeRow("dim"),
       tpSwitchRow("band", "Show the band", "A soft bar across the line to read")),
     tpSection("While it runs",
-      tpChoiceRow("countdown", "Countdown", TELEPROMPTER_COUNTDOWNS.map((n) => [n, n ? `${n} s` : "Off"])),
-      tpChoiceRow("autoResume", "Carry on by itself", TELEPROMPTER_AUTO_RESUMES.map((n) => [n, n ? `${n} s` : "Off"])),
+      tpPresetRow("countdown", TELEPROMPTER_COUNTDOWNS),
+      tpPresetRow("autoResume", TELEPROMPTER_AUTO_RESUMES),
+      tpChoiceRow("resumeAfter", "Carry on", TELEPROMPTER_RESUME_AFTER),
+      tpRangeRow("rewind"),
       tpSwitchRow("focus", "Hide the header", "Focus mode while it runs"),
       tpSwitchRow("wake", "Keep the screen on", "So a phone does not dim mid-paragraph")),
+    tpSection("Steps", tpRangeRow("speedStep"), ...(kind === "pdf" ? [] : [tpRangeRow("sizeStep")]), tpRangeRow("lineStep")),
     tpNode("button", "tp-btn tp-reset", { type: "button", "data-tp-action": "reset", text: "Reset to defaults" })
   );
   sheetNode.append(head, body);
@@ -332,7 +373,10 @@ function onPanelClick(event) {
     // past either end of the slider.
     const box = teleprompterPanel.sheet.querySelector(`[data-tp-number="${key}"]`);
     const current = Number(box?.dataset.tpShown);
-    const next = Math.min(range.ceiling, Math.max(range.floor, current + Number(step.dataset.tpDir) * range.step));
+    // The speed and the size go by the reader's own step, as the bar does.
+    const own = teleprompterPanel.lastModel?.settings?.[{ wpm: "speedStep", fontSize: "sizeStep" }[key]];
+    const by = Number(own) > 0 ? Number(own) : range.step;
+    const next = Math.min(range.ceiling, Math.max(range.floor, current + Number(step.dataset.tpDir) * by));
     teleprompterPanel.handlers.setting(key, Math.round(next * 100) / 100, { commit: true });
     return;
   }
