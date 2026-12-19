@@ -48,7 +48,7 @@ import { htmlToMarkdown } from "./import/html-to-markdown.js?v=__BUILD__";
 import { headingNumbersOn, stripTypedHeadingNumbersFromMarkdown } from "./notes/heading-numbers.js?v=__BUILD__";
 import { clearImportStaging, commitStagedImport, importAimFolder, importDestinationFolder, importStaging, renderImportReview, toggleWebPageClutter } from "./import/staging.js?v=__BUILD__";
 import { fetchUrl } from "./import/url.js?v=__BUILD__";
-import { closeAllDeckTileMenus, createFolder, setAllFoldersExpanded } from "./library/folder-tree.js?v=__BUILD__";
+import { closeAllDeckTileMenus, createFolder, revealLocationInTree, setAllFoldersExpanded } from "./library/folder-tree.js?v=__BUILD__";
 import { normalizeDeckCategory, setKnownFoldersChangedHook } from "./library/folders.js?v=__BUILD__";
 import { READING_PLACE_META_KEYS, flushIndexBatch, lastAdoptedMetaChanges, readLocalDeckIndex, reconcileOpenDeckWithStore, setDeckContentSavedHook, setDeckOpenedHook, setDeckReloadedInPlaceHook } from "./library/local-library.js?v=__BUILD__";
 import { checkDeckFreshness, startRealtimeSync, stopRealtimeSync } from "./sync/live-sync.js?v=__BUILD__";
@@ -56,7 +56,7 @@ import { categorizeSelectedMyDecks, deleteSelectedMyDecks, loadDeckEntry, loadSe
 import { hydrateMyDecksIcons } from "./library/my-decks-icons.js?v=__BUILD__";
 import { closeMyDecksMoreMenu, closeMyDecksNewMenu, currentMyDecksFolder, myDecksSearchTimer, setMyDecksSearchTimer, toggleMyDecksMoreMenu, toggleMyDecksNewMenu } from "./library/my-decks-menu.js?v=__BUILD__";
 import { setMyDecksDisplay, setMyDecksSort, setMyDecksView } from "./library/my-decks-prefs.js?v=__BUILD__";
-import { myDecksSearchTop, renderMyDecksList, repaintMyDecks } from "./library/my-decks-render.js?v=__BUILD__";
+import { myDecksSearchTop, renderMyDecksList, repaintMyDecks, restoreMyFilesScrollOnNextPaint } from "./library/my-decks-render.js?v=__BUILD__";
 import { FOLDERS_SYNCED_EVENT, pushFoldersSoon } from "./cloud/folder-sync.js?v=__BUILD__";
 import { clearMyDecksSelection, selectAllShownMyDecks, selectedMyDecks, selectedMyFolders, updateMyDecksBulkBar } from "./library/my-decks-selection.js?v=__BUILD__";
 import { openTrashDialog } from "./library/trash-dialog.js?v=__BUILD__";
@@ -2493,6 +2493,9 @@ el.myDecksViewSwitch?.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-mydecks-view]");
   if (!btn) return;
   setMyDecksView(btn.dataset.mydecksView);
+  // Same place, other view: Tree opens the folders down to it.
+  if (btn.dataset.mydecksView === "tree") revealLocationInTree();
+  restoreMyFilesScrollOnNextPaint();
   repaintMyDecks();
 });
 
@@ -2552,7 +2555,6 @@ el.editDeckTitleBtn.addEventListener("click", editCurrentDeckTitle);
 el.editDeckCategoryBtn?.addEventListener("click", editCurrentDeckCategory);
 
 // ── My Decks: selection, bulk actions, category filter, export-all ─────────
-el.myDecksCategoryFilter?.addEventListener("change", () => renderMyDecksList());
 
 // Sort order — pure presentation, repaint from cache.
 el.myDecksSort?.addEventListener("change", () => {

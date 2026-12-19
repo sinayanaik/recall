@@ -83,7 +83,9 @@ const FEATURES = [
   ["Web pictures downloaded into a backup", "src/backup/backup.js", ["Download pictures from other websites too", "wsrv.nl"]],
   ["Web pictures saved into a file", "src/images/keep-web-images.js", ["Save web pictures into this file"]],
   ["Recently deleted and Undo", "src/library/trash.js", ["Recently deleted", "Undo", "30 days", "Delete forever"]],
-  ["One choice when a folder is deleted", "src/library/folder-tree.js", ["Delete folder…", "keep its files"]]
+  ["One choice when a folder is deleted", "src/library/folder-tree.js", ["Delete folder…", "keep its files"]],
+  ["One location for every view of My Files", "src/library/folder-tree.js", ["location bar", "Folders here", "press a folder's name in Tree to go there", "same view, folder and scroll position"]],
+  ["Just made comes first, even empty", "src/library/folders.js", ["you just made comes first, even empty"]]
 ];
 
 // Words that described something the app no longer does.
@@ -92,12 +94,13 @@ const RETIRED = [
   ["up to the page's right edge, then taller", "a Canvas Block grows to the reading width, not the page's edge (d81b270)"],
   ["Export → Share (.recall — everything)", "the menu item is Back up or share now"],
   ["category editor", "the per-row folder <select> is gone — Move to folder… in ⋯ (my-files polish)"],
-  ["bulk Load", "Load is Open everywhere in My Files"]
+  ["bulk Load", "Load is Open everywhere in My Files"],
+  ["In folder", "Grid's folder filter is gone — Grid shows the location (my-files round 2)"]
 ];
 
 // [file text, file name, phrases it must hold]
 const OWNED = [
-  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js"]],
+  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js", "Location", "recall:myFilesScroll-v1"]],
   [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage"]]
 ];
 

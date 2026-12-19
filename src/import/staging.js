@@ -17,7 +17,8 @@ import { analyzeMarkdownImport, importContentModesFor, resolveIncomingDeck, snap
 import { titleFromImportHint } from "./parse-cards.js?v=__BUILD__";
 import { addKnownFolder, normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
-import { setMyDecksCwd, setMyDecksView } from "../library/my-decks-prefs.js?v=__BUILD__";
+import { setMyDecksCwd } from "../library/my-decks-prefs.js?v=__BUILD__";
+import { revealLocationInTree } from "../library/folder-tree.js?v=__BUILD__";
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
 import { enhanceRenderedMarkdown } from "../render/enhance.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../render/preprocess.js?v=__BUILD__";
@@ -665,8 +666,9 @@ export async function commitSeparateDecks() {
 
   // You cannot "open" twelve decks, so the batch lands you in the library
   // looking at where they went.
-  setMyDecksView("folder");
+  // Lands where they went, in whichever view you use (the location is shared).
   setMyDecksCwd(landingFolder);
+  revealLocationInTree();
   if (el.myDecksPanel && !el.myDecksPanel.hidden) renderMyDecksList();
   else openMyDecksPanel();
 

@@ -15,12 +15,12 @@ import { state } from "../core/state.js?v=__BUILD__";
 import { buildFolderTree } from "./categories.js?v=__BUILD__";
 import { appendMarkedTitle, buildCloudDeckRow, buildDeckLoadButton, buildLocalDeckRow, deleteDeckEntry } from "./deck-rows.js?v=__BUILD__";
 import { openFolderAsDeck } from "./folder-deck.js?v=__BUILD__";
-import { FOLDER_SEP, addKnownFolder, folderSegments, forgetFolderTree, isCategoryUnder, normalizeDeckCategory, readExpandedFolders, readKnownFolders, rewriteCategoryPrefix, writeExpandedFolders, writeKnownFolders } from "./folders.js?v=__BUILD__";
+import { FOLDER_SEP, addKnownFolder, folderCreatedTime, folderSegments, forgetFolderTree, isCategoryUnder, normalizeDeckCategory, readExpandedFolders, readKnownFolders, rewriteCategoryPrefix, writeExpandedFolders, writeKnownFolders } from "./folders.js?v=__BUILD__";
 import { listLocalDecks } from "./local-library.js?v=__BUILD__";
 import { deckCardInfo, deckSelOf, loadDeckEntry } from "./my-decks-actions.js?v=__BUILD__";
 import { mdIcon } from "./my-decks-icons.js?v=__BUILD__";
-import { setMyDecksCwd, setMyDecksView } from "./my-decks-prefs.js?v=__BUILD__";
-import { renderMyDecksList, repaintMyDecks } from "./my-decks-render.js?v=__BUILD__";
+import { setMyDecksCwd } from "./my-decks-prefs.js?v=__BUILD__";
+import { flashMyFilesItem, renderMyDecksList, repaintMyDecks } from "./my-decks-render.js?v=__BUILD__";
 import { createDeckSelectControl, createFolderSelectControl, isFileSelected, pruneMyDecksSelection, renameMyDeck, setFileSelected, setMyDeckCategory, updateMyDecksBulkBar } from "./my-decks-selection.js?v=__BUILD__";
 import { isDeckTombstoned } from "./tombstones.js?v=__BUILD__";
 import { showConfirmModal, showPromptModal, showToast } from "../ui/feedback.js?v=__BUILD__";
@@ -230,6 +230,14 @@ export function myDecksSortComparator(sort) {
   }
 }
 
+// The newest file made in a folder, at any depth.
+function folderNewestCreated(node) {
+  let max = 0;
+  node.decks.forEach((entry) => { max = Math.max(max, deckCreatedTime(entry)); });
+  node.children.forEach((child) => { max = Math.max(max, folderNewestCreated(child)); });
+  return max;
+}
+
 export function sortedFolderChildren(node) {
   const children = Array.from(node.children.values());
   const sort = state.myDecksSort;
@@ -239,9 +247,15 @@ export function sortedFolderChildren(node) {
   } else if (sort === "size-desc") {
     children.sort((a, b) => folderTotalDeckCount(b) - folderTotalDeckCount(a) || byName(a, b));
   } else {
-    // recent / updated / created all fall back to the same recency proxy —
-    // a folder has no single "updated at" of its own beyond what its decks did.
-    children.sort((a, b) => folderMostRecentAccess(b) - folderMostRecentAccess(a) || byName(a, b));
+    // The recency sorts count the folder's own birth as well as what its
+    // files did: a folder made a minute ago is recent even while it is empty.
+    // Ranked by its files alone it scored 0 and sank to the bottom — the folder
+    // you just made was the one you had to scroll to find.
+    const key = sort === "created-desc"
+      ? (child) => Math.max(folderCreatedTime(child.path), folderNewestCreated(child))
+      : (child) => Math.max(folderCreatedTime(child.path), folderMostRecentAccess(child));
+    const keys = new Map(children.map((child) => [child, key(child)]));
+    children.sort((a, b) => keys.get(b) - keys.get(a) || byName(a, b));
   }
   return children;
 }
@@ -334,6 +348,12 @@ export function createFolder(parentPath = "") {
     }
     addKnownFolder(path);
     if (parentPath) { const ex = readExpandedFolders(); ex.add(normalizeDeckCategory(parentPath)); writeExpandedFolders(ex); }
+    // Made from a folder's ⋯ somewhere else? Go to where it was made, so it is
+    // on screen — Grid and Folder view draw the location's subfolders only.
+    // (Tree draws every folder; the parent was just opened above.)
+    const parent = parentPath ? normalizeDeckCategory(parentPath) : "";
+    if (state.myDecksView !== "tree" && parent !== (state.myDecksCwd || "")) setMyDecksCwd(parent);
+    flashMyFilesItem({ folder: path });
     showToast(`Folder "${path}" created`);
     renderMyDecksList();
   }, { placeholder: "New folder" });
@@ -495,7 +515,14 @@ export function buildFolderRow(node, depth, isCollapsed) {
   label.className = "deck-folder-label";
   label.innerHTML = `<span class="deck-folder-icon">${mdIcon("folderFilled")}</span><span class="deck-folder-name"></span>`;
   label.querySelector(".deck-folder-name").textContent = node.name;
-  label.addEventListener("click", () => toggleFolderCollapsed(node.path));
+  // The name goes there — it becomes the location, the place ＋ New puts
+  // things and Grid and Folder view open on — and opens it. The chevron beside
+  // it is the fold; pressing the name of where you already are folds it too.
+  label.title = `Go to ${node.name}`;
+  label.addEventListener("click", () => {
+    if ((state.myDecksCwd || "") === node.path) toggleFolderCollapsed(node.path);
+    else setMyDecksCwdAndRender(node.path);
+  });
 
   const total = folderTotalDeckCount(node);
   const count = document.createElement("span");
@@ -590,20 +617,46 @@ export function renderFolderChildren(tbody, node, depth, ctx) {
 // category paths plus any empty "known" folders) with their decks nested
 // beneath, and Uncategorized decks loose at the root. `cloudById` (a Map, or
 // null before/without a cloud fetch) drives the per-deck Sync column.
-// ── Folder-view navigation helpers ─────────────────────────────────────────
+// ── Moving the location ─────────────────────────────────────────────────────
 //
-// Opening a folder from search results is a request to see the folder, so it
-// ends the search and lands in Folder view (Grid and Tree have no "inside a
-// folder" to land in) — otherwise the repaint would just draw the same
-// results again and the click would look dead.
+// The one way to go somewhere in My Files, in any view. Every view has an
+// "inside a folder" now (the location bar), so going to a folder keeps the view
+// you are in. Opening a folder from search results is a request to see the
+// folder, so it ends the search — otherwise the repaint would just draw the
+// same results again and the click would look dead.
 export function setMyDecksCwdAndRender(path) {
   if (String(state.myDecksSearch || "").trim()) {
     state.myDecksSearch = "";
     if (el.myDecksSearch) el.myDecksSearch.value = "";
-    if (state.myDecksView !== "folder") setMyDecksView("folder");
   }
   setMyDecksCwd(path);
+  revealLocationInTree();
   repaintMyDecks();
+}
+
+// "Show" on a toast after a move or a restore: go to the folder it is in now
+// and point at it there.
+export function goToAndShow(folderPath, target) {
+  const path = normalizeDeckCategory(folderPath) === defaultDeckCategory ? "" : normalizeDeckCategory(folderPath);
+  flashMyFilesItem(target);
+  setMyDecksCwdAndRender(path);
+}
+
+// Tree view: open every folder on the way to the location, and the location
+// itself, so the row the location bar names is on screen. Written to the
+// expanded set (not forced at paint), so folding one again afterwards sticks.
+export function revealLocationInTree() {
+  const segs = folderSegments(state.myDecksCwd || "");
+  if (!segs.length) return;
+  const expanded = readExpandedFolders();
+  let acc = "";
+  let changed = false;
+  segs.forEach((seg) => {
+    acc = acc ? acc + FOLDER_SEP + seg : seg;
+    const key = normalizeDeckCategory(acc);
+    if (!expanded.has(key)) { expanded.add(key); changed = true; }
+  });
+  if (changed) writeExpandedFolders(expanded);
 }
 
 // Walks the built tree to the node for `path` (root when ""), or null if the path
@@ -618,33 +671,96 @@ export function findTreeNode(tree, path) {
   return node;
 }
 
-export function renderMyDecksBreadcrumb() {
+// The location bar: where you are, in every view. "↑" goes up a level; each
+// crumb goes straight there and takes a dropped file or folder. Deep paths
+// fold their middle levels into "…" (one press shows them all), so the folder
+// you are in is never the part that scrolls out of sight. While searching it
+// says the search covers every folder, with the way back to where you were.
+let breadcrumbExpanded = false;
+let breadcrumbExpandedFor = null;
+
+export function renderMyDecksBreadcrumb({ searching = false } = {}) {
   const nav = el.myDecksBreadcrumb;
   if (!nav) return;
   nav.innerHTML = "";
-  const cwd = state.myDecksCwd;
+  const cwd = state.myDecksCwd || "";
+  const segs = folderSegments(cwd);
+  if (breadcrumbExpandedFor !== cwd) { breadcrumbExpanded = false; breadcrumbExpandedFor = cwd; }
+
+  if (searching) {
+    const note = document.createElement("span");
+    note.className = "breadcrumb-search-note";
+    note.textContent = "Searching all folders";
+    const back = document.createElement("button");
+    back.type = "button";
+    back.className = "breadcrumb-crumb breadcrumb-back";
+    back.innerHTML = mdIcon(cwd ? "folder" : "home");
+    back.append(cwd ? `Back to ${segs[segs.length - 1]}` : "Back to All files");
+    back.title = "Clear the search";
+    back.addEventListener("click", () => setMyDecksCwdAndRender(cwd));
+    nav.append(note, back);
+    return;
+  }
+
+  const up = document.createElement("button");
+  up.type = "button";
+  up.className = "breadcrumb-up";
+  up.innerHTML = mdIcon("chevron");
+  up.disabled = !cwd;
+  up.title = cwd ? "Up one level" : "This is the top level";
+  up.setAttribute("aria-label", "Up one level");
+  up.addEventListener("click", () => { if (cwd) setMyDecksCwdAndRender(segs.slice(0, -1).join(FOLDER_SEP)); });
+  // ↑ stays put; only the trail of crumbs scrolls sideways, so a deep path on
+  // a phone cannot push the way up off the screen.
+  const trail = document.createElement("span");
+  trail.className = "breadcrumb-trail";
+  nav.append(up, trail);
+
   const mk = (label, path, isCurrent, icon) => {
     const b = document.createElement("button");
     b.type = "button";
     b.className = "breadcrumb-crumb";
     if (icon) b.innerHTML = mdIcon(icon);
     b.append(label);
-    if (isCurrent) b.setAttribute("aria-current", "true");
+    if (isCurrent) b.setAttribute("aria-current", "location");
+    b.title = isCurrent ? "You are here" : `Go to ${path || "All files"}`;
     b.addEventListener("click", () => setMyDecksCwdAndRender(path));
-    attachFolderDropTarget(b, path); // drop a deck/folder on a crumb to move it here
+    attachFolderDropTarget(b, path); // drop a file or folder on a crumb to move it here
     return b;
   };
-  nav.appendChild(mk("All files", "", cwd === "", "home"));
+  const sep = () => {
+    const span = document.createElement("span");
+    span.className = "breadcrumb-sep";
+    span.textContent = "›";
+    span.setAttribute("aria-hidden", "true");
+    return span;
+  };
+  trail.appendChild(mk("All files", "", cwd === "", "home"));
+  // All files › first › … › parent › here, past three levels deep.
+  const fold = segs.length > 3 && !breadcrumbExpanded;
   let acc = "";
-  const segs = folderSegments(cwd);
   segs.forEach((seg, i) => {
     acc = acc ? acc + FOLDER_SEP + seg : seg;
-    const sep = document.createElement("span");
-    sep.className = "breadcrumb-sep";
-    sep.textContent = "›";
-    nav.appendChild(sep);
-    nav.appendChild(mk(seg, acc, i === segs.length - 1));
+    if (fold && i > 0 && i < segs.length - 2) {
+      if (i === 1) {
+        trail.appendChild(sep());
+        const more = document.createElement("button");
+        more.type = "button";
+        more.className = "breadcrumb-crumb breadcrumb-more";
+        more.textContent = "…";
+        const hidden = segs.slice(1, segs.length - 2);
+        more.title = `Show ${hidden.join(" › ")}`;
+        more.setAttribute("aria-label", `Show the ${hidden.length} folder${hidden.length === 1 ? "" : "s"} in between`);
+        more.addEventListener("click", () => { breadcrumbExpanded = true; renderMyDecksBreadcrumb(); });
+        trail.appendChild(more);
+      }
+      return;
+    }
+    trail.appendChild(sep());
+    trail.appendChild(mk(seg, acc, i === segs.length - 1));
   });
+  // The deepest crumb in view, whatever the width.
+  trail.scrollLeft = trail.scrollWidth;
 }
 
 // ── Folder + deck cluster builders (shared by tiles and folder-nav rows) ────
@@ -777,7 +893,9 @@ export async function moveFolderViaMenu(path) {
   if (!(await confirmMergeIfExists(nextPath, "Moving it"))) return;
   try {
     await moveFolder(from, parentPath);
-    showToast(`Moved "${leaf}" to ${parentPath || "the top level"}`);
+    showToast(`Moved "${leaf}" to ${parentPath || "the top level"}`, "success", {
+      action: { label: "Show", onClick: () => goToAndShow(parentPath, { folder: nextPath }) }, sticky: false
+    });
     renderMyDecksList();
   } catch (error) {
     console.error("Folder move failed", error);
@@ -1079,7 +1197,9 @@ export async function moveDeckViaMenu(deck, kind) {
   try {
     await setMyDeckCategory(sel, category);
     const where = normalizeDeckCategory(category) === defaultDeckCategory ? "the top level" : `"${normalizeDeckCategory(category)}"`;
-    showToast(`Moved to ${where}`);
+    showToast(`Moved to ${where}`, "success", sel.localId
+      ? { action: { label: "Show", onClick: () => goToAndShow(category, { localId: sel.localId }) }, sticky: false }
+      : {});
     renderMyDecksList();
   } catch (error) {
     console.error("Move via menu failed", error);

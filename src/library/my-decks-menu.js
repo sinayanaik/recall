@@ -72,11 +72,10 @@ export function paintBackupStatusRow() {
     : describeLastBackup(record);
 }
 
-// The folder new decks/folders are created under: the cwd in Folder view, else the
-// scope-filter value (root when neither is set).
+// Where you are — the one location every view shares (the location bar), and
+// so where New file, New folder and Import put things.
 export function currentMyDecksFolder() {
-  if (state.myDecksView === "folder") return state.myDecksCwd || "";
-  return el.myDecksCategoryFilter?.value || "";
+  return state.myDecksCwd || "";
 }
 
 // Title search (debounced) — filters the cached set, no refetch.

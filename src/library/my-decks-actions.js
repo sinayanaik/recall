@@ -3,10 +3,10 @@
 import { loadWebDeck, touchLocalDeckAccess } from "../cloud/web-decks.js?v=__BUILD__";
 import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
 import { openSelectionAsOneDeck } from "./folder-deck.js?v=__BUILD__";
-import { decksUnderFolder } from "./folder-tree.js?v=__BUILD__";
+import { decksUnderFolder, goToAndShow } from "./folder-tree.js?v=__BUILD__";
 import { forgetFolderTree, normalizeDeckCategory } from "./folders.js?v=__BUILD__";
 import { loadDeckFromLibrary } from "./local-library.js?v=__BUILD__";
-import { renderMyDecksList } from "./my-decks-render.js?v=__BUILD__";
+import { flashMyFilesItem, renderMyDecksList } from "./my-decks-render.js?v=__BUILD__";
 import { clearMyDecksSelection, describeSelection, myDeckSelKey, setMyDeckCategory } from "./my-decks-selection.js?v=__BUILD__";
 import { listTrash, restoreFromTrash, trashAndDelete } from "./trash.js?v=__BUILD__";
 import { closeMyDecksPanel } from "../ui/deck-header.js?v=__BUILD__";
@@ -85,7 +85,10 @@ export async function categorizeSelectedMyDecks(selections) {
   } else {
     clearMyDecksSelection();
     setStatus(`Moved to ${where}.`);
-    showToast(`Moved ${n} file${n === 1 ? "" : "s"} to ${where}`);
+    const first = selections.find((sel) => sel.localId);
+    showToast(`Moved ${n} file${n === 1 ? "" : "s"} to ${where}`, "success", {
+      action: { label: "Show", onClick: () => goToAndShow(category, first ? { localId: first.localId } : null) }, sticky: false
+    });
   }
 }
 
@@ -154,7 +157,8 @@ export async function restoreTrashItems(trashIds) {
   if (!ids.length) { showToast("Already restored or deleted forever", "info"); return { restored, failed }; }
   for (const id of ids) {
     try {
-      await restoreFromTrash(id);
+      const back = await restoreFromTrash(id);
+      if (!restored) flashMyFilesItem({ localId: back.localId });
       restored += 1;
     } catch (error) {
       failed += 1;

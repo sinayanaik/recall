@@ -393,3 +393,103 @@
   .trash-row { flex-wrap: wrap; }
   .trash-buttons { width: 100%; justify-content: flex-end; }
 }
+
+/* ── The location bar ──────────────────────────────────────────────────────
+   One "where am I" for Grid, Folder and Tree (state.myDecksCwd), shown in every
+   view (renderMyDecksBreadcrumb in src/library/folder-tree.js). ↑ goes up a
+   level; deep paths fold their middle into "…". */
+#myDecksPanel .my-decks-breadcrumb {
+  flex: 0 1 auto;
+  max-width: 48%;
+  gap: 2px;
+  overflow: visible;
+}
+/* The crumbs scroll sideways; ↑ beside them does not. */
+#myDecksPanel .breadcrumb-trail {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+#myDecksPanel .breadcrumb-trail::-webkit-scrollbar { display: none; }
+#myDecksPanel .breadcrumb-trail .breadcrumb-crumb { flex: 0 0 auto; }
+/* You are here. */
+#myDecksPanel .breadcrumb-crumb[aria-current="location"] { color: var(--text); }
+#myDecksPanel .breadcrumb-up {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  margin-right: 2px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--panel-2);
+  color: var(--text);
+  cursor: pointer;
+  padding: 0;
+}
+/* The chevron points right; turned to point up. */
+#myDecksPanel .breadcrumb-up .md-ico { transform: rotate(-90deg); --md-ico: 14px; }
+#myDecksPanel .breadcrumb-up:hover:not(:disabled) { border-color: var(--accent); color: var(--accent); }
+#myDecksPanel .breadcrumb-up:disabled { opacity: 0.35; cursor: default; }
+#myDecksPanel .breadcrumb-more { letter-spacing: 0.05em; }
+#myDecksPanel .breadcrumb-back { color: var(--accent); }
+
+@media (max-width: 720px) {
+  /* A line of its own on a phone, under the search: the folder you are in is
+     the one thing on this row worth the width. */
+  #myDecksPanel .my-decks-breadcrumb { flex: 1 1 100%; max-width: none; order: 0; }
+  #myDecksPanel .breadcrumb-up { width: 34px; height: 34px; }
+}
+
+/* ── Tree: the location's row ──────────────────────────────────────────── */
+#myDecksPanel .my-decks-table tr.deck-folder-row.is-location:not(.drag-over) > td {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+#myDecksPanel .my-decks-table tr.deck-folder-row.is-location .deck-folder-name { color: var(--accent); }
+
+/* ── Just made, moved or restored: lit for a moment ─────────────────────── */
+@keyframes my-files-new {
+  0%, 35% { box-shadow: 0 0 0 2px var(--accent), 0 0 0 7px color-mix(in srgb, var(--accent) 28%, transparent); }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+@keyframes my-files-new-row {
+  0%, 35% { background: color-mix(in srgb, var(--accent) 26%, transparent); }
+  100% { background: transparent; }
+}
+#myDecksPanel .deck-tile.is-new,
+#myDecksPanel .folder-tile.is-new { animation: my-files-new 2.4s ease-out; }
+#myDecksPanel .my-decks-table tr.is-new > td { animation: my-files-new-row 2.4s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  #myDecksPanel .deck-tile.is-new,
+  #myDecksPanel .folder-tile.is-new,
+  #myDecksPanel .my-decks-table tr.is-new > td { animation: none; outline: 2px solid var(--accent); outline-offset: -2px; }
+}
+
+/* ── An empty place, and what to put in it ──────────────────────────────── */
+#myDecksPanel .my-decks-empty-text { margin: 0; }
+#myDecksPanel .my-decks-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 12px;
+}
+#myDecksPanel .my-decks-empty-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+#myDecksPanel .my-decks-empty-action .md-ico { --md-ico: 15px; }
+#myDecksPanel tr.my-decks-empty-row > td { padding: 28px 12px; }
+#myDecksPanel .my-decks-empty-card { grid-column: 1 / -1; text-align: center; padding: 28px 12px; }
+@media (max-width: 1080px) {
+  /* Every list row is a flex card at this width; the empty row's one cell is
+     a block, so its words and its buttons stack. */
+  #myDecksPanel .my-decks-table tr.my-decks-empty-row > td { display: block; width: 100%; text-align: center; }
+}

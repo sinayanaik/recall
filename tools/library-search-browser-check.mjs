@@ -174,7 +174,7 @@ try {
   await settle(300);
   const opened = await page.evaluate(READ_SRC);
   check("opening a folder result ends the search and shows that folder",
-    opened.query === "" && opened.view === "folder" && opened.cwd === "Math/Calculus"
+    opened.query === "" && opened.view === "grid" && opened.cwd === "Math/Calculus"
       && opened.files.includes("Chain Rule") && opened.folders.join() === "Foundations",
     JSON.stringify(opened));
 

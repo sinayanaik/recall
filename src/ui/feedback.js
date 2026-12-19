@@ -219,7 +219,10 @@ function passPenThroughToasts(container) {
 // `action`: { label, onClick } puts a button on it. A toast with an action is
 // asking the reader to DO something, so it stays until it is answered or
 // dismissed rather than timing out underneath them.
-export function showToast(message, type = "success", { action = null } = {}) {
+// `sticky`: stays until answered. By default a toast with an action does —
+// Undo must not time out under the reader — but a convenience like "Show"
+// passes false and leaves on its own like any other.
+export function showToast(message, type = "success", { action = null, sticky = Boolean(action?.label) } = {}) {
   let container = document.getElementById("toastContainer");
   if (!container) {
     container = document.createElement("div");
@@ -320,7 +323,7 @@ export function showToast(message, type = "success", { action = null } = {}) {
   // over it): it must not leave out from under the hand that is reading it.
   const restart = () => {
     clearTimeout(timer);
-    if (action?.label || toastHovered || toastFingerDown) return;
+    if (sticky || toastHovered || toastFingerDown) return;
     timer = setTimeout(dismiss, duration);
   };
   restart();

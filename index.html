@@ -2409,9 +2409,9 @@
         <div class="web-decks-tools">
           <div class="web-decks-tools-row web-decks-tools-primary">
             <div class="my-decks-viewswitch" id="myDecksViewSwitch" role="group" aria-label="Library view">
-              <button type="button" data-mydecks-view="grid" data-md-icon="grid" aria-pressed="false" title="Grid — every file at once"><span class="md-btn-label">Grid</span></button>
-              <button type="button" data-mydecks-view="folder" data-md-icon="folder" aria-pressed="true" title="Folder — browse one level at a time"><span class="md-btn-label">Folder</span></button>
-              <button type="button" data-mydecks-view="tree" data-md-icon="tree" aria-pressed="false" title="Tree — the full nested hierarchy"><span class="md-btn-label">Tree</span></button>
+              <button type="button" data-mydecks-view="grid" data-md-icon="grid" aria-pressed="false" title="Grid — every file in this folder and its subfolders, in one list"><span class="md-btn-label">Grid</span></button>
+              <button type="button" data-mydecks-view="folder" data-md-icon="folder" aria-pressed="true" title="Folder — one level at a time"><span class="md-btn-label">Folder</span></button>
+              <button type="button" data-mydecks-view="tree" data-md-icon="tree" aria-pressed="false" title="Tree — the whole hierarchy, with this folder highlighted"><span class="md-btn-label">Tree</span></button>
             </div>
             <div class="web-decks-tools-primary-right">
               <div class="my-decks-display-toggle" id="myDecksDisplayToggle" role="group" aria-label="File display">
@@ -2466,7 +2466,7 @@
             </div>
           </div>
           <div class="web-decks-tools-row web-decks-tools-secondary">
-            <nav class="my-decks-breadcrumb" id="myDecksBreadcrumb" aria-label="Folder path" hidden></nav>
+            <nav class="my-decks-breadcrumb" id="myDecksBreadcrumb" aria-label="Where you are"></nav>
             <div class="my-decks-search" data-md-icon="search">
               <input type="search" id="myDecksSearch" placeholder="Search files and folders…" aria-label="Search files and folders — Enter opens the best match" title="Searches every folder. Words in any order; small typos are fine. Enter opens the best match, Escape clears." autocomplete="off" spellcheck="false" enterkeyhint="go">
             </div>
@@ -2479,12 +2479,6 @@
                 <option value="updated-desc">Last updated</option>
                 <option value="created-desc">Date created</option>
                 <option value="size-desc">Most cards</option>
-              </select>
-            </label>
-            <label class="my-decks-filter" id="myDecksFolderFilterWrap" data-md-icon="folder">
-              <span>In folder</span>
-              <select id="myDecksCategoryFilter" aria-label="Show files in folder">
-                <option value="">All folders</option>
               </select>
             </label>
           </div>
@@ -2824,6 +2818,7 @@
               <li><strong>Edits are combined, never thrown away</strong> — like merging in Git. If two devices (or two windows on one device) change different paragraphs, cards or highlights, both changes are kept. Two different edits to the same paragraph are even merged word by word. Only when both changed the <em>same words</em> differently does the pill say <strong>Both devices changed a paragraph — tap to choose</strong>: you see just that paragraph (or card), both versions side by side, and pick one or keep both. Each note is kept as one copy — there is no pile of old versions</li>
               <li><strong>The pill says where your edits are</strong> — <strong>Saved here · syncs soon</strong> means the edit is safe on this device and not in the cloud yet; <strong>Synced</strong> means the cloud has everything</li>
               <li><strong>My Files</strong> — every file, on this device and in the cloud, with a live sync-status column. One press on a file's name or tile <strong>opens</strong> it; its <strong>⋯</strong> holds the rest: <strong>Rename…</strong>, <strong>Move to folder…</strong>, <strong>Select</strong>, <strong>Export</strong> (Back up or share, PDF / HTML / Word / Markdown / JSON / SQL) and <strong>Delete…</strong>. <strong>＋ New</strong> makes a file or a folder, or imports. Tick files and folders (or <strong>⋯ → Select</strong> on a phone) for <strong>Open / Move to… / Export / Delete</strong> on all of them at once. A folder's <strong>⋯ → Delete folder…</strong> asks whether to keep its files (they move up a level) or delete them too. Deletes propagate to your other devices</li>
+              <li><strong>Where you are</strong> — My Files is always in one folder, named in the <strong>location bar</strong> above the list (<strong>All files › Math › Calculus</strong>; press a level to go there, or <strong>↑</strong> to go up one; a deep path folds its middle into <strong>…</strong>, which opens it). The three views show that same folder: <strong>Folder</strong> one level at a time, <strong>Grid</strong> every file in it and its subfolders in one list, under its <strong>Folders here</strong>, and <strong>Tree</strong> the whole hierarchy, opened down to it and highlighted — press a folder's name in Tree to go there, its arrow only folds it. <strong>＋ New</strong> makes things where the bar says, an empty folder offers <strong>New file</strong>, <strong>New folder</strong> and <strong>Import</strong> right there, and My Files comes back to the same view, folder and scroll position after you open a file, close it or reload. Under <strong>Recently opened</strong>, <strong>Recently edited</strong> and <strong>Newest</strong> a file or folder you just made comes first, even empty, lit for a moment; a toast after a move has <strong>Show</strong>, to go where it went</li>
               <li><strong>Recently deleted</strong> — a deleted file is not gone at once: the toast that says so has <strong>Undo</strong>, and <strong>My Files → ⋯ → Recently deleted</strong> keeps a copy of everything deleted on this device for 30 days, to <strong>Restore</strong> (it comes back as a new file, in its old folder, with its cards, notes, PDFs and Canvas) or <strong>Delete forever</strong>. The copies stay on this device: they are not synced and not in a backup</li>
               <li><strong>Search My Files</strong> — the search box looks in every folder at once and lists the matching <em>files</em>, best match first, each with the folder it lives in and the letters that matched highlighted. Words can come in any order, a word from the folder's name counts (<code>calculus</code> finds everything filed under Calculus), accents don't matter, and a small typo or a rough abbreviation is fine — <code>eignvalues</code> finds <em>Eigenvalues</em>, <code>chnrl</code> finds <em>Chain Rule</em>. Folders whose name matches are listed after the files; open one to go there. <strong>Enter</strong> opens the top result and <strong>Esc</strong> clears the search</li>
               <li><strong>Back up &amp; share with .recall files</strong> — back up as much or as little as you like: the <strong>whole library</strong> (<strong>⋯ → Back up library</strong>), <strong>one file</strong> (its <strong>⋯ → Back up or share</strong>), <strong>one folder</strong> with everything under it (the folder's <strong>⋯ → Back up this folder…</strong>), or <strong>any files and folders you tick</strong> (<strong>Export → Back up or share</strong> on the bar that appears). Each saves everything — cards, notes, PDFs, Canvas pages, highlights, pen, pictures; for the whole library also folders, reading positions and settings — in one .recall file, with a live panel showing every file, image and PDF as it goes. <strong>⋯ → Restore backup</strong> merges a library backup back. Before it starts, a short list of choices: who it is for (<strong>me</strong> keeps your study progress; <strong>someone else</strong> leaves it out), the PDFs and pictures, the web pictures (below), the offline viewer, and <strong>.zip or .recall</strong> — the same file either way, and Restore and Import take both. Someone you send files to opens them with <strong>My Files → Import</strong> (or drops the file on the app) and gets them as their own, PDFs and all; importing the same file again offers to <strong>update</strong> the files instead of duplicating them</li>

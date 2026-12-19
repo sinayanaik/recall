@@ -48,10 +48,10 @@ export const state = {
   myDecksView: (() => { try { const v = localStorage.getItem("flashcards_mydecks_view_v1"); return ["grid", "folder", "tree"].includes(v) ? v : "folder"; } catch (_) { return "folder"; } })(),
   myDecksDisplay: (() => { try { const v = localStorage.getItem("flashcards_mydecks_display_v1"); return ["tiles", "list"].includes(v) ? v : "list"; } catch (_) { return "list"; } })(),
   myDecksSort: (() => { try { const v = localStorage.getItem("flashcards_mydecks_sort_v1"); return ["recent", "title-asc", "title-desc", "updated-desc", "created-desc", "size-desc"].includes(v) ? v : "recent"; } catch (_) { return "recent"; } })(),
-  // Always start at Home (root) on app open, even though the current folder
-  // is persisted per navigation below — the persisted value is only there so
-  // helpers like currentMyDecksFolder() have something to read mid-session.
-  myDecksCwd: "",
+  // Where My Files is — the one location Grid, Folder and Tree all show, and
+  // where ＋ New puts things. Kept across reloads; a folder that has since
+  // gone falls back to the top once the library has loaded (paintMyDecks).
+  myDecksCwd: (() => { try { const v = localStorage.getItem("flashcards_mydecks_cwd_v1"); return typeof v === "string" && v.trim() && !v.includes("\u0000") ? v : ""; } catch (_) { return ""; } })(),
   myDecksSearch: "",
   sourceTitle: "",
   importTitleHint: "",

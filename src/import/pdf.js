@@ -32,7 +32,8 @@ import { showImportProgress } from "./epub.js?v=__BUILD__";
 import { normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
 import { currentMyDecksFolder } from "../library/my-decks-menu.js?v=__BUILD__";
-import { setMyDecksCwd, setMyDecksView } from "../library/my-decks-prefs.js?v=__BUILD__";
+import { setMyDecksCwd } from "../library/my-decks-prefs.js?v=__BUILD__";
+import { revealLocationInTree } from "../library/folder-tree.js?v=__BUILD__";
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
 import { persistWorkingDeck } from "../storage/quota.js?v=__BUILD__";
 import { openMyDecksPanel } from "../ui/deck-header.js?v=__BUILD__";
@@ -328,8 +329,11 @@ export async function importPdfFile(file, folderPath = null) {
     persistWorkingDeck();
     savedState = null;
 
-    setMyDecksView("folder");
+    // Lands where they went, in whichever view you use (the location is shared).
+
     setMyDecksCwd(targetFolder);
+
+    revealLocationInTree();
     if (el.myDecksPanel && !el.myDecksPanel.hidden) renderMyDecksList();
     else openMyDecksPanel();
 
