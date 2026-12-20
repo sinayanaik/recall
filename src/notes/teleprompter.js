@@ -63,22 +63,24 @@
 //
 // Speed is in words a minute, which is how reading speed is measured everywhere
 // else in the app (src/stats/reading-speed.js), and the default IS the reader's
-// measured speed once there is one. It is turned into pixels from how densely
-// the text AT THE BAND packs words: the line just read and the fifteen coming,
-// counted in the teleprompter's own lines so a phone and a monitor measure the
-// same stretch of text — re-measured every 750ms, never per frame, and
-// smoothed. A picture or a code block has no words and is left out, so it
-// passes at the pace of the text around it. It used to be measured over the
-// whole screen, from its top edge down, and that made the speed the screen's:
-// a heading read a minute ago stayed in the sample until it scrolled off the
-// top, and a note of headings and lists took more or less of the screen by its
-// size — the same 600 wpm read 554 on a phone, 540 on a tablet and 601 on a
-// desktop (tools/teleprompter-check.mjs). The speed follows a new density over
-// several seconds, never faster than a few percent a second, so a list or a
-// heading under the band does not make the text surge. A long frame on a slow
-// phone moves the text by little more than an ordinary frame's worth — never a
-// jump — and the word clock makes up the rest gently
-// (src/notes/teleprompter-pace.js).
+// measured speed once there is one. It is turned into ONE steady speed on the
+// screen: pixels a second from the words a pixel of the file packs on average
+// — the screen it started on, taken as worth three screens, and then every
+// pixel that has passed the band since, at the density measured there (the
+// line just read and the fifteen coming, every 750ms). The longer it plays,
+// the less any one stretch moves it, and it never moves by more than a
+// hundredth a second.
+//
+// "The speed is not uniform … though I have saved the same speed, it goes slow
+// sometimes and very fast sometimes": it used to follow the density AT THE
+// BAND, so a list, a heading, a short line or a picture raced past and a dense
+// paragraph crawled, and the word clock nudged it by up to an eighth more to
+// make up the words. Now the words a minute are the file's average, and the
+// text moves at one pace through all of it. A long frame on a slow phone moves
+// the text by little more than an ordinary frame's worth — never a jump — and
+// the word clock makes up the rest gently (src/notes/teleprompter-pace.js).
+// The time left is read off how fast the reading has really gone
+// (src/notes/teleprompter-eta.js).
 //
 // ── Interrupting it ────────────────────────────────────────────────────────
 //
@@ -94,7 +96,6 @@ import { notesAutoScrolling, readerTouchDown, setNotesAutoScrolling, touchGestur
 import {
   NOTES_CHUNK_CLASS, NOTES_CHUNK_PENDING_CLASS, buildNotesLazySpanAhead, notesLazyPlan, withChunkRendered
 } from "../render/block-cache.js?v=__BUILD__";
-import { formatDuration } from "../stats/combine.js?v=__BUILD__";
 import {
   lastExactNotesReading, liveNotesWordsLeft, noteNotesScroll, readingTimeLeft
 } from "../stats/reading-progress.js?v=__BUILD__";
@@ -127,6 +128,10 @@ import {
   FRAME_COUNT_MAX_S, easePace, frameMoveSeconds, measuredClockWpm, newFrameCadence, newWordClock, paceFactor,
   rebaseWordClock, wordsDone, wordsDueFor
 } from "./teleprompter-pace.js?v=__BUILD__";
+import {
+  formatClock, newPaceHistory, newPaceSegment, paceFit, newShownTimeLeft, recordPace, resetPaceHistory, resetShownTimeLeft,
+  stepShownTimeLeft, targetTimeLeftMs
+} from "./teleprompter-eta.js?v=__BUILD__";
 import { touchSelectionRange } from "./touch-selection.js?v=__BUILD__";
 import { isNotesShown } from "../ui/split-parts.js?v=__BUILD__";
 
@@ -181,13 +186,15 @@ const RAMP_OUT_S = 0.25;
 const DENSITY_MS = 750;
 const WATCH_MS = 250;
 
-// How quickly the speed follows a new measure of the density: a time constant,
-// so a page of lists after a page of prose changes the speed over several
-// seconds instead of in one step every 750ms — and never by more than
-// DENSITY_RATE_MAX of itself in a second. At 1.2s and no limit, a list or a
-// heading under the band was a surge the reader saw, and then a slowing.
-const DENSITY_EASE_S = 4;
-const DENSITY_RATE_MAX = 0.06;
+// The steady speed (see the header). The screen it started on counts as this
+// many screens of text read, so one sparse first screen — a title and a list —
+// cannot set the pace for the rest; and the speed follows the file's average
+// over STEADY_EASE_S, never by more than STEADY_RATE_MAX of itself a second,
+// which no eye sees. It used to follow the density at the band over 4s at up
+// to 6% a second: a list or a heading was a surge, a paragraph a slowing.
+const STEADY_PRIOR_SCREENS = 3;
+const STEADY_EASE_S = 20;
+const STEADY_RATE_MAX = 0.01;
 
 let settingsCache = null;
 
@@ -285,6 +292,11 @@ export function teleprompterSnapshot() {
     rewinding: Boolean(teleprompterSession.rewinding),
     pxPerSecond: teleprompterPxPerSecond(),
     wordsPerPx: teleprompterSession.wordsPerPx,
+    steadyWordsPerPx: steadyWordsPerPx(),
+    densityAtBand: teleprompterSession.densityTarget,
+    playSeconds: teleprompterSession.playS,
+    realPace: paceFit(teleprompterSession.paceHistory),
+    modelLeftMs: teleprompterSession.wpm ? modelTimeLeftMs() : null,
     pace: paceFactor(teleprompterSession.clock, teleprompterSession.wpm),
     wordsDue: teleprompterSession.clock.due,
     wordsDone: teleprompterSession.clock.done,
@@ -434,13 +446,17 @@ function holdBandPlace(change) {
 function resyncPosition() {
   const view = el.notesView;
   if (!teleprompterSession || !view) return;
+  // Where the loop last left it is where it is: a ▶ after a pause, with
+  // nothing moved. Not a move — the time left goes on from its last reading
+  // rather than starting over from a rougher count.
+  const moved = Math.abs(view.scrollTop - teleprompterSession.lastWritten) > 0.5;
   teleprompterSession.pos = view.scrollTop;
   teleprompterSession.lastWritten = view.scrollTop;
   teleprompterSession.lastDevice = NaN;
   // Carrying on from wherever the view is: nothing before this is owed, and
   // the words counted since are not the words between here and there.
   rebaseWordClock(teleprompterSession.clock);
-  teleprompterSession.moves += 1;
+  if (moved) teleprompterSession.moves += 1;
 }
 
 // ── The type, the runway and the band ───────────────────────────────────────
@@ -457,6 +473,7 @@ function applyTeleprompterType(view) {
   teleprompterSession.wordsPerPx = 0;
   teleprompterSession.densityTarget = 0;
   teleprompterSession.screenWordsPerPx = 0;
+  teleprompterSession.steady = null;
   rebaseWordClock(teleprompterSession.clock, { measure: true });
 }
 
@@ -605,6 +622,9 @@ function measureTeleprompterDensity(view) {
   let wordless = 0;
   let screenWords = 0;
   let screenHeight = 0;
+  let wideWords = 0;
+  let wideHeight = 0;
+  let wideWordless = 0;
   let width = 0;
   for (let i = 0; block && i < 60; i += 1) {
     const rect = block.getBoundingClientRect();
@@ -614,12 +634,18 @@ function measureTeleprompterDensity(view) {
       const slotBottom = next ? Math.max(rect.bottom, next.getBoundingClientRect().top) : rect.bottom;
       const slot = slotBottom - rect.top;
       const inside = Math.max(0, Math.min(slotBottom, to) - Math.max(rect.top, from));
+      const insideScreen = Math.max(0, Math.min(slotBottom, bottom) - Math.max(rect.top, box.top));
       const text = block.matches(TELEPROMPTER_TEXT_BLOCKS);
       if (!text) {
         wordless += inside;
+        wideWordless += insideScreen;
       } else if (slot > 0) {
         screenWords += blockWords(block);
         screenHeight += slot;
+        if (insideScreen > 0) {
+          wideWords += (blockWords(block) * insideScreen) / slot;
+          wideHeight += insideScreen;
+        }
         if (inside > 0) {
           words += (blockWords(block) * inside) / slot;
           height += inside;
@@ -649,14 +675,35 @@ function measureTeleprompterDensity(view) {
   height += wordless;
   const measured = words && height >= line * 2 ? words / height : 0;
   const sample = measured ? Math.min(predicted * 3, Math.max(predicted / 5, measured)) : (session.densityTarget || predicted);
-  // The target the speed eases toward (easeTeleprompterDensity); the first
-  // measure of a type is taken as it is.
+  // The density at the band: what the words passing it are counted at.
   session.densityTarget = session.densityTarget ? session.densityTarget + 0.5 * (sample - session.densityTarget) : sample;
-  if (!session.wordsPerPx) session.wordsPerPx = session.densityTarget;
+  // The steady speed's start: this screen, measured as the band is — the part
+  // of each block on screen, a picture at the text's pace — as though
+  // STEADY_PRIOR_SCREENS of it had been read. Again when the text is wrapped
+  // to a new width (a rotation, a window made wider), and the speed taken
+  // from it at once — the text has just been laid out afresh anyway.
+  const wrapWidth = view.clientWidth;
+  if (!session.steady || session.steady.width !== wrapWidth) {
+    const wide = wideHeight >= line * 2
+      ? Math.min(predicted * 3, Math.max(predicted / 5, (wideWords + wideWordless * session.screenWordsPerPx) / (wideHeight + wideWordless)))
+      : session.densityTarget;
+    const priorPx = STEADY_PRIOR_SCREENS * Math.max(line * 4, view.clientHeight);
+    session.steady = { width: wrapWidth, priorPx, priorWords: wide * priorPx, px: 0, words: 0 };
+    session.wordsPerPx = steadyWordsPerPx();
+  }
+  if (!session.wordsPerPx) session.wordsPerPx = steadyWordsPerPx();
 }
 
-// The speed the loop moves at now: the words a minute set, through the text's
-// density, nudged by the word clock.
+// The words a pixel of the file packs, on average: the start and everything
+// that has passed the band since.
+function steadyWordsPerPx() {
+  const steady = teleprompterSession?.steady;
+  if (!steady) return 0;
+  return (steady.priorWords + steady.words) / (steady.priorPx + steady.px);
+}
+
+// The speed the loop moves at now: the words a minute set, through the file's
+// average density, nudged by the word clock only to make up long frames.
 function teleprompterPxPerSecond() {
   const session = teleprompterSession;
   if (!session?.wordsPerPx) return 0;
@@ -665,13 +712,14 @@ function teleprompterPxPerSecond() {
 
 function easeTeleprompterDensity(dt) {
   const session = teleprompterSession;
-  if (!session.densityTarget) return;
-  if (reducedMotion() || !session.wordsPerPx) {
-    session.wordsPerPx = session.densityTarget;
+  const target = steadyWordsPerPx();
+  if (!(target > 0)) return;
+  if (!session.wordsPerPx) {
+    session.wordsPerPx = target;
     return;
   }
-  const change = (session.densityTarget - session.wordsPerPx) * (1 - Math.exp(-dt / DENSITY_EASE_S));
-  const most = session.wordsPerPx * DENSITY_RATE_MAX * dt;
+  const change = (target - session.wordsPerPx) * (1 - Math.exp(-dt / STEADY_EASE_S));
+  const most = session.wordsPerPx * STEADY_RATE_MAX * dt;
   session.wordsPerPx += Math.max(-most, Math.min(most, change));
 }
 
@@ -925,14 +973,18 @@ function teleprompterFrame(now) {
   session.pos = Math.min(max, session.pos + step);
   if (session.phase === "playing") {
     const { clock } = session;
-    wordsDueFor(clock, session.wpm, session.ease, Math.min(FRAME_COUNT_MAX_S, elapsed));
-    // Counted at the density measured at the band, not the eased one the
-    // speed follows: through a list after prose the eased speed is still the
-    // prose's for a few seconds, and the words it then passes are fewer than
-    // the speed set. Counted at the eased one, the clock saw nothing owed and
-    // the note read a twelfth slow; counted as they are, the gentle nudge
-    // makes them up.
-    wordsDone(clock, step * (session.densityTarget || session.wordsPerPx), session.ease >= 1);
+    const counted = Math.min(FRAME_COUNT_MAX_S, elapsed);
+    wordsDueFor(clock, session.wpm, session.ease, counted);
+    // Counted at the steady density the speed is set by, so the clock owes
+    // only the time a long frame did not move — never the words a list or a
+    // heading has fewer of, which it used to make up by speeding the text.
+    wordsDone(clock, step * session.wordsPerPx, session.ease >= 1);
+    // ...and the file's average learns from the words really passing.
+    if (session.steady && step > 0) {
+      session.steady.px += step;
+      session.steady.words += step * (session.densityTarget || session.wordsPerPx);
+    }
+    if (session.ease >= 1) session.playS += counted;
   }
   setNotesAutoScrolling(true);
   placeText(view, session.pos);
@@ -989,7 +1041,12 @@ const STATUS_TEXT = {
 
 // ── The time left ───────────────────────────────────────────────────────────
 //
-// How long the loop will take to bring the last line to the band, counted in
+// Two estimates, blended (src/notes/teleprompter-eta.js): the real pace — how
+// fast the note's words left have really been going down, over the last two
+// minutes of playing — and, until there is enough of that, the model below.
+// What is shown counts down a second a second while it plays, as m:ss.
+//
+// The model: how long the loop will take to bring the last line to the band, counted in
 // WORDS: the loop moves the words at the band at the words a minute set (the
 // word clock, src/notes/teleprompter-pace.js, holds it there), so the time is
 // the words still to pass over the speed, as the clock counts them.
@@ -1024,17 +1081,80 @@ const LAMBDA_PRIOR_WORDS = 300;
 // said is kept: see foldExactReading.
 const READING_TRUST_KEEP = 0.5;
 
-// A new exact reading corrects the estimate over this long rather than at
-// once, so the number keeps counting down instead of jumping back up.
-const LEFT_SETTLE_MS = 4000;
-
+// The model's learning, forgotten when the text is laid out afresh. Not the
+// real pace: that is in the note's own words a second, which a new size or
+// width does not change at a steady words a minute.
 function forgetTimeLeftLearning() {
   if (!teleprompterSession) return;
   teleprompterSession.lambda = 0;
   teleprompterSession.lambdaBase = null;
   teleprompterSession.leftFix = null;
   teleprompterSession.typeAt = performance.now();
-  teleprompterSession.leftCarry = null;
+}
+
+// The speed was changed: the pace read so far is not the pace from here, and
+// the new estimate is shown at once rather than eased into.
+function forgetPaceHistory() {
+  if (!teleprompterSession) return;
+  resetPaceHistory(teleprompterSession.paceHistory);
+  resetShownTimeLeft(teleprompterSession.shownLeft);
+}
+
+// What a reading may say was read since the last, against what the speed set
+// would have read: see recordTeleprompterPace.
+const PACE_DROP_MIN = 0.3;
+const PACE_DROP_MAX = 3;
+const PACE_DROP_SLACK = 40;
+const PACE_STRAYS_RESTART = 3;
+
+// Once a watch tick while it plays at full speed: a new exact reading of the
+// note's words still to come, for the real pace. Exact readings only — a
+// captured anchor, taken every few seconds while it plays — never the
+// progress row's estimate between two, which on a note of tables and code
+// can wander a few hundred words off and back. A move by anything but the
+// loop starts a segment.
+function recordTeleprompterPace() {
+  const session = teleprompterSession;
+  if (!session || session.phase !== "playing" || session.ease < 1 || session.holding) return;
+  const now = performance.now();
+  if (session.paceMoves !== session.moves) {
+    session.paceMoves = session.moves;
+    session.paceSegmentAt = now;
+    newPaceSegment(session.paceHistory);
+  }
+  session.paceScrollTop = el.notesView?.scrollTop ?? 0;
+  const exact = lastExactNotesReading();
+  if (!exact || exact.at <= session.paceExactAt || exact.at < session.paceSegmentAt) return;
+  session.paceExactAt = exact.at;
+  // Taken with Notes' reading line still in the lead-in: nothing passed yet.
+  if (exact.scrollTop + (session.readingLine || 0) < (session.textTop || 0)) return;
+  const at = session.playS - Math.max(0, now - exact.at) / 1000;
+  // An anchor can find the same words somewhere else in the note — a table or
+  // a line of code that comes again — and say hundreds of words more or fewer
+  // are left than a moment ago. A reading that goes back, or on by more than
+  // three times what the speed set could have read since, is passed over; a
+  // few in a row mean the one before them was the stray, and start afresh.
+  const last = session.paceLast;
+  if (last && last.segment === session.paceHistory.segment && at > last.at) {
+    const expected = ((session.wpm / 60) / (session.lambda || 1)) * (at - last.at);
+    const drop = last.wordsLeft - exact.wordsLeft;
+    if (drop < expected * PACE_DROP_MIN - PACE_DROP_SLACK || drop > expected * PACE_DROP_MAX + PACE_DROP_SLACK) {
+      session.paceStrays += 1;
+      if (session.paceStrays < PACE_STRAYS_RESTART) return;
+      newPaceSegment(session.paceHistory);
+    }
+  }
+  session.paceStrays = 0;
+  recordPace(session.paceHistory, at, exact.wordsLeft);
+  session.paceLast = { at, wordsLeft: exact.wordsLeft, segment: session.paceHistory.segment };
+}
+
+// Moved since `scrollTop` was taken: by the loop's own resync (a step, a
+// resume, a hold), or — stopped, when nothing resyncs — by the reader's scroll.
+function movedSince(moves, scrollTop) {
+  const session = teleprompterSession;
+  if (moves !== session.moves) return true;
+  return session.phase !== "playing" && Math.abs((el.notesView?.scrollTop ?? 0) - scrollTop) > 2;
 }
 
 // The clock's words at the moment a reading was taken: it is folded in up to a
@@ -1089,25 +1209,55 @@ function wordsLeftFrom(fix) {
     - (session.lineGap || 0) * (session.wordsPerPx || 0) - (session.clock.done - fix.done);
 }
 
-// What is left of the last correction, fading to nothing over LEFT_SETTLE_MS.
-function leftCarryMs(now) {
-  const carry = teleprompterSession.leftCarry;
-  if (!carry) return 0;
-  return carry.ms * Math.max(0, 1 - (now - carry.at) / LEFT_SETTLE_MS);
+// A move the reader makes that changes the time left by more than this (and
+// a tenth) is shown at once rather than eased into.
+const SHOWN_SNAP_MS = 20000;
+
+// The model's estimate: the words left over the speed set.
+function modelTimeLeftMs() {
+  const session = teleprompterSession;
+  if (!session.wpm) return null;
+  foldExactReading();
+  const ms = rawTimeLeftMs();
+  return ms == null ? null : Math.max(0, ms);
 }
 
+// What is shown: the blend of the model and the real pace, counted down a
+// second for each second played and eased toward each new estimate. Any
+// caller may ask, as often as it likes — each asks for the time played since
+// the last.
 function teleprompterTimeLeftMs() {
   const session = teleprompterSession;
   if (!session || session.phase === "ended") return null;
   // By hand: the reader's own speed, as the progress row reckons it.
   if (session.phase === "manual") return readingTimeLeft()?.leftMs ?? null;
-  if (!session.wpm) return null;
-  const now = performance.now();
-  const before = session.leftFix ? rawTimeLeftMs() : null;
-  const after = foldExactReading() ? rawTimeLeftMs() : before;
-  if (after == null) return null;
-  if (before != null && after !== before) session.leftCarry = { ms: leftCarryMs(now) + before - after, at: now };
-  return Math.max(0, after + leftCarryMs(now));
+  const shown = session.shownLeft;
+  // Words between the progress row's reading line and the band, in the
+  // note's own words: the band has passed them already.
+  const gapWords = ((session.lineGap || 0) * (session.wordsPerPx || 0)) / (session.lambda || 1);
+  // Moved since the pace was last read (a step, a scroll while paused): the
+  // pace still holds, but the words left are the new place's.
+  const moved = movedSince(session.paceMoves, session.paceScrollTop);
+  const target = targetTimeLeftMs(session.paceHistory, modelTimeLeftMs(), {
+    gapWords, nowS: session.playS, liveWords: liveNotesWordsLeft(), moved
+  });
+  // A move that changes the time left by much — back up the note, down past
+  // a chapter — is shown at once; a small one, eased into like any estimate.
+  if (movedSince(session.shownMoves, session.shownScrollTop) && shown.ms != null && target != null
+    && Math.abs(target - shown.ms) > Math.max(SHOWN_SNAP_MS, shown.ms * 0.1)) {
+    resetShownTimeLeft(shown);
+  }
+  // Nothing to go by until now (the progress row still finding its place):
+  // the first estimate is shown as it is, not eased up to from the last.
+  if (target != null && session.shownTargetMissing) resetShownTimeLeft(shown);
+  session.shownTargetMissing = target == null;
+  session.shownMoves = session.moves;
+  session.shownScrollTop = el.notesView?.scrollTop ?? 0;
+  // Eased over time played, not time passed: paused, it holds still, even as
+  // a reading taken by the pause refines what the sums say.
+  const played = Math.max(0, session.playS - session.shownPlayS);
+  session.shownPlayS = session.playS;
+  return stepShownTimeLeft(shown, target, played, played);
 }
 
 function rawTimeLeftMs() {
@@ -1126,7 +1276,7 @@ function rawTimeLeftMs() {
 function timeLeftText() {
   const ms = teleprompterTimeLeftMs();
   if (!(ms > 0)) return "";
-  return `≈ ${formatDuration(ms, { short: true })} left`;
+  return `${formatClock(ms)} left`;
 }
 
 function paintTeleprompter() {
@@ -1211,7 +1361,20 @@ export function startTeleprompter() {
     lambdaBase: null,
     moves: 0,
     leftFix: null,
-    leftCarry: null,
+    steady: null,
+    playS: 0,
+    paceHistory: newPaceHistory(),
+    paceMoves: -1,
+    paceScrollTop: 0,
+    paceSegmentAt: 0,
+    paceExactAt: 0,
+    paceLast: null,
+    paceStrays: 0,
+    shownLeft: newShownTimeLeft(),
+    shownMoves: 0,
+    shownScrollTop: 0,
+    shownTargetMissing: true,
+    shownPlayS: 0,
     exactAt: 0,
     typeAt: 0,
     lineGap: 0,
@@ -1457,6 +1620,9 @@ function finishTeleprompter() {
   if (!teleprompterSession) return;
   teleprompterSession.phase = "ended";
   teleprompterSession.pauseReason = null;
+  // Whatever comes next — ↺ from the top, a scroll back up — starts the
+  // count afresh rather than up from the 0:00 it reached.
+  resetShownTimeLeft(teleprompterSession.shownLeft);
   stopTeleprompterFrames();
   letScreenSleep();
   saveTeleprompterPlace({ flush: true });
@@ -1637,6 +1803,7 @@ function watchTeleprompter() {
   if (teleprompterSession.phase !== "paused") {
     if (teleprompterSession.phase === "playing") {
       measureBetweenFrames();
+      recordTeleprompterPace();
       if (performance.now() - teleprompterSession.capturedAt >= PLAY_CAPTURE_MS) savePlaceWhenIdle();
       paintTeleprompter();
     }
@@ -1834,7 +2001,10 @@ function setTeleprompterSetting(key, value, { commit = true } = {}) {
     if (next === null) return;
   }
   if (key === "wpm") {
-    if (next !== teleprompterSession.wpm) rebaseWordClock(teleprompterSession.clock, { measure: true });
+    if (next !== teleprompterSession.wpm) {
+      rebaseWordClock(teleprompterSession.clock, { measure: true });
+      forgetPaceHistory();
+    }
     teleprompterSession.wpm = next;
   } else if (key === "fontSize") {
     if (next !== teleprompterSession.fontSize) {

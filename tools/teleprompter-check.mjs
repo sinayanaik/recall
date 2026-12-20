@@ -1245,6 +1245,7 @@ try {
     await waitPhase("playing", 3000);
     await sleep(12000);
     const estimates = [];
+    const texts = new Set();
     const first = await snap();
     const estimate = first.leftMs;
     const started = Date.now();
@@ -1252,6 +1253,7 @@ try {
       const now = await snap();
       if (now.phase === "ended") break;
       if (Number.isFinite(now.leftMs)) estimates.push({ at: Date.now() - started, ms: now.leftMs });
+      texts.add(await page.evaluate(`() => document.querySelector(".tp-left").textContent`));
       if (Date.now() - started > 180000) return "the note never reached its end";
       await sleep(500);
     }
@@ -1267,6 +1269,58 @@ try {
     if (Math.abs(error) > 0.15) return `said ${(estimate / 1000).toFixed(1)}s left, it took ${(actual / 1000).toFixed(1)}s`;
     if (!(Math.abs(halfError) <= 0.1)) return `halfway it said ${(half.ms / 1000).toFixed(1)}s left, with ${((actual - half.at) / 1000).toFixed(1)}s to go`;
     if (rises) return `the estimate went back up ${rises} time(s) along the way`;
+    // Shown as a clock that ticks: m:ss, a new reading every second or so,
+    // and going down by about a second a second.
+    const shownTexts = [...texts].filter(Boolean);
+    const badText = shownTexts.find((text) => !/^\d+:\d\d(:\d\d)? left$/.test(text));
+    if (badText) return `the bar said "${badText}", not m:ss left`;
+    if (shownTexts.length < (actual / 1000) * 0.6) return `only ${shownTexts.length} different times shown over ${(actual / 1000).toFixed(0)}s`;
+    const drops = [];
+    for (let i = 1; i < estimates.length; i += 1) {
+      drops.push((estimates[i - 1].ms - estimates[i].ms) / (estimates[i].at - estimates[i - 1].at));
+    }
+    const medianDrop = [...drops].sort((a, b) => a - b)[drops.length >> 1];
+    console.log(`        shown as ${shownTexts.slice(0, 3).join(", ")} …; it went down ${medianDrop.toFixed(2)}s a second`);
+    if (!(medianDrop > 0.8 && medianDrop < 1.25)) return `the time left went down ${medianDrop.toFixed(2)}s a second, not about one`;
+    return null;
+  });
+
+  await check("paused, the time left holds still; played, it counts down again", async () => {
+    // On a note of prose, where the estimate settles within seconds: what is
+    // asked here is the clock, not how soon a note of tables is learned.
+    await page.evaluate(`async (fixture) => {
+      const { api, settle } = window.__recall;
+      api.exitTeleprompter();
+      await settle(200);
+      api.state.notes = fixture;
+      api.setNotesScrolledSource(null);
+      await api.renderNotesView();
+      await settle(600);
+      document.getElementById("notesView").scrollTop = 0;
+      await settle(300);
+      api.toggleTeleprompter();
+      await settle(300);
+    }`, FIXTURE);
+    await setSetting("wpm", 300);
+    await setSetting("autoResume", 0);
+    await page.evaluate(`() => window.__recall.api.resumeTeleprompter()`);
+    await waitPhase("playing", 5000);
+    // Long enough for the first exact readings: the first of them corrects
+    // the estimate made before any, and that correction is eased into.
+    await sleep(12000);
+    await key(" ", "Space", 32);
+    await sleep(600);
+    const a = await snap();
+    await sleep(3000);
+    const b = await snap();
+    await key(" ", "Space", 32);
+    await waitPhase("playing", 3000);
+    await sleep(3000);
+    const c = await snap();
+    if (a.phase !== "paused") return `Space left it ${a.phase}`;
+    if (!Number.isFinite(a.leftMs) || !Number.isFinite(c.leftMs)) return `no time left (${a.leftMs}, ${c.leftMs})`;
+    if (Math.abs(a.leftMs - b.leftMs) > 500) return `paused, it went from ${(a.leftMs / 1000).toFixed(1)}s to ${(b.leftMs / 1000).toFixed(1)}s`;
+    if (!(b.leftMs - c.leftMs > 1500)) return `played for 3s, it went from ${(b.leftMs / 1000).toFixed(1)}s to ${(c.leftMs / 1000).toFixed(1)}s`;
     return null;
   });
 
@@ -1430,6 +1484,10 @@ try {
   // moment each block's top crosses the middle of the band, and the words of
   // the blocks between the first such moment and the last, over the time
   // between them. Whole blocks, so no guess at where in a line the band is.
+  // On a note of sections, from one section's heading to a later one's: the
+  // speed is one steady pace for the file, so a list or a quotation passes in
+  // fewer words a minute and a paragraph in more, and only whole sections
+  // read at the words a minute set.
   // The speed used to come from the density of the whole screen, from its top
   // edge down — text read a minute ago, and more or less of it by the size of
   // the screen — and this note read 8–10% slow on a phone and a tablet and
@@ -1442,7 +1500,7 @@ try {
     { name: "desktop", metrics: { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }, cpu: 1 }
   ];
 
-  const CROSSINGS_SRC = `async (ms) => {
+  const CROSSINGS_SRC = `async (ms, section) => {
     const view = document.getElementById("notesView");
     const TEXT = "p, ul, ol, dl, blockquote, h1, h2, h3, h4, h5, h6";
     const blocks = [...view.querySelectorAll(":scope > *, :scope > .notes-chunk > *")].filter((node) => !node.classList.contains("notes-chunk"));
@@ -1475,10 +1533,20 @@ try {
       requestAnimationFrame(frame);
     });
     if (crossings.length < 2) return { error: "only " + crossings.length + " block(s) crossed the band" };
-    const [ta, from] = crossings[0];
-    const [tb, to] = crossings[crossings.length - 1];
+    let [ta, from] = crossings[0];
+    let [tb, to] = crossings[crossings.length - 1];
     let n = 0;
-    for (let i = from; i < to; i += 1) n += words(blocks[i]);
+    if (section) {
+      // The block whose top has just crossed is the one before the first
+      // still below the band.
+      const heads = crossings.filter(([, lo]) => blocks[lo - 1]?.matches(section));
+      if (heads.length < 2) return { error: "only " + heads.length + " section heading(s) crossed the band" };
+      [ta, from] = heads[0];
+      [tb, to] = heads[heads.length - 1];
+      for (let i = from - 1; i < to - 1; i += 1) n += words(blocks[i]);
+    } else {
+      for (let i = from; i < to; i += 1) n += words(blocks[i]);
+    }
     return { wpm: n / ((tb - ta) / 60000), words: n, seconds: (tb - ta) / 1000, phase: window.__recall.api.teleprompterSnapshot()?.phase };
   }`;
 
@@ -1486,7 +1554,7 @@ try {
   // from the twentieth paragraph at WPM_CHECKED with no countdown, and the
   // words a minute read off it once it is up to speed. `stallMs`: a task that
   // blocks the page that long every `stallEveryMs`, as a slow phone's layout does.
-  async function readWpm(profile, fixture, { stallMs = 0, stallEveryMs = 1000 } = {}) {
+  async function readWpm(profile, fixture, { stallMs = 0, stallEveryMs = 1000, ms = 25000, section = null } = {}) {
     await page.call("Emulation.setCPUThrottlingRate", { rate: 1 });
     await page.call("Emulation.setDeviceMetricsOverride", profile.metrics);
     await page.call("Emulation.setTouchEmulationEnabled", { enabled: profile.metrics.mobile, maxTouchPoints: profile.metrics.mobile ? 5 : 1 });
@@ -1506,7 +1574,7 @@ try {
       if (stallMs) window.__stall = setInterval(() => { const t = performance.now(); while (performance.now() - t < stallMs) { /* busy */ } }, everyMs);
     }`, stallMs, stallEveryMs);
     await sleep(3000);
-    const read = await page.evaluate(CROSSINGS_SRC, 25000);
+    const read = await page.evaluate(CROSSINGS_SRC, ms, section);
     await page.evaluate(`() => { clearInterval(window.__stall); window.__recall.api.exitTeleprompter(); }`);
     await page.call("Emulation.setCPUThrottlingRate", { rate: 1 });
     return read;
@@ -1524,7 +1592,9 @@ try {
     const problems = [];
     const rates = [];
     for (const profile of PROFILES) {
-      const read = await readWpm(profile, TEXT_MIX_FIXTURE);
+      // A section is about 235 words: 60s at 600 wpm crosses two headings
+      // at least, and more often three.
+      const read = await readWpm(profile, TEXT_MIX_FIXTURE, { ms: 60000, section: "h2" });
       problems.push(wpmProblem(profile.name, read));
       if (read.wpm) rates.push(read.wpm);
     }
@@ -1556,12 +1626,12 @@ try {
     await sleep(2500);
   }
 
-  // The speed in pixels follows the words at the band, so it does change
-  // through headings, lists and quotations — over seconds, by a few percent a
-  // second at most. A long frame used to be made up at once, by a nudge of up
-  // to a quarter applied the frame it was owed, and the speed followed the
-  // density within a second or so: on a phone that drops frames, the text
-  // surged after every long one. Measured here on a phone whose frames stall
+  // The speed in pixels is one steady pace for the file, so it barely moves
+  // through headings, lists and quotations — by a percent a second at most.
+  // A long frame used to be made up at once, by a nudge of up to a quarter
+  // applied the frame it was owed, and the speed followed the density within
+  // a second or so: on a phone that drops frames, the text surged after every
+  // long one. Measured here on a phone whose frames stall
   // for 450ms every 2.5s: 3.7% within a second before, under 2% now.
   await check("the speed holds steady through headings, lists and long frames — no surges", async () => {
     await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 300 });
@@ -1592,6 +1662,52 @@ try {
     console.log(`        ${seen.median.toFixed(1)}px/s; at most ${(seen.perSecond * 100).toFixed(1)}% faster or slower within a second`);
     if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
     if (seen.perSecond > 0.03) return `the speed changed by ${(seen.perSecond * 100).toFixed(1)}% within a second`;
+    return null;
+  });
+
+  // "Though I have saved the same speed, it goes slow sometimes and very fast
+  // sometimes." The speed used to follow the words at the band — a list, a
+  // heading, a short line raced, a dense paragraph crawled. Now it is one
+  // pace for the file: on a note of headings, prose, lists and quotations it
+  // stays within a few percent the whole way, not only from one second to
+  // the next.
+  await check("one steady speed through headings, prose, lists and quotations", async () => {
+    await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 300 });
+    const seen = await page.evaluate(`async () => {
+      const view = document.getElementById("notesView");
+      const out = [];
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = (now) => {
+          out.push([now, view.scrollTop, window.__recall.api.teleprompterSnapshot()]);
+          if (now - t0 < 20000) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+      const speeds = out.map((sample) => sample[2].pxPerSecond);
+      const bands = out.map((sample) => sample[2].densityAtBand).filter((d) => d > 0);
+      // The distance moved in each second, against the median second's.
+      const seconds = [];
+      for (let i = 0, j = 0; i < out.length; i += 1) {
+        if (out[i][0] - out[j][0] >= 1000) { seconds.push(out[i][1] - out[j][1]); j = i; }
+      }
+      const median = (list) => [...list].sort((a, b) => a - b)[list.length >> 1];
+      const mid = median(speeds);
+      const secMid = median(seconds);
+      return {
+        median: mid,
+        spread: (Math.max(...speeds) - Math.min(...speeds)) / mid,
+        secondSpread: (Math.max(...seconds) - Math.min(...seconds)) / secMid,
+        bandSpread: (Math.max(...bands) - Math.min(...bands)) / median(bands),
+        phase: window.__recall.api.teleprompterSnapshot().phase
+      };
+    }`);
+    await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+    console.log(`        ${seen.median.toFixed(1)}px/s, within ${(seen.spread * 100).toFixed(1)}% over 20s (pixels each second within ${(seen.secondSpread * 100).toFixed(1)}%), while the density at the band varied ${(seen.bandSpread * 100).toFixed(0)}%`);
+    if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
+    if (seen.spread > 0.08) return `the speed varied ${(seen.spread * 100).toFixed(1)}% over 20s`;
+    if (seen.secondSpread > 0.15) return `the pixels moved in a second varied ${(seen.secondSpread * 100).toFixed(1)}%`;
     return null;
   });
 
