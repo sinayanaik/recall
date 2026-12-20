@@ -1527,7 +1527,7 @@ try {
     await clickAt("#notesView");
     await sleep(300);
     const problems = [];
-    const stepAndLook = async (label, keyName, code, keyCode) => {
+    const stepAndLook = async (label, keyName, code, keyCode, { landing = false } = {}) => {
       const before = await onBand();
       await key(keyName, code, keyCode);
       await sleep(400);
@@ -1536,9 +1536,16 @@ try {
       const want = keyName === "ArrowDown" ? 1 : -1;
       if (after.font !== before.font) problems.push(`${label}: the type went ${before.font} → ${after.font}px`);
       if (after.wpm !== before.wpm) problems.push(`${label}: the speed went ${before.wpm} → ${after.wpm}`);
-      if (!(moved * want > after.line * 0.3 && moved * want < after.line * 2.6)) problems.push(`${label}: moved ${moved}px for a ${after.line}px line`);
+      // From between two lines, ↓ lands the next one, however near; from a
+      // line on the band, it moves a whole line.
+      const [least, most] = landing ? [0, 1.05] : [0.3, 2.6];
+      if (!(moved * want > after.line * least && moved * want < after.line * most)) problems.push(`${label}: moved ${moved}px for a ${after.line}px line`);
       if (after.off == null || Math.abs(after.off) > 1.5) problems.push(`${label}: the nearest line is ${after.off}px off the band`);
     };
+    // Opening it leaves the text where it was, which need not be a line on
+    // the band: whether it is depends on what else moved the layout as the
+    // session opened (focus mode coming on, the bar). The first ↓ lands one.
+    await stepAndLook("paused, ↓ onto the band", "ArrowDown", "ArrowDown", 40, { landing: true });
     await stepAndLook("paused, ↓", "ArrowDown", "ArrowDown", 40);
     await stepAndLook("paused, ↓ again", "ArrowDown", "ArrowDown", 40);
     await stepAndLook("paused, ↑", "ArrowUp", "ArrowUp", 38);
