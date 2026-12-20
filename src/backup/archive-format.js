@@ -164,10 +164,16 @@ export const BACKED_UP_META_KEYS = {
     "Where the reader had got to, as it travels between devices. The device's "
     + "own local store of the same thing is in library.json.",
   readingLog:
-    "How long each chapter of the file's Notes and PDFs took to read, on each "
-    + "device, by hand and with the teleprompter (src/stats/reading-log.js). "
-    + "Kept nowhere else: a restore without it would lose the reader's history. "
-    + "Merged on restore as on a sync, one entry per device per chapter.",
+    "The reading log as it was kept inside the file before it moved to the "
+    + "reading_sessions table (src/stats/reading-log.js): per chapter and device, "
+    + "the time by hand and with the teleprompter, and `moved`, a note of the "
+    + "entries already moved to the table, so an older copy cannot bring them "
+    + "back. Carried because the entries not yet moved are kept nowhere else; "
+    + "merged on restore as on a sync, and moved once the file is opened.",
+  readingLogFrom:
+    "The cloud ids a restored file had before it was deleted: its reading log "
+    + "rows are still filed under them, and are moved to its new id once it "
+    + "has one (src/stats/reading-log-live.js).",
   linkIds:
     "The ids this deck answers to for [[links]], one minted per device. Unioned "
     + "on restore: every device holds a piece of the truth.",
@@ -322,6 +328,7 @@ export const SHARE_META_POLICY = {
   bookmark: SHARE_POLICY_PROGRESS,
   readingPosition: SHARE_POLICY_PROGRESS,
   readingLog: SHARE_POLICY_PROGRESS,
+  readingLogFrom: SHARE_POLICY_PROGRESS,
   linkIds: SHARE_POLICY_REMAP,
   noteAnchors: SHARE_POLICY_REMAP,
   importedFrom: SHARE_POLICY_REMAP,
@@ -459,7 +466,10 @@ export const NOT_BACKED_UP_SETTINGS_KEYS = {
   // Reading progress and time spent (src/stats/).
   "recall:reading-stats-v1": "This device's reading progress and time spent. Carried by its own row in reading_stats, not by a backup: restored onto another device it would be counted twice.",
   "recall:reading-stats-devices-v1": "A cache of the other devices' reading stats, pulled again on every sync.",
-  "recall:reading-speed-v1": "How fast the reader reads on THIS device — what its time-left estimates divide by; wrong on any other."
+  "recall:reading-speed-v1": "How fast the reader reads on THIS device — what its time-left estimates divide by; wrong on any other.",
+  // The reading log (src/stats/reading-log-live.js).
+  "recall:reading-log-outbox-v1": "This device's reading not yet sent to the reading_sessions table. Carried by the table, not by a backup: restoring an older copy over the key would drop what was read since.",
+  "recall:reading-log-cache-v1": "A cache of what the account's reading log adds up to for the files read lately, pulled again from the tables."
 };
 
 // Families of keys built at run time — `<prefix><something>` — where the

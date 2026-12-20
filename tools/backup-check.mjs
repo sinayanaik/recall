@@ -150,6 +150,7 @@ const META_FIXTURES = {
     v: 1, resetAt: {}, devices: { "dev-a": "Phone" },
     parts: { notes: { chapters: { "the roads#1": { title: "The Roads", index: 1, units: 3000, dev: { "dev-a": { ms: 600000, tpMs: 120000, units: 2000, tpUnits: 400, first: 1_800_000_000_000, last: 1_800_000_600_000, done: 1_800_000_600_000 } } } } } }
   },
+  readingLogFrom: ["deck-before-it-was-deleted"],
   linkIds: ["lnk-one"],
   quickNoteCategories: [{ id: "q1", name: "Ideas", color: "#ff0" }],
   noteAnchors: { x: { offset: 3 } },

@@ -44,12 +44,63 @@ if (end === -1) {
 }
 const embedded = readme.slice(bodyStart, end);
 
+// The second block: "Already set up? Add the reading log tables" — section 4f
+// alone, for a project that is already set up. It is what an existing user
+// pastes, so it has to be the file's section 4f word for word, and the section
+// has to stay the kind of SQL that block promises: nothing that drops, deletes
+// or alters a table holding data.
+const UPGRADE_OPEN = "```sql\n-- ============================================================================\n-- 4f. The reading log";
+const extraFailures = [];
+let extraChecks = 0;
+const upgradeStart = readme.indexOf(UPGRADE_OPEN);
+extraChecks += 1;
+if (upgradeStart === -1) {
+  extraFailures.push("README.md has no \"Already set up? Add the reading log tables\" ```sql block (section 4f alone).");
+} else {
+  const upgradeBodyStart = upgradeStart + "```sql\n".length;
+  const upgradeEnd = readme.indexOf("\n```", upgradeBodyStart);
+  const upgrade = readme.slice(upgradeBodyStart, upgradeEnd);
+  extraChecks += 2;
+  if (!sql.includes(upgrade)) extraFailures.push("README's reading-log upgrade block is not section 4f of supabase_setup.sql word for word. Copy it again from the file.");
+  if (!upgrade.trimEnd().endsWith("-- End of 4f.")) extraFailures.push("README's reading-log upgrade block stops before \"-- End of 4f.\".");
+  // Every statement, comments stripped.
+  const code = upgrade.split("\n").filter((line) => !line.trim().startsWith("--")).join("\n");
+  const forbidden = [
+    [/\bDROP\s+TABLE\b/i, "DROP TABLE"],
+    [/\bDROP\s+(VIEW|FUNCTION|TRIGGER|INDEX|SCHEMA|COLUMN)\b/i, "DROP of a view, function, trigger, index, schema or column"],
+    [/\bTRUNCATE\b/i, "TRUNCATE"],
+    [/\bDELETE\s+FROM\b/i, "DELETE FROM"],
+    [/\bUPDATE\s+\w+\s+SET\b/i, "UPDATE … SET"],
+    [/\bALTER\s+COLUMN\b/i, "ALTER COLUMN"]
+  ];
+  for (const [pattern, name] of forbidden) {
+    extraChecks += 1;
+    if (pattern.test(code)) extraFailures.push(`Section 4f must stay non-destructive, and it contains ${name}.`);
+  }
+  // ALTER TABLE only on its own three tables (enabling RLS, adding a constraint).
+  const own = new Set(["reading_sessions", "reading_chapter_aliases", "reading_log_resets"]);
+  for (const match of code.matchAll(/\bALTER\s+TABLE\s+(\w+)/gi)) {
+    extraChecks += 1;
+    if (!own.has(match[1])) extraFailures.push(`Section 4f alters ${match[1]}, which is not one of its own tables.`);
+  }
+  for (const match of code.matchAll(/\bDROP\s+POLICY\s+IF\s+EXISTS\s+"[^"]+"\s+ON\s+(\w+)/gi)) {
+    extraChecks += 1;
+    if (!own.has(match[1])) extraFailures.push(`Section 4f drops a policy on ${match[1]}, which is not one of its own tables.`);
+  }
+}
+if (extraFailures.length) {
+  for (const failure of extraFailures) console.error(`readme-sql-check: ${failure}`);
+  console.log(`CHECK: ${extraChecks} checks · ${extraFailures.length} failed`);
+  process.exit(1);
+}
+
 if (embedded === sql) {
   console.log(`README's embedded SQL matches supabase_setup.sql (${sql.split("\n").length} lines)`);
+  console.log(`README's reading-log upgrade block is section 4f word for word, and non-destructive (${extraChecks} checks)`);
   // One assertion per line compared — the count is the point, not the 1: a run
   // that found the block and compared 572 lines reads differently from one that
   // never located the block at all.
-  console.log(`CHECK: ${sql.split("\n").length} checks · 0 failed`);
+  console.log(`CHECK: ${sql.split("\n").length + extraChecks} checks · 0 failed`);
   process.exit(0);
 }
 

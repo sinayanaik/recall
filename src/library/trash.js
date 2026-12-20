@@ -33,6 +33,7 @@ import { flushWorkingDeck } from "../ui/edit-mode.js?v=__BUILD__";
 import { addKnownFolder, normalizeDeckCategory } from "./folders.js?v=__BUILD__";
 import { generateLocalDeckId, readLocalDeckIndex, writeLocalDeckIndex } from "./local-library.js?v=__BUILD__";
 import { deleteDeckEverywhere } from "./tombstones.js?v=__BUILD__";
+import { forgetReadingLogOf } from "../stats/reading-log-live.js?v=__BUILD__";
 
 export const TRASH_DB = "recall-trash";
 export const TRASH_STORE = "items";
@@ -248,6 +249,12 @@ export function snapshotForRestore(item, newLocalId, now = new Date().toISOStrin
   // Answer to every id the file had, so [[links]] other files hold to it —
   // written with its old cloud id or old local id — still open it.
   meta.linkIds = noteLinkAliasesFor({ linkIds: [...(Array.isArray(meta.linkIds) ? meta.linkIds : []), item.fromDeckId, item.fromLocalId] }, newLocalId);
+  // Its reading log is rows filed under the cloud id it had; once it has a new
+  // one, they are moved across (src/stats/reading-log-live.js).
+  if (item.fromDeckId) {
+    const from = Array.isArray(meta.readingLogFrom) ? meta.readingLogFrom : [];
+    meta.readingLogFrom = [...new Set([...from, String(item.fromDeckId)])];
+  }
   const title = source.deckTitle || item.title || "Untitled file";
   const snapshot = {
     ...source,
@@ -354,6 +361,9 @@ export async function eraseForever(trashId) {
   const item = await readTrashItem(trashId);
   await removeTrashItem(trashId);
   if (item?.fromLocalId) await dropLocalDocuments(item.fromLocalId);
+  // Gone for good: so is its reading log, here and in the tables.
+  if (item?.fromDeckId) forgetReadingLogOf(item.fromDeckId);
+  if (item?.fromLocalId) forgetReadingLogOf(`local:${item.fromLocalId}`);
 }
 
 export async function emptyTrash() {
