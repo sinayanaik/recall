@@ -565,6 +565,11 @@ const checks = [
   // above. And the palette over it: every theme's accents, on every paper,
   // readable and in the theme's own hue (src/format/paper-palette.js).
   ["paper-tones   ", ["node", ["tools/paper-tones-check.mjs"], ROOT]],
+  // The Notes teleprompter's time left (src/notes/teleprompter-eta.js): read
+  // off the real pace over the last two minutes of playing, a move not taken
+  // for pace, and a clock that counts down a second a second and never jumps.
+  // Pure Node; the browser half is in the teleprompter check below.
+  ["tp-time-left  ", ["node", ["tools/teleprompter-eta-check.mjs"], ROOT]],
   // The Canvas's type: ◐ Canvas → Blocks / Headings / Code / Labels, whether
   // every variable they write is read by a stylesheet, a Block's own type stored
   // as only what was set, and a diagram on a page told its page's colours.

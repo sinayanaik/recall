@@ -33,6 +33,10 @@ export const PACE_MAX = 1.25;
 // make it up. So the factor stays within an eighth either way, and is itself
 // eased (easePace) so it changes over a couple of seconds and never between
 // one frame and the next.
+// Since the note's speed became one steady pace for the file
+// (src/notes/teleprompter.js), its clock counts the words moved at that same
+// steady density, so all it is ever owed is the time a long frame did not
+// move: it no longer speeds the text through a list to make up words.
 // The PDF's glides between columns owe more, more often, and keep the
 // defaults above.
 const STEADY_PACE = { min: 0.88, max: 1.12, catchup: 10 };
