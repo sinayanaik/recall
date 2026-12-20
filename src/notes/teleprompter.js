@@ -64,19 +64,20 @@
 // Speed is in words a minute, which is how reading speed is measured everywhere
 // else in the app (src/stats/reading-speed.js), and the default IS the reader's
 // measured speed once there is one. It is turned into ONE steady speed on the
-// screen: pixels a second from the words a pixel of the file packs on average
-// — the screen it started on, taken as worth three screens, and then every
-// pixel that has passed the band since, at the density measured there (the
-// line just read and the fifteen coming, every 750ms). The longer it plays,
-// the less any one stretch moves it, and it never moves by more than a
-// hundredth a second.
+// screen — so many lines a minute — from the words a PARAGRAPH of the note
+// packs: a prior from the type alone, refined by the note's own paragraphs as
+// they come on screen (see "The speed: the words a paragraph packs"). The same
+// words a minute and the same type give the same speed wherever the reader
+// starts, twice the words a minute twice the speed, and the words a minute set
+// are the words a minute read in the note's prose.
 //
 // "The speed is not uniform … though I have saved the same speed, it goes slow
 // sometimes and very fast sometimes": it used to follow the density AT THE
 // BAND, so a list, a heading, a short line or a picture raced past and a dense
-// paragraph crawled, and the word clock nudged it by up to an eighth more to
-// make up the words. Now the words a minute are the file's average, and the
-// text moves at one pace through all of it. A long frame on a slow phone moves
+// paragraph crawled. Then it followed the density of everything on the screen
+// it started on and everything that passed after, which a list or a heading
+// at the start set two or three times too fast. Now lists, headings, code and
+// pictures pass at the pace of the prose. A long frame on a slow phone moves
 // the text by little more than an ordinary frame's worth — never a jump — and
 // the word clock makes up the rest gently (src/notes/teleprompter-pace.js).
 // The time left is read off how fast the reading has really gone
@@ -187,16 +188,6 @@ const RAMP_OUT_S = 0.25;
 const DENSITY_MS = 750;
 const WATCH_MS = 250;
 
-// The steady speed (see the header). The screen it started on counts as this
-// many screens of text read, so one sparse first screen — a title and a list —
-// cannot set the pace for the rest; and the speed follows the file's average
-// over STEADY_EASE_S, never by more than STEADY_RATE_MAX of itself a second,
-// which no eye sees. It used to follow the density at the band over 4s at up
-// to 6% a second: a list or a heading was a surge, a paragraph a slowing.
-const STEADY_PRIOR_SCREENS = 3;
-const STEADY_EASE_S = 20;
-const STEADY_RATE_MAX = 0.01;
-
 let settingsCache = null;
 
 // Any value inside the setting's floor and ceiling — not the slider's range,
@@ -293,7 +284,9 @@ export function teleprompterSnapshot() {
     rewinding: Boolean(teleprompterSession.rewinding),
     pxPerSecond: teleprompterPxPerSecond(),
     wordsPerPx: teleprompterSession.wordsPerPx,
-    steadyWordsPerPx: steadyWordsPerPx(),
+    proseWordsPerPx: proseWordsPerPx(),
+    typeWordsPerPx: teleprompterSession.prose?.prior || 0,
+    proseSampled: teleprompterSession.prose ? { words: teleprompterSession.prose.words, px: teleprompterSession.prose.px } : null,
     densityAtBand: teleprompterSession.densityTarget,
     playSeconds: teleprompterSession.playS,
     realPace: paceFit(teleprompterSession.paceHistory),
@@ -306,6 +299,7 @@ export function teleprompterSnapshot() {
     subPixelDropped: teleprompterSession.subPixelDropped,
     fraction: teleprompterSession.fraction,
     wordsPerMarkdownWord: teleprompterSession.lambda,
+    lambdaGuess: teleprompterSession.lambdaGuess,
     leftMs: teleprompterTimeLeftMs(),
     settings: { ...teleprompterSession.settings }
   };
@@ -474,7 +468,7 @@ function applyTeleprompterType(view) {
   teleprompterSession.wordsPerPx = 0;
   teleprompterSession.densityTarget = 0;
   teleprompterSession.screenWordsPerPx = 0;
-  teleprompterSession.steady = null;
+  teleprompterSession.prose = null;
   rebaseWordClock(teleprompterSession.clock, { measure: true });
 }
 
@@ -623,10 +617,10 @@ function measureTeleprompterDensity(view) {
   let wordless = 0;
   let screenWords = 0;
   let screenHeight = 0;
-  let wideWords = 0;
-  let wideHeight = 0;
-  let wideWordless = 0;
   let width = 0;
+  let allWords = 0;
+  let allPx = 0;
+  const paragraphs = [];
   for (let i = 0; block && i < 60; i += 1) {
     const rect = block.getBoundingClientRect();
     if (rect.top > bottom) break;
@@ -636,17 +630,17 @@ function measureTeleprompterDensity(view) {
       const slot = slotBottom - rect.top;
       const inside = Math.max(0, Math.min(slotBottom, to) - Math.max(rect.top, from));
       const insideScreen = Math.max(0, Math.min(slotBottom, bottom) - Math.max(rect.top, box.top));
+      if (insideScreen > 0 && slot > 0) {
+        allWords += (blockWords(block) * insideScreen) / slot;
+        allPx += insideScreen;
+      }
       const text = block.matches(TELEPROMPTER_TEXT_BLOCKS);
+      if (block.tagName === "P") paragraphs.push([block, rect]);
       if (!text) {
         wordless += inside;
-        wideWordless += insideScreen;
       } else if (slot > 0) {
         screenWords += blockWords(block);
         screenHeight += slot;
-        if (insideScreen > 0) {
-          wideWords += (blockWords(block) * insideScreen) / slot;
-          wideHeight += insideScreen;
-        }
         if (inside > 0) {
           words += (blockWords(block) * inside) / slot;
           height += inside;
@@ -656,13 +650,29 @@ function measureTeleprompterDensity(view) {
     }
     block = next;
   }
-  // What the type predicts: a word is about six characters with its space, a
-  // character about half an em; plus some paragraph spacing. Only a fallback
-  // for a screen with too little text on it to measure, and a guard against a
-  // measure that is plainly not prose — never the speed of ordinary text. The
-  // floor is low because a wide line makes sparse text look sparser: a list of
-  // six-word points fills a third of a phone's lines and a sixth of a
-  // monitor's, and a floor of a third held the monitor's lists slow.
+  // The words a paragraph packs (see "The speed" below): from the type afresh
+  // when it is new or the text is wrapped to a new width (a rotation, a window
+  // made wider), then from each paragraph that comes on screen.
+  const wrapWidth = view.clientWidth;
+  let fresh = false;
+  if (!teleprompterSession.prose || teleprompterSession.prose.width !== wrapWidth) {
+    const sample = paragraphs[0]?.[0] || null;
+    teleprompterSession.prose = {
+      width: wrapWidth,
+      line,
+      gap: paragraphGap(getComputedStyle(sample || view)),
+      prior: typeProseWordsPerPx(view, sample, line),
+      words: 0,
+      px: 0,
+      seen: new WeakSet()
+    };
+    fresh = true;
+  }
+  paragraphs.forEach(([paragraph, rect]) => sampleProse(paragraph, rect, box.top, bottom, line));
+  // What the type predicts, roughly: a word is about six characters with its
+  // space, a character about half an em; plus some paragraph spacing. Only a
+  // guard on the density at the band and the screen's, and a fallback for a
+  // screen with too little text to measure.
   const style = getComputedStyle(view);
   const fontPx = parseFloat(style.fontSize) || 16;
   const wordsPerLine = Math.max(3, (width || view.clientWidth) / (fontPx * 0.5 * 6));
@@ -676,52 +686,135 @@ function measureTeleprompterDensity(view) {
   height += wordless;
   const measured = words && height >= line * 2 ? words / height : 0;
   const sample = measured ? Math.min(predicted * 3, Math.max(predicted / 5, measured)) : (session.densityTarget || predicted);
-  // The density at the band: what the words passing it are counted at.
+  // The density at the band, for tools/teleprompter-check.mjs to show how much
+  // the text varies under a speed that does not.
   session.densityTarget = session.densityTarget ? session.densityTarget + 0.5 * (sample - session.densityTarget) : sample;
-  // The steady speed's start: this screen, measured as the band is — the part
-  // of each block on screen, a picture at the text's pace — as though
-  // STEADY_PRIOR_SCREENS of it had been read. Again when the text is wrapped
-  // to a new width (a rotation, a window made wider), and the speed taken
-  // from it at once — the text has just been laid out afresh anyway.
-  const wrapWidth = view.clientWidth;
-  if (!session.steady || session.steady.width !== wrapWidth) {
-    const wide = wideHeight >= line * 2
-      ? Math.min(predicted * 3, Math.max(predicted / 5, (wideWords + wideWordless * session.screenWordsPerPx) / (wideHeight + wideWordless)))
-      : session.densityTarget;
-    const priorPx = STEADY_PRIOR_SCREENS * Math.max(line * 4, view.clientHeight);
-    session.steady = { width: wrapWidth, priorPx, priorWords: wide * priorPx, px: 0, words: 0 };
-    session.wordsPerPx = steadyWordsPerPx();
+  // The speed: the prose this was measuring for, set when the type is new.
+  if (fresh || !session.wordsPerPx) session.wordsPerPx = proseWordsPerPx();
+  // The time left's first guess at the clock's words to the note's (see
+  // screenLambda), followed over the screens that pass.
+  if (allWords > 0 && allPx >= line * 4) {
+    const guess = Math.min(LAMBDA_GUESS_MAX, Math.max(LAMBDA_GUESS_MIN, (allPx * proseWordsPerPx()) / allWords));
+    session.lambdaGuess = session.lambdaGuess ? session.lambdaGuess + 0.2 * (guess - session.lambdaGuess) : guess;
   }
-  if (!session.wordsPerPx) session.wordsPerPx = steadyWordsPerPx();
 }
 
-// The words a pixel of the file packs, on average: the start and everything
-// that has passed the band since.
-function steadyWordsPerPx() {
-  const steady = teleprompterSession?.steady;
-  if (!steady) return 0;
-  return (steady.priorWords + steady.words) / (steady.priorPx + steady.px);
+// ── The speed: the words a paragraph packs ─────────────────────────────────
+//
+// "The scrolling speed is utterly unreliable … for the same wpm scrolling is
+// too fast and sometimes too slow and changing wpm doesn't seem to matter
+// much." The speed used to come from the density of everything on the screen
+// it started on, counted as three screens read, and then of everything that
+// passed the band, followed at up to a percent a second. A heading and a list
+// pack a third of the words a paragraph does in the same height: started on
+// one, the prose after it ran two or three times too fast for a minute or
+// more, and every list and every paragraph moved it on, slowly, the whole
+// way down — by more, within seconds, than a step of the speed did.
+//
+// Now it is the words a PARAGRAPH packs, and nothing else. A prior from the
+// type alone — the width of an average word of plain prose in the note's
+// font, so many to a line of the note's width, a line height and a
+// paragraph's spacing — refined by the note's own paragraphs of two lines or
+// more as they come on screen, each counted once, and never more than a
+// little way from the prior. Lists, headings, quotations, code and pictures
+// say nothing about it: they pass at the same pace on the screen, so many
+// lines a minute, and the words a minute set are the words a minute read in
+// the note's prose. The same words a minute and the same type give the same
+// speed wherever the reader starts, and twice the words a minute twice the
+// speed. It is taken up when the type is new and at each ▶, never while the
+// text is moving.
+
+// Plain prose, for the width of an average word with its space.
+const REFERENCE_PROSE = "When we read a page of plain prose our eyes move along each line in short "
+  + "jumps and come to rest on most of the longer words, while the small ones between them are taken "
+  + "in at a glance. A reader who has done this for many years can hold a steady pace through a long "
+  + "chapter, slowing down only where the argument turns or a new idea needs a moment of thought before "
+  + "the next sentence begins and the story carries on to the end of the paragraph.";
+const REFERENCE_WORDS = REFERENCE_PROSE.split(" ").length;
+
+// A paragraph of the prior is this many words: so many full lines, half a line
+// more for the short last one, and its spacing after. In lines instead, the
+// short last line was left out, and on a wide screen — where a paragraph is
+// two or three lines and the last one is a good part of it — the prior packed
+// a quarter more words than the note's paragraphs did.
+const PROSE_PARAGRAPH_WORDS = 60;
+// The prior counts as this many lines of the note's paragraphs already read:
+// one paragraph's worth, so the note's own outweigh it as soon as a few are on
+// screen. Taken alone it was a tenth off on a wide screen of short paragraphs.
+const PROSE_PRIOR_LINES = 4;
+// The note's own paragraphs move it no further than this from the prior: a
+// note of long identifiers or a language with long words reads slower than
+// plain English, but not so differently that a measure past this is right.
+const PROSE_MIN = 0.7;
+const PROSE_MAX = 1.4;
+
+const wordWidthCache = new Map();
+let measureContext = null;
+
+function averageWordPx(style) {
+  const font = `${style.fontStyle} ${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+  let px = wordWidthCache.get(font);
+  if (px === undefined) {
+    px = 0;
+    try {
+      measureContext = measureContext || document.createElement("canvas").getContext("2d");
+      if (measureContext) {
+        measureContext.font = font;
+        px = measureContext.measureText(`${REFERENCE_PROSE} `).width / REFERENCE_WORDS;
+      }
+    } catch { px = 0; }
+    // No canvas: a word is about six characters with its space, half an em each.
+    if (!(px > 0)) px = (parseFloat(style.fontSize) || 16) * 3;
+    wordWidthCache.set(font, px);
+  }
+  return px;
 }
 
-// The speed the loop moves at now: the words a minute set, through the file's
-// average density, nudged by the word clock only to make up long frames.
+// A paragraph's spacing: the larger of its margins, which collapse together.
+function paragraphGap(style) {
+  return Math.max(parseFloat(style.marginTop) || 0, parseFloat(style.marginBottom) || 0);
+}
+
+// The words a pixel of the note's paragraphs packs, from the type alone.
+function typeProseWordsPerPx(view, paragraph, line) {
+  const style = getComputedStyle(paragraph || view);
+  let width = paragraph?.clientWidth || 0;
+  if (!width) {
+    const own = getComputedStyle(view);
+    width = view.clientWidth - (parseFloat(own.paddingLeft) || 0) - (parseFloat(own.paddingRight) || 0);
+  }
+  // A line ends, on average, half a word short of its width.
+  const perLine = Math.max(1, width / averageWordPx(style) - 0.5);
+  return PROSE_PARAGRAPH_WORDS / ((PROSE_PARAGRAPH_WORDS / perLine + 0.5) * line + paragraphGap(style));
+}
+
+// A paragraph fully on screen, of two lines or more, not counted yet: into the
+// measure, with its own spacing (not whatever a heading after it adds).
+function sampleProse(block, rect, top, bottom, line) {
+  const prose = teleprompterSession?.prose;
+  if (!prose || block.tagName !== "P" || prose.seen.has(block)) return;
+  if (rect.top < top || rect.bottom > bottom || rect.height < line * 1.5) return;
+  const words = blockWords(block);
+  if (!words) return;
+  prose.seen.add(block);
+  prose.words += words;
+  prose.px += rect.height + prose.gap;
+}
+
+function proseWordsPerPx() {
+  const prose = teleprompterSession?.prose;
+  if (!prose?.prior) return 0;
+  const priorPx = PROSE_PRIOR_LINES * prose.line;
+  const blended = (prose.prior * priorPx + prose.words) / (priorPx + prose.px);
+  return Math.min(prose.prior * PROSE_MAX, Math.max(prose.prior * PROSE_MIN, blended));
+}
+
+// The speed the loop moves at now: the words a minute set, through the words
+// a paragraph packs, nudged by the word clock only to make up long frames.
 function teleprompterPxPerSecond() {
   const session = teleprompterSession;
   if (!session?.wordsPerPx) return 0;
   return (session.wpm / 60 / session.wordsPerPx) * paceFactor(session.clock, session.wpm);
-}
-
-function easeTeleprompterDensity(dt) {
-  const session = teleprompterSession;
-  const target = steadyWordsPerPx();
-  if (!(target > 0)) return;
-  if (!session.wordsPerPx) {
-    session.wordsPerPx = target;
-    return;
-  }
-  const change = (target - session.wordsPerPx) * (1 - Math.exp(-dt / STEADY_EASE_S));
-  const most = session.wordsPerPx * STEADY_RATE_MAX * dt;
-  session.wordsPerPx += Math.max(-most, Math.min(most, change));
 }
 
 // ── Where the text is drawn ────────────────────────────────────────────────
@@ -954,7 +1047,6 @@ function teleprompterFrame(now) {
     measureTeleprompterDensity(view);
     session.measuredAt = now;
   }
-  easeTeleprompterDensity(dt);
   // Moved by something else — the reader's step, scroll anchoring: carried on
   // from, and not a lag to make up. lastWritten is what scrollTop read back
   // after the last write, so anything past a rounding is a move; left alone,
@@ -976,15 +1068,10 @@ function teleprompterFrame(now) {
     const { clock } = session;
     const counted = Math.min(FRAME_COUNT_MAX_S, elapsed);
     wordsDueFor(clock, session.wpm, session.ease, counted);
-    // Counted at the steady density the speed is set by, so the clock owes
-    // only the time a long frame did not move — never the words a list or a
-    // heading has fewer of, which it used to make up by speeding the text.
+    // Counted at the density the speed is set by, so the clock owes only the
+    // time a long frame did not move — never the words a list or a heading
+    // has fewer of, which it used to make up by speeding the text.
     wordsDone(clock, step * session.wordsPerPx, session.ease >= 1);
-    // ...and the file's average learns from the words really passing.
-    if (session.steady && step > 0) {
-      session.steady.px += step;
-      session.steady.words += step * (session.densityTarget || session.wordsPerPx);
-    }
     if (session.ease >= 1) session.playS += counted;
   }
   setNotesAutoScrolling(true);
@@ -1073,10 +1160,28 @@ const STATUS_TEXT = {
 // words between Notes' reading line and the band − the words the clock has
 // counted since. Between two readings it only goes down.
 
-// Lambda starts at 1 as though this many words had been read at it, and only
-// leaves it as the words actually read outweigh them: the first readings span
-// a heading and a paragraph or two, and taken alone they tipped it by a tenth.
+// Lambda starts at the screen's guess (screenLambda) as though this many words
+// had been read at it, and only leaves it as the words actually read outweigh
+// them: the first readings span a heading and a paragraph or two, and taken
+// alone they tipped it by a tenth.
 const LAMBDA_PRIOR_WORDS = 300;
+
+// The guess, from what is on screen: its height at the words a paragraph packs
+// (the words the clock counts) over the words in it, code and tables too. In
+// prose that is 1. It used to be 1 always, which held while the speed came
+// from the density of everything on the screen; since the speed is the
+// paragraphs', a note of lists, tables and code counts more clock words than
+// it has, and from 1 the time left said a fifth too little.
+const LAMBDA_GUESS_MIN = 0.6;
+const LAMBDA_GUESS_MAX = 2.5;
+
+function screenLambda() {
+  return teleprompterSession?.lambdaGuess || 1;
+}
+
+function lambdaNow() {
+  return teleprompterSession?.lambda || screenLambda();
+}
 
 // How much of the difference between a new reading and what the last one
 // said is kept: see foldExactReading.
@@ -1088,6 +1193,7 @@ const READING_TRUST_KEEP = 0.5;
 function forgetTimeLeftLearning() {
   if (!teleprompterSession) return;
   teleprompterSession.lambda = 0;
+  teleprompterSession.lambdaGuess = 0;
   teleprompterSession.lambdaBase = null;
   teleprompterSession.leftFix = null;
   teleprompterSession.typeAt = performance.now();
@@ -1137,7 +1243,7 @@ function recordTeleprompterPace() {
   // few in a row mean the one before them was the stray, and start afresh.
   const last = session.paceLast;
   if (last && last.segment === session.paceHistory.segment && at > last.at) {
-    const expected = ((session.wpm / 60) / (session.lambda || 1)) * (at - last.at);
+    const expected = ((session.wpm / 60) / lambdaNow()) * (at - last.at);
     const drop = last.wordsLeft - exact.wordsLeft;
     if (drop < expected * PACE_DROP_MIN - PACE_DROP_SLACK || drop > expected * PACE_DROP_MAX + PACE_DROP_SLACK) {
       session.paceStrays += 1;
@@ -1190,7 +1296,7 @@ function foldExactReading() {
   } else {
     const words = base.wordsLeft - reading.wordsLeft;
     const done = reading.done - base.done;
-    if (words > 0 && done > 0) session.lambda = (done + LAMBDA_PRIOR_WORDS) / (words + LAMBDA_PRIOR_WORDS);
+    if (words > 0 && done > 0) session.lambda = (done + LAMBDA_PRIOR_WORDS * screenLambda()) / (words + LAMBDA_PRIOR_WORDS);
   }
   // An anchor lands a few dozen words either side of where the band really
   // is, and taken at its word the estimate jumped by that much at every one.
@@ -1206,7 +1312,7 @@ function foldExactReading() {
 // clock has counted since.
 function wordsLeftFrom(fix) {
   const session = teleprompterSession;
-  return fix.wordsLeft * (session.lambda || 1) + fix.trim
+  return fix.wordsLeft * lambdaNow() + fix.trim
     - (session.lineGap || 0) * (session.wordsPerPx || 0) - (session.clock.done - fix.done);
 }
 
@@ -1235,7 +1341,7 @@ function teleprompterTimeLeftMs() {
   const shown = session.shownLeft;
   // Words between the progress row's reading line and the band, in the
   // note's own words: the band has passed them already.
-  const gapWords = ((session.lineGap || 0) * (session.wordsPerPx || 0)) / (session.lambda || 1);
+  const gapWords = ((session.lineGap || 0) * (session.wordsPerPx || 0)) / lambdaNow();
   // Moved since the pace was last read (a step, a scroll while paused): the
   // pace still holds, but the words left are the new place's.
   const moved = movedSince(session.paceMoves, session.paceScrollTop);
@@ -1265,7 +1371,7 @@ function rawTimeLeftMs() {
   const session = teleprompterSession;
   const rate = session.wpm / 60;
   // Until it is learned, a markdown word is a word: so it is, in prose.
-  const lambda = session.lambda || 1;
+  const lambda = lambdaNow();
   const fix = session.leftFix;
   if (fix && fix.moves === session.moves) return (Math.max(0, wordsLeftFrom(fix)) / rate) * 1000;
   // Moved since the last reading: the progress row's own estimate, until the
@@ -1385,10 +1491,11 @@ export function startTeleprompter() {
     cadence: newFrameCadence(),
     aheadIndex: -1,
     lambda: 0,
+    lambdaGuess: 0,
     lambdaBase: null,
     moves: 0,
     leftFix: null,
-    steady: null,
+    prose: null,
     playS: 0,
     paceHistory: newPaceHistory(),
     paceMoves: -1,
@@ -1563,6 +1670,9 @@ function playTeleprompter() {
   teleprompterSession.lastFrameAt = 0;
   resyncPosition();
   rebaseWordClock(teleprompterSession.clock, { measure: true });
+  // The paragraphs seen since the speed was set, taken up now rather than
+  // while the text moves.
+  if (teleprompterSession.wordsPerPx && teleprompterSession.prose) teleprompterSession.wordsPerPx = proseWordsPerPx();
   holdScreenAwake();
   scheduleTeleprompterFrame();
   paintTeleprompter();

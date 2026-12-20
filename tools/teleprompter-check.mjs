@@ -22,8 +22,10 @@
 // style and no long task; paused, the note carries no transform; By hand
 // keeps the band and moves nothing; and the time left is what the run then
 // takes, on a note of lists, tables and code. Last: the words a minute set are
-// the words a minute read — counted block by block as they cross the band — on
-// a phone, a tablet and a desktop alike; nothing shakes — the speed holds
+// the words a minute read in prose — counted block by block as they cross the
+// band — on a phone, a tablet and a desktop alike; the same words a minute is
+// the same speed wherever the reader starts, in proportion to the words a
+// minute set; nothing shakes — the speed holds
 // steady through headings, lists and long frames, a long frame is never a
 // jump, and on a screen whose scrollTop holds device pixels (every real phone)
 // the text is written there a device pixel at a time with no transform; and a
@@ -1540,6 +1542,11 @@ try {
       if (!(moved * want > after.line * 0.3 && moved * want < after.line * 2.6)) problems.push(`${label}: moved ${moved}px for a ${after.line}px line`);
       if (after.off == null || Math.abs(after.off) > 1.5) problems.push(`${label}: the nearest line is ${after.off}px off the band`);
     };
+    // The press paused the text wherever it was, between two lines as often
+    // as not, and ↓ from there goes to the next line, however near: one first
+    // to land a line on the band, so the steps measured are whole lines.
+    await key("ArrowDown", "ArrowDown", 40);
+    await sleep(400);
     await stepAndLook("paused, ↓", "ArrowDown", "ArrowDown", 40);
     await stepAndLook("paused, ↓ again", "ArrowDown", "ArrowDown", 40);
     await stepAndLook("paused, ↑", "ArrowUp", "ArrowUp", 38);
@@ -1632,10 +1639,9 @@ try {
   // moment each block's top crosses the middle of the band, and the words of
   // the blocks between the first such moment and the last, over the time
   // between them. Whole blocks, so no guess at where in a line the band is.
-  // On a note of sections, from one section's heading to a later one's: the
-  // speed is one steady pace for the file, so a list or a quotation passes in
-  // fewer words a minute and a paragraph in more, and only whole sections
-  // read at the words a minute set.
+  // On a note of paragraphs: the speed is one steady pace, so many of the
+  // paragraphs' lines a minute, so a list or a quotation passes in fewer
+  // words a minute and paragraphs read at the words a minute set.
   // The speed used to come from the density of the whole screen, from its top
   // edge down — text read a minute ago, and more or less of it by the size of
   // the screen — and this note read 8–10% slow on a phone and a tablet and
@@ -1740,9 +1746,11 @@ try {
     const problems = [];
     const rates = [];
     for (const profile of PROFILES) {
-      // A section is about 235 words, 23s at 600 wpm: 50s crosses two
-      // headings at least, so one whole section is always timed.
-      const read = await readWpm(profile, TEXT_MIX_FIXTURE, { ms: 50000, section: "h2" });
+      // In prose: the speed is so many lines a minute, the lines of the note's
+      // paragraphs, so a list or a heading passes at the same pace with fewer
+      // words in it (see "the same words a minute is the same speed wherever
+      // it starts" for a note of every kind of block).
+      const read = await readWpm(profile, FIXTURE, { ms: 30000 });
       problems.push(wpmProblem(profile.name, read));
       if (read.wpm) rates.push(read.wpm);
     }
@@ -1756,7 +1764,7 @@ try {
   // "Severe shaking … the flow of texts are not smooth": the text stepping
   // back and forth, jumping now and then, surging. Each on a fresh page, with
   // the teleprompter started from the twentieth paragraph and up to speed.
-  async function openPlaying(profile, fixture, settings) {
+  async function openPlaying(profile, fixture, settings, start = { selector: "p", index: 20 }) {
     await page.call("Emulation.setCPUThrottlingRate", { rate: 1 });
     await page.call("Emulation.setDeviceMetricsOverride", profile.metrics);
     await page.call("Emulation.setTouchEmulationEnabled", { enabled: profile.metrics.mobile, maxTouchPoints: profile.metrics.mobile ? 5 : 1 });
@@ -1764,11 +1772,11 @@ try {
     await page.evaluate(`(settings) => localStorage.setItem("recall:teleprompter-v1", JSON.stringify(settings))`, { countdown: 0, ...settings });
     await page.goto(`${server.base}/index.html`);
     await page.evaluate(SETUP_SRC, API_SRC, fixture);
-    await page.evaluate(`() => {
+    await page.evaluate(`(selector, index) => {
       const view = document.getElementById("notesView");
-      const p = view.querySelectorAll("p")[20];
+      const p = view.querySelectorAll(selector)[index];
       view.scrollTop += p.getBoundingClientRect().top - view.getBoundingClientRect().top - 100;
-    }`);
+    }`, start.selector, start.index);
     await sleep(300);
     await page.evaluate(`() => window.__recall.api.toggleTeleprompter()`);
     await sleep(2500);
@@ -1856,6 +1864,65 @@ try {
     if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
     if (seen.spread > 0.08) return `the speed varied ${(seen.spread * 100).toFixed(1)}% over 20s`;
     if (seen.secondSpread > 0.15) return `the pixels moved in a second varied ${(seen.secondSpread * 100).toFixed(1)}%`;
+    return null;
+  });
+
+  // "For the same wpm scrolling is too fast and sometimes too slow and
+  // changing wpm doesn't seem to matter much." The speed came from the
+  // density of the screen it started on, counted as three screens read, and
+  // drifted after it with everything that passed: started on a heading and a
+  // list, the prose after them ran two or three times too fast. Now it is the
+  // words a paragraph packs, so it is the same wherever the reader starts —
+  // on a heading, a list, a quotation or a paragraph — and stays put.
+  await check("the same words a minute is the same speed wherever it starts, and stays it", async () => {
+    const problems = [];
+    for (const profile of [PROFILES[0], PROFILES[2]]) {
+      const speeds = [];
+      for (const start of [
+        { selector: "h2", index: 4 }, { selector: "ul", index: 4 }, { selector: "blockquote", index: 4 }, { selector: "p", index: 13 }
+      ]) {
+        await openPlaying(profile, TEXT_MIX_FIXTURE, { wpm: 300 }, start);
+        const first = (await snap()).pxPerSecond;
+        await sleep(8000);
+        const later = (await snap()).pxPerSecond;
+        await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+        speeds.push([start.selector, first, later]);
+        if (Math.abs(later / first - 1) > 0.03) {
+          problems.push(`${profile.name}, from a ${start.selector}: ${first.toFixed(1)} → ${later.toFixed(1)}px/s in 8s`);
+        }
+      }
+      const firsts = speeds.map(([, first]) => first);
+      const spread = Math.max(...firsts) / Math.min(...firsts) - 1;
+      console.log(`        ${profile.name}: ${speeds.map(([what, first, later]) => `${what} ${first.toFixed(1)}→${later.toFixed(1)}`).join(", ")} px/s (${(spread * 100).toFixed(1)}% apart)`);
+      if (spread > 0.05) problems.push(`${profile.name}: 300 wpm was ${firsts.map((v) => v.toFixed(1)).join(", ")}px/s by where it started`);
+    }
+    return problems.join("; ") || null;
+  });
+
+  // ...and a step of the speed is that step, at once: 10% more words a minute
+  // is 10% faster, twice as many twice as fast.
+  await check("the speed in pixels is in proportion to the words a minute", async () => {
+    await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 200 }, { selector: "ul", index: 4 });
+    const at = async (wpm) => {
+      await page.evaluate(`(wpm) => {
+        const box = document.querySelector('[data-tp-number="wpm"]');
+        if (box) { box.value = String(wpm); box.dispatchEvent(new Event("change", { bubbles: true })); }
+      }`, wpm);
+      await sleep(400);
+      return snap();
+    };
+    const base = await at(200);
+    const step = await at(220);
+    const twice = await at(400);
+    await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+    if (base.wpm !== 200 || step.wpm !== 220 || twice.wpm !== 400) return `the speed read ${base.wpm}, ${step.wpm}, ${twice.wpm} wpm`;
+    // Without the word clock's nudge for long frames, which eases in its own time.
+    const speed = (shot) => shot.pxPerSecond / shot.pace;
+    const tenth = speed(step) / speed(base);
+    const double = speed(twice) / speed(base);
+    console.log(`        200 → 220 → 400 wpm: ${speed(base).toFixed(1)} → ${speed(step).toFixed(1)} → ${speed(twice).toFixed(1)}px/s`);
+    if (Math.abs(tenth - 1.1) > 0.015) return `200 → 220 wpm went ${speed(base).toFixed(1)} → ${speed(step).toFixed(1)}px/s`;
+    if (Math.abs(double - 2) > 0.04) return `200 → 400 wpm went ${speed(base).toFixed(1)} → ${speed(twice).toFixed(1)}px/s`;
     return null;
   });
 
