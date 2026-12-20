@@ -94,6 +94,8 @@ export function anyModalOpen() {
     document.getElementById("extensionsModal")?.hidden === false ||
     // ⋯ → Page margins… (src/documents/pdf-margins.js), built on first use.
     document.getElementById("pdfMarginsModal")?.hidden === false ||
+    // The Reading log (src/stats/reading-log-sheet.js), built on first use.
+    document.getElementById("readingLogModal")?.hidden === false ||
     // New callout… in the / menu (src/notes/callout-editor.js), the same way.
     document.getElementById("calloutEditorModal")?.hidden === false ||
     // Mermaid diagram… in the / menu (src/notes/mermaid-builder.js), the same way.

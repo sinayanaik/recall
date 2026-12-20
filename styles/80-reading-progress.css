@@ -43,6 +43,21 @@
   display: none;
 }
 
+/* Pressing the row opens the Reading log. */
+.reading-progress {
+  cursor: pointer;
+}
+
+.reading-progress:hover .reading-progress-label,
+.reading-progress:focus-visible .reading-progress-label {
+  color: var(--text);
+}
+
+.reading-progress:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 .reading-progress-bar {
   position: absolute;
   top: 0;
@@ -90,6 +105,143 @@
   .reading-progress-chapter-left {
     display: none;
   }
+}
+
+/* ── The Reading log ───────────────────────────────────────────────────────
+   src/stats/reading-log-sheet.js: totals over a scrolling list of chapters,
+   one row each — title, then the time and pace, then the dates. */
+.reading-log-content {
+  max-width: 520px;
+  max-height: min(86vh, 760px);
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+  gap: 12px;
+}
+
+.reading-log-head {
+  display: grid;
+  gap: 2px;
+}
+
+.reading-log-head .prompt-modal-title {
+  margin: 0;
+}
+
+.reading-log-part {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.82rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-log-totals {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.reading-log-totals dt {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.reading-log-totals dd {
+  margin: 1px 0 0;
+  color: var(--text);
+  font-size: 0.88rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-log-rows {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+
+.reading-log-row {
+  display: grid;
+  gap: 2px;
+  padding: 8px 6px;
+  border-radius: 8px;
+}
+
+.reading-log-row + .reading-log-row {
+  border-top: 1px solid color-mix(in srgb, var(--line) 60%, transparent);
+}
+
+.reading-log-row.is-here {
+  background: color-mix(in srgb, var(--accent) 12%, var(--panel));
+}
+
+.reading-log-row-title {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.reading-log-row.is-unread .reading-log-row-title {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.reading-log-done {
+  color: var(--accent);
+}
+
+.reading-log-here {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--panel);
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: 1px;
+}
+
+.reading-log-row-facts,
+.reading-log-row-dates {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.reading-log-row-dates {
+  font-size: 0.72rem;
+}
+
+.reading-log-group {
+  padding: 10px 6px 2px;
+  color: var(--muted);
+  font-size: 0.74rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.reading-log-empty {
+  padding: 10px 6px;
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+.reading-log-foot {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.76rem;
 }
 
 /* ── Home ─────────────────────────────────────────────────────────────────── */

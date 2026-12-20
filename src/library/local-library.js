@@ -24,6 +24,7 @@ import { handleDeckStorageQuotaError, persistWorkingDeck, setDeckAutosaveStorage
 import { cardSyncSignature, dropTombstonesForLiveCards, recordDeletedCardIds, stampCardSyncState } from "../sync/cards.js?v=__BUILD__";
 import { normalizeSyncText } from "../sync/diff.js?v=__BUILD__";
 import { repairSnapshotText } from "../sync/text-repair.js?v=__BUILD__";
+import { readingLogSignature } from "../stats/reading-log.js?v=__BUILD__";
 // Closes a cycle (stats → quick-notes/categories → back here), which is the
 // case module-symbols allows for hoisted function declarations: nextSyncStamp
 // is one, and the tolerance constant beside it is only read when it is called,
@@ -588,6 +589,11 @@ export function deckContentMatches(a, b) {
   if (handwritingSignature(a.meta) !== handwritingSignature(b.meta)) return false;
   if (documentLocatorSignature(a.meta) !== documentLocatorSignature(b.meta)) return false;
   if (userContentsSignature(a.meta) !== userContentsSignature(b.meta)) return false;
+  // The reading log (src/stats/reading-log.js), coarsely: a chapter finished,
+  // or five more minutes read. Without it a file only read, never edited,
+  // never changed as far as the sync could tell, and the log never left the
+  // device; compared in full, every heartbeat would have been an upload.
+  if (readingLogSignature(a.meta?.readingLog) !== readingLogSignature(b.meta?.readingLog)) return false;
   const aCards = a.cards || [];
   const bCards = b.cards || [];
   if (aCards.length !== bCards.length) return false;

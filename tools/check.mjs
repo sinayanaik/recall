@@ -570,6 +570,12 @@ const checks = [
   // for pace, and a clock that counts down a second a second and never jumps.
   // Pure Node; the browser half is in the teleprompter check below.
   ["tp-time-left  ", ["node", ["tools/teleprompter-eta-check.mjs"], ROOT]],
+  // The reading log (src/stats/reading-log.js): how long each chapter of a
+  // file took, kept inside the file. Two devices' logs merge as a union that
+  // loses nobody's minutes, a reset travels as a stamp, a chapter keeps its
+  // history when a heading is added above it, and the file is saved — so
+  // synced — every few minutes of reading, not every heartbeat. Pure Node.
+  ["reading-log   ", ["node", ["tools/reading-log-check.mjs"], ROOT]],
   // The Canvas's type: ◐ Canvas → Blocks / Headings / Code / Labels, whether
   // every variable they write is read by a stylesheet, a Block's own type stored
   // as only what was set, and a diagram on a page told its page's colours.
@@ -929,7 +935,10 @@ const TIMEOUT_MS = {
   "handwriting": 12 * 60 * 1000,
   "release-check": 12 * 60 * 1000,
   "touch-select": 12 * 60 * 1000,
-  "interaction": 12 * 60 * 1000
+  "interaction": 12 * 60 * 1000,
+  // Times whole sections of a note at a set speed on three screens, and a
+  // note read end to end for its time left: slow on purpose.
+  "teleprompter": 12 * 60 * 1000
 };
 
 // ── Reading a check's result line ────────────────────────────────────────────
