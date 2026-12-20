@@ -592,11 +592,12 @@ export function mergeDeckMeta(cloudMeta, localMeta, { prefer = "local" } = {}) {
     else delete next.pdfReadingPositions;
   }
 
-  // meta.readingLog — how long each chapter took, one entry per device per
-  // chapter (src/stats/reading-log.js). Each device writes only its own, so the
-  // union loses nobody's minutes; a reset is a stamp that travels. Without
-  // this rule the spread above would let the pushing device's log replace the
-  // other's outright. One side alone is kept exactly as it is.
+  // meta.readingLog — the reading log as it was kept in the file before it
+  // moved to the reading_sessions table (src/stats/reading-log.js): one entry
+  // per device per chapter, and `moved`, the entries already moved out. Still
+  // merged, because an older build or a device not yet updated can push
+  // entries the table does not have yet: the union loses nobody's minutes, and
+  // an entry noted as moved stays out. One side alone is kept as it is.
   if (cloud.readingLog && local.readingLog) next.readingLog = mergeReadingLogs(cloud.readingLog, local.readingLog);
   else if (cloud.readingLog || local.readingLog) next.readingLog = local.readingLog || cloud.readingLog;
 

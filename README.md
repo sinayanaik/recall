@@ -18,6 +18,7 @@ Recall is a static cards-and-notes study app backed by **your own Supabase proje
 - [Step 1 — Put the files on a web server](#step-1--put-the-files-on-a-web-server)
 - [Step 2 — Create a Supabase project](#step-2--create-a-supabase-project)
 - [Step 3 — Run the setup SQL](#step-3--run-the-setup-sql)
+  - [Already set up? Add the reading log tables](#already-set-up-add-the-reading-log-tables)
 - [Step 4 — Let accounts sign in](#step-4--let-accounts-sign-in)
 - [Step 5 — Copy your API credentials](#step-5--copy-your-api-credentials)
 - [Step 6 — Connect the app and create your account](#step-6--connect-the-app-and-create-your-account)
@@ -95,7 +96,7 @@ Nothing else in the dashboard needs configuring yet — Auth is enabled by defau
 
 In your project, open **SQL Editor → New query**. Copy **everything** in the block below, paste it in, and click **Run**.
 
-This is the only SQL you need — one run creates all five tables, every column, the indexes the sync depends on, all Row Level Security policies, and the two private storage buckets (`images` and `documents`) with their policies. The same thing also ships in this repo as **`supabase_setup.sql`** if you'd rather copy from the file; the two are identical.
+This is the only SQL you need — one run creates all eleven tables, every column, the views the reading log is read through, the indexes the sync depends on, all Row Level Security policies, and the two private storage buckets (`images` and `documents`) with their policies. The same thing also ships in this repo as **`supabase_setup.sql`** if you'd rather copy from the file; the two are identical.
 
 > [!TIP]
 > **It's safe to re-run, and safe on a project that already holds files.** Every statement is guarded or additive, so this is also the upgrade path — run it again after pulling a new version of Recall.
@@ -497,6 +498,343 @@ BEGIN
   END IF;
 END $$;
 
+
+-- ============================================================================
+-- 4f. The reading log — one row per stretch of reading, three small tables
+-- ============================================================================
+-- How long each chapter of a file's Notes and PDFs took, by hand and with the
+-- teleprompter, on every device (src/stats/reading-log.js). It used to live
+-- inside each file (decks.meta.readingLog), which meant a whole file was
+-- uploaded again every few minutes someone read it, and nothing could ask it a
+-- question across files or across days. Here it is plain rows SQL can add up.
+--
+-- This section is self-contained and only ever ADDS: tables, columns,
+-- indexes, constraints, views, triggers on its own tables and policies on its
+-- own tables. It drops, deletes and alters nothing that already holds data, so
+-- it is safe to run on its own on a project that is already set up (README →
+-- "Already set up? Add the reading log tables"), and safe to run again.
+--
+-- Optional, like reading_stats: without these tables the app keeps the reading
+-- log on the device and says so in the Reading log sheet. The app moves the
+-- logs that are still inside files into these tables by itself, and takes them
+-- out of the file only once the rows are safely here.
+--
+--   reading_sessions         one row per stretch of reading on ONE chapter, in
+--                            one mode (hand | teleprompter), on one device —
+--                            closed when the chapter, the mode or the part
+--                            changes, after two idle minutes, or at ten minutes.
+--                            `id` is made by the app, so a retry never counts
+--                            twice. pos_from/pos_to say WHERE it was read (words
+--                            into the Notes, pages into the PDF), and the
+--                            chapter_* columns what the chapter was then.
+--   reading_chapter_aliases  "the chapter logged as X is now Y" — a heading
+--                            renamed, or one moved by hand in the sheet
+--                            (source 'manual', which an automatic match never
+--                            overrides). It speaks for reading that ended by
+--                            its updated_at.
+--   reading_log_resets       Reset log…: rows of that part that ended before
+--                            reset_at are no longer counted, wherever they come
+--                            from — even a phone that was offline at the time.
+--
+-- And three views for reading it, which keep to Row Level Security:
+--
+--   reading_chapter_totals   per file, part and chapter — what the app reads
+--   reading_file_pace        per file and part: time and words/pages, by mode
+--   reading_daily            per day (the reader's own day) and file
+CREATE TABLE IF NOT EXISTS reading_sessions (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  part_kind TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  device_label TEXT,
+  started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  ended_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  local_day DATE NOT NULL,
+  tz_offset_min INTEGER NOT NULL DEFAULT 0,
+  active_ms BIGINT NOT NULL DEFAULT 0,
+  units DOUBLE PRECISION NOT NULL DEFAULT 0,
+  pos_from DOUBLE PRECISION,
+  pos_to DOUBLE PRECISION,
+  part_total DOUBLE PRECISION,
+  chapter_key TEXT NOT NULL,
+  chapter_title TEXT NOT NULL DEFAULT '',
+  chapter_index INTEGER NOT NULL DEFAULT -1,
+  chapter_count INTEGER NOT NULL DEFAULT 0,
+  chapter_start DOUBLE PRECISION NOT NULL DEFAULT 0,
+  chapter_units DOUBLE PRECISION NOT NULL DEFAULT 0,
+  chapter_sig TEXT NOT NULL DEFAULT '',
+  finished_at TIMESTAMP WITH TIME ZONE,
+  legacy BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'reading_sessions_valid' AND conrelid = 'reading_sessions'::regclass
+  ) THEN
+    ALTER TABLE reading_sessions
+      ADD CONSTRAINT reading_sessions_valid
+      CHECK (
+        part_kind IN ('notes', 'pdf')
+        AND mode IN ('hand', 'teleprompter')
+        AND active_ms >= 0
+        AND units >= 0
+        AND ended_at >= started_at
+      );
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS reading_chapter_aliases (
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  from_key TEXT NOT NULL,
+  to_key TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'auto',
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, deck_id, part_key, from_key)
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'reading_chapter_aliases_valid' AND conrelid = 'reading_chapter_aliases'::regclass
+  ) THEN
+    ALTER TABLE reading_chapter_aliases
+      ADD CONSTRAINT reading_chapter_aliases_valid
+      CHECK (source IN ('auto', 'manual') AND from_key <> to_key);
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS reading_log_resets (
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  reset_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  PRIMARY KEY (user_id, deck_id, part_key)
+);
+
+-- Every read the app makes leads with user_id (Row Level Security) and then
+-- the file; analysis by day leads with the day.
+CREATE INDEX IF NOT EXISTS reading_sessions_file_idx
+  ON reading_sessions (user_id, deck_id, part_key, ended_at);
+CREATE INDEX IF NOT EXISTS reading_sessions_day_idx
+  ON reading_sessions (user_id, local_day);
+
+-- A row sent twice keeps the newer copy. The reading log moved out of a file is
+-- one row per device and chapter, re-sent whenever an older copy of that file
+-- turns up somewhere: an older copy must never shrink what a newer one said.
+-- A chapter finished stays finished, at the first time it was.
+CREATE OR REPLACE FUNCTION reading_sessions_keep_newer() RETURNS trigger AS $$
+BEGIN
+  IF NEW.ended_at < OLD.ended_at THEN
+    RETURN OLD;
+  END IF;
+  IF OLD.finished_at IS NOT NULL AND (NEW.finished_at IS NULL OR NEW.finished_at > OLD.finished_at) THEN
+    NEW.finished_at := OLD.finished_at;
+  END IF;
+  NEW.updated_at := NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_sessions_keep_newer
+  BEFORE UPDATE ON reading_sessions
+  FOR EACH ROW EXECUTE FUNCTION reading_sessions_keep_newer();
+
+-- A reset only ever moves later; a chapter moved by hand is never moved back
+-- by an automatic match.
+CREATE OR REPLACE FUNCTION reading_log_resets_keep_later() RETURNS trigger AS $$
+BEGIN
+  IF NEW.reset_at < OLD.reset_at THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_log_resets_keep_later
+  BEFORE UPDATE ON reading_log_resets
+  FOR EACH ROW EXECUTE FUNCTION reading_log_resets_keep_later();
+
+CREATE OR REPLACE FUNCTION reading_chapter_aliases_keep_manual() RETURNS trigger AS $$
+BEGIN
+  IF OLD.source = 'manual' AND NEW.source = 'auto' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_chapter_aliases_keep_manual
+  BEFORE UPDATE ON reading_chapter_aliases
+  FOR EACH ROW EXECUTE FUNCTION reading_chapter_aliases_keep_manual();
+
+-- Each account sees and writes only its own reading.
+ALTER TABLE reading_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reading_chapter_aliases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reading_log_resets ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users manage own reading sessions" ON reading_sessions;
+DROP POLICY IF EXISTS "Users manage own chapter aliases" ON reading_chapter_aliases;
+DROP POLICY IF EXISTS "Users manage own reading log resets" ON reading_log_resets;
+
+CREATE POLICY "Users manage own reading sessions" ON reading_sessions
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+CREATE POLICY "Users manage own chapter aliases" ON reading_chapter_aliases
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+CREATE POLICY "Users manage own reading log resets" ON reading_log_resets
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+-- The rows that count: after the part's last reset, each under the chapter it
+-- means now — one hop through the aliases (the app rewrites a chain to its end
+-- whenever it adds a link), and only for rows that ended by the time the alias
+-- was made: once headings have moved, a key can name another chapter than it
+-- did, and what was read under it since is already filed under the right key.
+-- security_invoker makes every view below run as the reader, so Row Level
+-- Security applies to it exactly as to the tables.
+CREATE OR REPLACE VIEW reading_sessions_counted WITH (security_invoker = true) AS
+SELECT
+  s.id,
+  s.user_id,
+  s.deck_id,
+  s.part_key,
+  s.part_kind,
+  s.mode,
+  s.device_id,
+  s.device_label,
+  s.started_at,
+  s.ended_at,
+  s.local_day,
+  s.active_ms,
+  s.units,
+  s.pos_from,
+  s.pos_to,
+  s.part_total,
+  COALESCE(a.to_key, s.chapter_key) AS chapter_key,
+  s.chapter_key AS logged_chapter_key,
+  s.chapter_title,
+  s.chapter_index,
+  s.chapter_count,
+  s.chapter_start,
+  s.chapter_units,
+  s.chapter_sig,
+  s.finished_at,
+  s.legacy
+FROM reading_sessions s
+LEFT JOIN reading_chapter_aliases a
+  ON a.user_id = s.user_id AND a.deck_id = s.deck_id AND a.part_key = s.part_key AND a.from_key = s.chapter_key
+  AND s.ended_at <= a.updated_at
+LEFT JOIN reading_log_resets r
+  ON r.user_id = s.user_id AND r.deck_id = s.deck_id AND r.part_key = s.part_key
+WHERE r.reset_at IS NULL OR s.ended_at > r.reset_at;
+
+-- One row per file, part and chapter: what the Reading log sheet shows. The
+-- chapter's title, place and fingerprint are the ones read most recently.
+CREATE OR REPLACE VIEW reading_chapter_totals WITH (security_invoker = true) AS
+SELECT
+  user_id,
+  deck_id,
+  part_key,
+  chapter_key,
+  (array_agg(chapter_title ORDER BY ended_at DESC))[1] AS chapter_title,
+  (array_agg(chapter_index ORDER BY ended_at DESC))[1] AS chapter_index,
+  (array_agg(chapter_start ORDER BY ended_at DESC))[1] AS chapter_start,
+  (array_agg(chapter_units ORDER BY ended_at DESC))[1] AS chapter_units,
+  (array_agg(chapter_sig ORDER BY ended_at DESC))[1] AS chapter_sig,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_units,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'teleprompter'), 0) AS tp_units,
+  MIN(started_at) AS first_at,
+  MAX(ended_at) AS last_at,
+  MIN(finished_at) AS finished_at,
+  COUNT(DISTINCT device_id)::INTEGER AS devices,
+  COUNT(*)::INTEGER AS sessions
+FROM reading_sessions_counted
+GROUP BY user_id, deck_id, part_key, chapter_key;
+
+-- One row per file and part: how fast it has been read, by hand and with the
+-- teleprompter. ms_per_unit is milliseconds per word (Notes) or per page (PDF).
+CREATE OR REPLACE VIEW reading_file_pace WITH (security_invoker = true) AS
+SELECT
+  user_id,
+  deck_id,
+  part_key,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_units,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'teleprompter'), 0) AS tp_units,
+  SUM(active_ms) FILTER (WHERE mode = 'hand') / NULLIF(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_ms_per_unit,
+  MIN(started_at) AS first_at,
+  MAX(ended_at) AS last_at
+FROM reading_sessions_counted
+GROUP BY user_id, deck_id, part_key;
+
+-- One row per day and file, the day being the reader's own (local_day is
+-- written by the device, in its time zone). Rows moved out of files
+-- (legacy = true) have no day of their own — they are filed under the day
+-- they were last read — so a per-day chart may want WHERE NOT legacy.
+CREATE OR REPLACE VIEW reading_daily WITH (security_invoker = true) AS
+SELECT
+  c.user_id,
+  c.local_day,
+  c.deck_id,
+  (array_agg(d.title))[1] AS file_title,
+  SUM(c.active_ms)::BIGINT AS ms,
+  COALESCE(SUM(c.active_ms) FILTER (WHERE c.mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(c.active_ms) FILTER (WHERE c.mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(c.units) FILTER (WHERE c.part_kind = 'notes'), 0) AS words,
+  COALESCE(SUM(c.units) FILTER (WHERE c.part_kind = 'pdf'), 0) AS pages,
+  COUNT(*)::INTEGER AS sessions,
+  BOOL_OR(c.legacy) AS has_legacy
+FROM reading_sessions_counted c
+LEFT JOIN decks d ON d.id = c.deck_id AND d.user_id = c.user_id
+GROUP BY c.user_id, c.local_day, c.deck_id;
+
+COMMENT ON TABLE reading_sessions IS 'The reading log: one row per stretch of reading on one chapter of a file''s Notes or a PDF, in one mode (hand/teleprompter), on one device. id is made by the app so a retry never counts twice; an update never replaces a row with an older copy (trigger). pos_* say where it was read, chapter_* what the chapter was then.';
+COMMENT ON TABLE reading_chapter_aliases IS 'Reading log: the chapter logged as from_key is now to_key (a renamed heading, or moved by hand: source manual, never overridden by an automatic match).';
+COMMENT ON TABLE reading_log_resets IS 'Reading log: Reset log… on one part of one file. Sessions of that part that ended before reset_at are not counted (see reading_sessions_counted).';
+
+-- Questions to ask it in the SQL Editor (the editor runs as the project owner,
+-- so it sees every account: add WHERE user_id = '<your auth uid>' to see
+-- yours):
+--
+--   Minutes read per day, last 30 days:
+--     SELECT local_day, ROUND(SUM(ms) / 60000.0) AS minutes
+--       FROM reading_daily WHERE local_day > CURRENT_DATE - 30
+--      GROUP BY local_day ORDER BY local_day;
+--
+--   Time per file, most read first:
+--     SELECT file_title, ROUND(SUM(ms) / 3600000.0, 1) AS hours
+--       FROM reading_daily GROUP BY deck_id, file_title ORDER BY hours DESC;
+--
+--   The slowest chapters of one file (minutes per 1,000 words or per page):
+--     SELECT chapter_title, ROUND((hand_ms + tp_ms) / 60000.0) AS minutes,
+--            ROUND((hand_ms / NULLIF(hand_units, 0)) / 60.0, 1) AS sec_per_unit
+--       FROM reading_chapter_totals WHERE deck_id = '<file id>'
+--      ORDER BY sec_per_unit DESC NULLS LAST;
+--
+--   What hour of the day you read:
+--     SELECT EXTRACT(HOUR FROM (started_at AT TIME ZONE 'UTC') + make_interval(mins => tz_offset_min)) AS hour,
+--            ROUND(SUM(active_ms) / 60000.0) AS minutes
+--       FROM reading_sessions WHERE NOT legacy GROUP BY 1 ORDER BY 1;
+-- End of 4f.
 
 -- ============================================================================
 -- 5. Indexes
@@ -908,6 +1246,355 @@ COMMENT ON TABLE app_callout_types IS 'Per-user list of the callouts the reader 
 
 ---
 
+### Already set up? Add the reading log tables
+
+A project set up before the reading log moved into its own tables needs **only this block**. Run it in **SQL Editor → New query** the same way. It is section 4f of the file above, word for word, so running the whole file again instead does exactly the same thing.
+
+It is **non-destructive**: it only creates (`CREATE TABLE IF NOT EXISTS`, `CREATE INDEX IF NOT EXISTS`, `CREATE OR REPLACE VIEW`/`FUNCTION`/`TRIGGER`) and sets policies on its own three new tables. It never drops, deletes from or alters a table that already holds data, and running it twice changes nothing. Your files are not touched by the SQL at all. The app moves each file's old reading log into the new tables by itself, and takes it out of the file only after the rows are safely stored.
+
+A **new** project needs nothing extra: Step 3 already includes it.
+
+```sql
+-- ============================================================================
+-- 4f. The reading log — one row per stretch of reading, three small tables
+-- ============================================================================
+-- How long each chapter of a file's Notes and PDFs took, by hand and with the
+-- teleprompter, on every device (src/stats/reading-log.js). It used to live
+-- inside each file (decks.meta.readingLog), which meant a whole file was
+-- uploaded again every few minutes someone read it, and nothing could ask it a
+-- question across files or across days. Here it is plain rows SQL can add up.
+--
+-- This section is self-contained and only ever ADDS: tables, columns,
+-- indexes, constraints, views, triggers on its own tables and policies on its
+-- own tables. It drops, deletes and alters nothing that already holds data, so
+-- it is safe to run on its own on a project that is already set up (README →
+-- "Already set up? Add the reading log tables"), and safe to run again.
+--
+-- Optional, like reading_stats: without these tables the app keeps the reading
+-- log on the device and says so in the Reading log sheet. The app moves the
+-- logs that are still inside files into these tables by itself, and takes them
+-- out of the file only once the rows are safely here.
+--
+--   reading_sessions         one row per stretch of reading on ONE chapter, in
+--                            one mode (hand | teleprompter), on one device —
+--                            closed when the chapter, the mode or the part
+--                            changes, after two idle minutes, or at ten minutes.
+--                            `id` is made by the app, so a retry never counts
+--                            twice. pos_from/pos_to say WHERE it was read (words
+--                            into the Notes, pages into the PDF), and the
+--                            chapter_* columns what the chapter was then.
+--   reading_chapter_aliases  "the chapter logged as X is now Y" — a heading
+--                            renamed, or one moved by hand in the sheet
+--                            (source 'manual', which an automatic match never
+--                            overrides). It speaks for reading that ended by
+--                            its updated_at.
+--   reading_log_resets       Reset log…: rows of that part that ended before
+--                            reset_at are no longer counted, wherever they come
+--                            from — even a phone that was offline at the time.
+--
+-- And three views for reading it, which keep to Row Level Security:
+--
+--   reading_chapter_totals   per file, part and chapter — what the app reads
+--   reading_file_pace        per file and part: time and words/pages, by mode
+--   reading_daily            per day (the reader's own day) and file
+CREATE TABLE IF NOT EXISTS reading_sessions (
+  id UUID PRIMARY KEY,
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  part_kind TEXT NOT NULL,
+  mode TEXT NOT NULL,
+  device_id TEXT NOT NULL,
+  device_label TEXT,
+  started_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  ended_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  local_day DATE NOT NULL,
+  tz_offset_min INTEGER NOT NULL DEFAULT 0,
+  active_ms BIGINT NOT NULL DEFAULT 0,
+  units DOUBLE PRECISION NOT NULL DEFAULT 0,
+  pos_from DOUBLE PRECISION,
+  pos_to DOUBLE PRECISION,
+  part_total DOUBLE PRECISION,
+  chapter_key TEXT NOT NULL,
+  chapter_title TEXT NOT NULL DEFAULT '',
+  chapter_index INTEGER NOT NULL DEFAULT -1,
+  chapter_count INTEGER NOT NULL DEFAULT 0,
+  chapter_start DOUBLE PRECISION NOT NULL DEFAULT 0,
+  chapter_units DOUBLE PRECISION NOT NULL DEFAULT 0,
+  chapter_sig TEXT NOT NULL DEFAULT '',
+  finished_at TIMESTAMP WITH TIME ZONE,
+  legacy BOOLEAN NOT NULL DEFAULT false,
+  created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW()
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'reading_sessions_valid' AND conrelid = 'reading_sessions'::regclass
+  ) THEN
+    ALTER TABLE reading_sessions
+      ADD CONSTRAINT reading_sessions_valid
+      CHECK (
+        part_kind IN ('notes', 'pdf')
+        AND mode IN ('hand', 'teleprompter')
+        AND active_ms >= 0
+        AND units >= 0
+        AND ended_at >= started_at
+      );
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS reading_chapter_aliases (
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  from_key TEXT NOT NULL,
+  to_key TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'auto',
+  updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (user_id, deck_id, part_key, from_key)
+);
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conname = 'reading_chapter_aliases_valid' AND conrelid = 'reading_chapter_aliases'::regclass
+  ) THEN
+    ALTER TABLE reading_chapter_aliases
+      ADD CONSTRAINT reading_chapter_aliases_valid
+      CHECK (source IN ('auto', 'manual') AND from_key <> to_key);
+  END IF;
+END $$;
+
+CREATE TABLE IF NOT EXISTS reading_log_resets (
+  user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+  deck_id TEXT NOT NULL,
+  part_key TEXT NOT NULL,
+  reset_at TIMESTAMP WITH TIME ZONE NOT NULL,
+  PRIMARY KEY (user_id, deck_id, part_key)
+);
+
+-- Every read the app makes leads with user_id (Row Level Security) and then
+-- the file; analysis by day leads with the day.
+CREATE INDEX IF NOT EXISTS reading_sessions_file_idx
+  ON reading_sessions (user_id, deck_id, part_key, ended_at);
+CREATE INDEX IF NOT EXISTS reading_sessions_day_idx
+  ON reading_sessions (user_id, local_day);
+
+-- A row sent twice keeps the newer copy. The reading log moved out of a file is
+-- one row per device and chapter, re-sent whenever an older copy of that file
+-- turns up somewhere: an older copy must never shrink what a newer one said.
+-- A chapter finished stays finished, at the first time it was.
+CREATE OR REPLACE FUNCTION reading_sessions_keep_newer() RETURNS trigger AS $$
+BEGIN
+  IF NEW.ended_at < OLD.ended_at THEN
+    RETURN OLD;
+  END IF;
+  IF OLD.finished_at IS NOT NULL AND (NEW.finished_at IS NULL OR NEW.finished_at > OLD.finished_at) THEN
+    NEW.finished_at := OLD.finished_at;
+  END IF;
+  NEW.updated_at := NOW();
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_sessions_keep_newer
+  BEFORE UPDATE ON reading_sessions
+  FOR EACH ROW EXECUTE FUNCTION reading_sessions_keep_newer();
+
+-- A reset only ever moves later; a chapter moved by hand is never moved back
+-- by an automatic match.
+CREATE OR REPLACE FUNCTION reading_log_resets_keep_later() RETURNS trigger AS $$
+BEGIN
+  IF NEW.reset_at < OLD.reset_at THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_log_resets_keep_later
+  BEFORE UPDATE ON reading_log_resets
+  FOR EACH ROW EXECUTE FUNCTION reading_log_resets_keep_later();
+
+CREATE OR REPLACE FUNCTION reading_chapter_aliases_keep_manual() RETURNS trigger AS $$
+BEGIN
+  IF OLD.source = 'manual' AND NEW.source = 'auto' THEN
+    RETURN OLD;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = public;
+
+CREATE OR REPLACE TRIGGER reading_chapter_aliases_keep_manual
+  BEFORE UPDATE ON reading_chapter_aliases
+  FOR EACH ROW EXECUTE FUNCTION reading_chapter_aliases_keep_manual();
+
+-- Each account sees and writes only its own reading.
+ALTER TABLE reading_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reading_chapter_aliases ENABLE ROW LEVEL SECURITY;
+ALTER TABLE reading_log_resets ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users manage own reading sessions" ON reading_sessions;
+DROP POLICY IF EXISTS "Users manage own chapter aliases" ON reading_chapter_aliases;
+DROP POLICY IF EXISTS "Users manage own reading log resets" ON reading_log_resets;
+
+CREATE POLICY "Users manage own reading sessions" ON reading_sessions
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+CREATE POLICY "Users manage own chapter aliases" ON reading_chapter_aliases
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+CREATE POLICY "Users manage own reading log resets" ON reading_log_resets
+  FOR ALL TO authenticated
+  USING (user_id = (select auth.uid()))
+  WITH CHECK (user_id = (select auth.uid()));
+
+-- The rows that count: after the part's last reset, each under the chapter it
+-- means now — one hop through the aliases (the app rewrites a chain to its end
+-- whenever it adds a link), and only for rows that ended by the time the alias
+-- was made: once headings have moved, a key can name another chapter than it
+-- did, and what was read under it since is already filed under the right key.
+-- security_invoker makes every view below run as the reader, so Row Level
+-- Security applies to it exactly as to the tables.
+CREATE OR REPLACE VIEW reading_sessions_counted WITH (security_invoker = true) AS
+SELECT
+  s.id,
+  s.user_id,
+  s.deck_id,
+  s.part_key,
+  s.part_kind,
+  s.mode,
+  s.device_id,
+  s.device_label,
+  s.started_at,
+  s.ended_at,
+  s.local_day,
+  s.active_ms,
+  s.units,
+  s.pos_from,
+  s.pos_to,
+  s.part_total,
+  COALESCE(a.to_key, s.chapter_key) AS chapter_key,
+  s.chapter_key AS logged_chapter_key,
+  s.chapter_title,
+  s.chapter_index,
+  s.chapter_count,
+  s.chapter_start,
+  s.chapter_units,
+  s.chapter_sig,
+  s.finished_at,
+  s.legacy
+FROM reading_sessions s
+LEFT JOIN reading_chapter_aliases a
+  ON a.user_id = s.user_id AND a.deck_id = s.deck_id AND a.part_key = s.part_key AND a.from_key = s.chapter_key
+  AND s.ended_at <= a.updated_at
+LEFT JOIN reading_log_resets r
+  ON r.user_id = s.user_id AND r.deck_id = s.deck_id AND r.part_key = s.part_key
+WHERE r.reset_at IS NULL OR s.ended_at > r.reset_at;
+
+-- One row per file, part and chapter: what the Reading log sheet shows. The
+-- chapter's title, place and fingerprint are the ones read most recently.
+CREATE OR REPLACE VIEW reading_chapter_totals WITH (security_invoker = true) AS
+SELECT
+  user_id,
+  deck_id,
+  part_key,
+  chapter_key,
+  (array_agg(chapter_title ORDER BY ended_at DESC))[1] AS chapter_title,
+  (array_agg(chapter_index ORDER BY ended_at DESC))[1] AS chapter_index,
+  (array_agg(chapter_start ORDER BY ended_at DESC))[1] AS chapter_start,
+  (array_agg(chapter_units ORDER BY ended_at DESC))[1] AS chapter_units,
+  (array_agg(chapter_sig ORDER BY ended_at DESC))[1] AS chapter_sig,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_units,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'teleprompter'), 0) AS tp_units,
+  MIN(started_at) AS first_at,
+  MAX(ended_at) AS last_at,
+  MIN(finished_at) AS finished_at,
+  COUNT(DISTINCT device_id)::INTEGER AS devices,
+  COUNT(*)::INTEGER AS sessions
+FROM reading_sessions_counted
+GROUP BY user_id, deck_id, part_key, chapter_key;
+
+-- One row per file and part: how fast it has been read, by hand and with the
+-- teleprompter. ms_per_unit is milliseconds per word (Notes) or per page (PDF).
+CREATE OR REPLACE VIEW reading_file_pace WITH (security_invoker = true) AS
+SELECT
+  user_id,
+  deck_id,
+  part_key,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_units,
+  COALESCE(SUM(active_ms) FILTER (WHERE mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(units) FILTER (WHERE mode = 'teleprompter'), 0) AS tp_units,
+  SUM(active_ms) FILTER (WHERE mode = 'hand') / NULLIF(SUM(units) FILTER (WHERE mode = 'hand'), 0) AS hand_ms_per_unit,
+  MIN(started_at) AS first_at,
+  MAX(ended_at) AS last_at
+FROM reading_sessions_counted
+GROUP BY user_id, deck_id, part_key;
+
+-- One row per day and file, the day being the reader's own (local_day is
+-- written by the device, in its time zone). Rows moved out of files
+-- (legacy = true) have no day of their own — they are filed under the day
+-- they were last read — so a per-day chart may want WHERE NOT legacy.
+CREATE OR REPLACE VIEW reading_daily WITH (security_invoker = true) AS
+SELECT
+  c.user_id,
+  c.local_day,
+  c.deck_id,
+  (array_agg(d.title))[1] AS file_title,
+  SUM(c.active_ms)::BIGINT AS ms,
+  COALESCE(SUM(c.active_ms) FILTER (WHERE c.mode = 'hand'), 0)::BIGINT AS hand_ms,
+  COALESCE(SUM(c.active_ms) FILTER (WHERE c.mode = 'teleprompter'), 0)::BIGINT AS tp_ms,
+  COALESCE(SUM(c.units) FILTER (WHERE c.part_kind = 'notes'), 0) AS words,
+  COALESCE(SUM(c.units) FILTER (WHERE c.part_kind = 'pdf'), 0) AS pages,
+  COUNT(*)::INTEGER AS sessions,
+  BOOL_OR(c.legacy) AS has_legacy
+FROM reading_sessions_counted c
+LEFT JOIN decks d ON d.id = c.deck_id AND d.user_id = c.user_id
+GROUP BY c.user_id, c.local_day, c.deck_id;
+
+COMMENT ON TABLE reading_sessions IS 'The reading log: one row per stretch of reading on one chapter of a file''s Notes or a PDF, in one mode (hand/teleprompter), on one device. id is made by the app so a retry never counts twice; an update never replaces a row with an older copy (trigger). pos_* say where it was read, chapter_* what the chapter was then.';
+COMMENT ON TABLE reading_chapter_aliases IS 'Reading log: the chapter logged as from_key is now to_key (a renamed heading, or moved by hand: source manual, never overridden by an automatic match).';
+COMMENT ON TABLE reading_log_resets IS 'Reading log: Reset log… on one part of one file. Sessions of that part that ended before reset_at are not counted (see reading_sessions_counted).';
+
+-- Questions to ask it in the SQL Editor (the editor runs as the project owner,
+-- so it sees every account: add WHERE user_id = '<your auth uid>' to see
+-- yours):
+--
+--   Minutes read per day, last 30 days:
+--     SELECT local_day, ROUND(SUM(ms) / 60000.0) AS minutes
+--       FROM reading_daily WHERE local_day > CURRENT_DATE - 30
+--      GROUP BY local_day ORDER BY local_day;
+--
+--   Time per file, most read first:
+--     SELECT file_title, ROUND(SUM(ms) / 3600000.0, 1) AS hours
+--       FROM reading_daily GROUP BY deck_id, file_title ORDER BY hours DESC;
+--
+--   The slowest chapters of one file (minutes per 1,000 words or per page):
+--     SELECT chapter_title, ROUND((hand_ms + tp_ms) / 60000.0) AS minutes,
+--            ROUND((hand_ms / NULLIF(hand_units, 0)) / 60.0, 1) AS sec_per_unit
+--       FROM reading_chapter_totals WHERE deck_id = '<file id>'
+--      ORDER BY sec_per_unit DESC NULLS LAST;
+--
+--   What hour of the day you read:
+--     SELECT EXTRACT(HOUR FROM (started_at AT TIME ZONE 'UTC') + make_interval(mins => tz_offset_min)) AS hour,
+--            ROUND(SUM(active_ms) / 60000.0) AS minutes
+--       FROM reading_sessions WHERE NOT legacy GROUP BY 1 ORDER BY 1;
+-- End of 4f.
+```
+
+---
+
 ## Step 4 — Let accounts sign in
 
 **Authentication → Providers → Email → turn "Confirm email" OFF.**
@@ -1029,6 +1716,8 @@ Each deck is still stored once — one row, one copy. Until the SQL has run, syn
 **Re-run it once for reading progress across devices.** Section 4c adds `reading_stats`, one row per device holding what that device measured: active time in the app, and how far through each file's Notes and PDFs you got there. Every device writes only its own row and reads all of them, so Home can show your time and your place across devices without one device ever overwriting another's minutes. Until the SQL has run, each device keeps its own progress and time, and Home says *"This device only"*. The time-left estimates never need the table: each device works them out from its own reading speed.
 
 **Re-run it once for empty folders on every device.** Section 4d adds `library_folders`, one row per account listing the folders in My Files. A folder normally lives in the `category` of the files inside it, so a folder with nothing in it yet used to stay on the device it was made on. With the table, every sync merges each device's folders with the account's list, path by path, the newer change winning, so a folder made on one device and deleted on another ends up the same everywhere. Until the SQL has run, an empty folder stays on the device it was made on, as before.
+
+**Run section 4f once for the reading log.** It adds `reading_sessions`, `reading_chapter_aliases` and `reading_log_resets`, plus three views (see [Already set up? Add the reading log tables](#already-set-up-add-the-reading-log-tables) for a block holding just this section). The reading log used to live inside each file (`decks.meta.readingLog`), so every few minutes of reading uploaded the whole file again. Now each stretch of reading is one small row, and you can ask SQL about your reading across files and days. A chapter keeps its minutes when its heading is renamed. Until the SQL has run, each device keeps its reading log to itself and the Reading log sheet says so. Once it has run, each file's old log is moved across the first time the file is opened.
 
 ### The one case that needs a manual step: a deployment older than authentication
 
@@ -1488,8 +2177,23 @@ Do the storage half here rather than in SQL — Supabase blocks it outright (`ER
 | `app_storage_settings` | The keys to your PDF bucket, one row per user | `s3_config` — endpoint, bucket, region, key ID and secret, or NULL once you press **Forget** · `updated_at` — written by the device and compared, so it has no trigger. See [Cloud bucket](#cloud-bucket--papers-and-images-in-your-own-s3-bucket) |
 | `reading_stats` | Reading progress and active time, one row per device | `device_id` — the app's random id for one browser · `stats` — that device's time per day, per file and per part, and how far through each file's Notes and PDFs it got · `updated_at` — written by the device. Every device reads all the rows and adds them up |
 | `library_folders` | The folders in My Files, one row per user | `folders` — `{ path: { at, deleted } }`, merged path by path on every sync so an empty folder reaches every device · `updated_at` — written by the device |
+| `app_callout_types` | The callouts you made from the / menu, one row per user | `types` — `{ id, label, icon, color, updatedAt }`, merged callout by callout with the newer `updatedAt` winning |
+| `reading_sessions` | The reading log: one row per stretch of reading on one chapter, in one mode, on one device | `id` — made by the app, so a retry never counts twice · `mode` — `hand` or `teleprompter` · `active_ms`, `units` — time, and words (Notes) or pages (PDF) read · `pos_from`/`pos_to` — where in the part · `chapter_key`, `chapter_title`, `chapter_sig` — the chapter then, with a fingerprint of its first words so a renamed heading keeps its time · `local_day` — the reader's own day · `legacy` — moved out of a file's old log · a trigger keeps an older copy of a row from replacing a newer one |
+| `reading_chapter_aliases` | "The chapter logged as X is now Y" | `source` — `auto` (a renamed heading matched by its first words) or `manual` (moved in the Reading log sheet). A trigger stops an automatic match from overriding a manual one |
+| `reading_log_resets` | **Reset log…**, one row per file and part | `reset_at` — rows of that part that ended earlier are no longer counted, even ones a device uploads later. A trigger keeps the latest reset |
 
-Plus four indexes (`decks (user_id, updated_at DESC)`, `decks (user_id, last_accessed_at DESC)`, `cards (deck_id, position)`, `deleted_decks (user_id)`), six RLS policies, `decks` added to the Realtime publication, and two **private** Storage buckets — `images` and `documents` — with three policies each: upload, delete *and read* all confined to the user's own uid-named folder.
+**Reading log views**, each `security_invoker`, so Row Level Security applies to them as it does to the tables:
+
+| View | One row per | Use |
+|---|---|---|
+| `reading_sessions_counted` | session that still counts (after resets, with aliases applied) | The base of the others |
+| `reading_chapter_totals` | file, part and chapter | Time by hand and with the teleprompter, words or pages, first and last read, when it was finished. This is what the Reading log sheet reads |
+| `reading_file_pace` | file and part | Pace by hand and with the teleprompter (`hand_ms_per_unit`) |
+| `reading_daily` | day and file | Minutes, words and pages per day, with the file's title |
+
+Example questions to ask in the SQL Editor (minutes per day, hours per file, slowest chapters, hour of day) are at the end of section 4f.
+
+Plus six indexes (`decks (user_id, updated_at DESC)`, `decks (user_id, last_accessed_at DESC)`, `cards (deck_id, position)`, `deleted_decks (user_id)`, `reading_sessions (user_id, deck_id, part_key, ended_at)`, `reading_sessions (user_id, local_day)`), per-user RLS policies on every table, `decks` added to the Realtime publication, and two **private** Storage buckets — `images` and `documents` — with three policies each: upload, delete *and read* all confined to the user's own uid-named folder.
 
 `images` was public-read until native PDF documents landed, because a rendered `![](url)` carried no signed-in context to authenticate with. The app now signs each URL at render time from the session it already has (`src/cloud/storage-urls.js`), so read can be scoped exactly like write is. **The URLs in your notes did not change** — the bucket was not recreated, renamed or migrated, one `UPDATE` flipped its `public` flag and one policy swap replaced open read with owner-scoped read. That canonical `…/object/public/images/{uid}/…` string is now an *identifier* rather than a fetchable address: it is still what the markdown holds, still what the offline image cache is keyed by, and still what a delete resolves a path from.
 
@@ -1611,7 +2315,7 @@ subsuming another:
 | `notes-menu` | Can you tell what the notes ⋯ menu's controls do, and which way its modes are set, without pressing one to find out? Eleven cases over ten rows, read the way a reader reads them — the label the CSS actually shows, the switch's own word against `aria-pressed`, the two bookmark drawings compared against each other — at desktop width and again at 390px, plus whether a note printed into a paragraph is drawn any differently from the paragraph it landed in, measured as contrast against the page in a light theme as well as a dark one. Also that no row is laid out outside the box that is supposed to hold it, which is how the last one of them once disappeared |
 | `teleprompter` | Does ⋯ → Teleprompter scroll a note by itself at about the words a minute it says, and twice as fast when asked twice as much? Does a press on the text stop it before the button comes up — the long-press that selects depends on the text not moving — and does the paused note stay the teleprompter: the same type, the band kept, selectable, with the band and the bar stepped aside for the selection? Then: ▶ carries on from where the text is now, *Carry on by itself* waits out a selection, Escape gives back the Notes text exactly as it was, paged mode is suspended and restored, the end of the note is said, another tab pauses it, the raw editor ends it, and the bar fits a 390px phone. And: the text moves on every frame by an even step, with no long task (scrollTop holds whole pixels only, so the part of a pixel is a transform while it plays, and gone when paused); *By hand* keeps the band, the dimming and the type and moves nothing; the text moves at one steady speed through headings, prose, lists and quotations, and whole sections read at the words a minute set on a phone, a tablet and a desktop; the time left is what the run then takes, on a note of lists, tables and code, shown as m:ss that goes down a second a second and holds still while paused; and on a desktop ↑ ↓ move the text a line and land one on the band whatever has the focus (Shift+↑ ↓ is the speed), a mouse wheel's click moves two whole lines onto the band while a trackpad scrolls as it always does, and Space and PageDown turn a screen by hand. Also: the countdown and *Carry on by itself* take any number of seconds typed, *After any pause* carries on after ❚❚ as well (backing up the lines *Back up* asks for first), and − +, A− A+ and ← → go by the steps set under ⚙ |
 | `tp-time-left` | Is the Notes teleprompter's time left read off the real pace, in pure Node? A sample a second of playing, the last two minutes kept; the pace through the noise of the counts; a move the reader makes taken as a new start, not as pace, with the pace before it still counted; the real pace trusted from ten seconds of playing, nine parts in ten from fifty; the line carried on from its last reading to now; and what is shown counting down a second a second, holding while paused, easing into a new estimate rather than jumping, as m:ss or h:mm:ss. |
-| `reading-log` | Is the per-chapter reading log right, in pure Node? Two devices' logs merge into the union of both, in either order alike, with the newer entry kept for a device; a reset drops what was read before it on every device; a chapter keeps its history when an earlier heading is added; the file's pace adds up every device by hand and by teleprompter apart; and the signature that saves and syncs it moves every five minutes read and on a chapter finished, not every second. |
+| `reading-log` | Is the per-chapter reading log right? In Node, against an in-memory project with the section 4f tables: a stretch of reading closes on a new chapter, mode or part, after two quiet minutes or at ten; reading never asks for the file to be saved; a row sent twice, or by two devices, counts once; a renamed heading, a namesake inserted above, a chapter renamed with its opening rewritten and a PDF outline renamed each keep their time, and what cannot be found is not guessed; a move by hand beats an automatic one; a reset travels and a late upload from before it does not count; a file's old in-file log is moved out only once its rows are up, and an older copy cannot bring it back; a project without the tables keeps everything on the device. |
 | `pdf-teleprompt` | Does ⋯ → Teleprompter on a PDF read a page in the order it is read — the title and abstract across the page first, then down the left column, back up to the head of the right one, and on to the next page? On a 390px phone, is a column zoomed to fill the width, at about the words a minute it says, with the pages ahead still drawn while it moves? Does a scan with no text in it go the same way, its columns found in the picture? A press stops it before the button comes up, Cards pauses it, Escape gives back the reader's own zoom, and the bar fits the phone. And: *By hand*, the band follows the column under it and the zoom stays the reader's; a page turn in a one-column book carries on at the reading speed, with the band kept; the time left is what the run then takes; and ↓, a wheel's click and ↑ land a line of the page on the band without touching the zoom; and typed seconds, the speed step and *After any pause* work as in Notes |
 | `reading-path` | The order a PDF page is read in, worked out without a browser (`src/documents/pdf-reading-path.js`): one column, two, a title and abstract across both, a caption cutting the columns, a figure splitting one, a running head left out, a gutter too narrow to be sure of under *Two columns*, and scans — two columns, a full-width title, a scanner's dark edges |
 | `pdf-margins` | ⋯ → Page margins…, the bytes (`src/documents/pdf-margins-core.js`), with no browser: does a page grow OUTWARD with its origin kept, so every highlight, stroke and typed box stays where it was? Does a second change start from the page as it came (60mm then 40mm is 40mm), does *None* give the original box back with the margin paper gone, does a page turned with /Rotate get its margin on the side the reader sees, is an encrypted file refused, and is the Canvas's own paper byte-for-byte unchanged? |

@@ -33,8 +33,10 @@ import {
   buildWordIndex, calibrateWordsPerPx, chapterProgress, interpolateNotesWords, isReadingJump, pickChapterLevel, wordsBeforeOffset
 } from "./reading-math.js?v=__BUILD__";
 import { readReadingStats, recordPartProgress, statsFileKey } from "./reading-stats-store.js?v=__BUILD__";
-import { chapterAt, creditChapter, filePace, keyedChapters, markChapterDone } from "./reading-log.js?v=__BUILD__";
-import { openFileLog, updateOpenFileLog } from "./reading-log-live.js?v=__BUILD__";
+import { chapterAt, chapterSignature, keyedChapters } from "./reading-log.js?v=__BUILD__";
+import {
+  creditOpenFile, finishOpenFileChapter, openFileLog, openFilePace, settleOpenStretch
+} from "./reading-log-live.js?v=__BUILD__";
 import { formatClock } from "../notes/teleprompter-eta.js?v=__BUILD__";
 import {
   estimateRemainingMs, readSpeedModel, recordSpeedSample, speedMeasured
@@ -70,11 +72,18 @@ let notesChapterCache = { text: null, chapters: [] };
 
 function notesReadingChapters(source, index) {
   if (notesChapterCache.text === source) return notesChapterCache.chapters;
-  const headings = headingIndexFor(source).map((heading) => ({
-    start: wordsBeforeOffset(index, heading.start),
-    level: heading.level,
-    title: heading.title
-  }));
+  // Each with a fingerprint of its first words, so its reading log finds it
+  // again under a new heading (src/stats/reading-log.js).
+  const headings = headingIndexFor(source).map((heading) => {
+    const lineEnd = source.indexOf("\n", heading.start);
+    const bodyStart = lineEnd === -1 ? source.length : lineEnd + 1;
+    return {
+      start: wordsBeforeOffset(index, heading.start),
+      level: heading.level,
+      title: heading.title,
+      sig: chapterSignature(source.slice(bodyStart, bodyStart + 1200))
+    };
+  });
   notesChapterCache = { text: source, chapters: pickChapterLevel(headings) };
   return notesChapterCache.chapters;
 }
@@ -323,7 +332,7 @@ function feedSpeedWindow(activeMs) {
 
 // ── The reading log ─────────────────────────────────────────────────────────
 //
-// How long each chapter took, kept in the file and synced with it
+// How long each chapter took, as rows in the reader's own project
 // (src/stats/reading-log.js, src/stats/reading-log-live.js). Time by hand comes
 // from the activity heartbeat (tickReadingProgress); time with a teleprompter
 // from the teleprompter itself (creditTeleprompterReading), because a
@@ -373,7 +382,7 @@ function creditLog(reading, ms, mode) {
   const units = takeFollowed(reading, mode);
   if (!(ms > 0) && !(units > 0)) return;
   const chapter = chapterAt(keyedReadingChapters(reading), reading.pos, reading.total);
-  updateOpenFileLog((log, id) => creditChapter(log, id, reading.partKey, chapter, { ms, units, mode }));
+  creditOpenFile(reading, chapter, { ms, units, mode });
 }
 
 // From the teleprompters, every few seconds while one plays: `ms` of it on
@@ -395,10 +404,11 @@ function noteChaptersFinished(reading) {
   furthestSeen.set(reading.partId, reading.furthest);
   if (before === undefined || !(reading.furthest > before)) return;
   const keyed = keyedReadingChapters(reading);
-  const logged = openFileLog()?.parts?.[reading.partKey]?.chapters || {};
-  const finished = keyed.filter((chapter) => chapter.end > before && chapter.end <= reading.furthest + 1e-6 && logged[chapter.key]);
-  if (!finished.length) return;
-  updateOpenFileLog((log, id) => finished.reduce((next, chapter) => markChapterDone(next, id, reading.partKey, chapter), log));
+  const records = openFileLog()?.parts?.[reading.partKey]?.records || [];
+  const logged = new Map(records.map((record) => [record.key, record]));
+  const finished = keyed.filter((chapter) => chapter.end > before && chapter.end <= reading.furthest + 1e-6
+    && logged.has(chapter.key) && !logged.get(chapter.key).finishedAt);
+  for (const chapter of finished) finishOpenFileChapter(reading, chapter);
 }
 
 // ── Into the stats store ────────────────────────────────────────────────────
@@ -559,7 +569,7 @@ export function readingTimeLeft(reading = liveReading) {
       basis: "teleprompter"
     };
   }
-  const pace = filePace(openFileLog(), reading.partKey, "hand");
+  const pace = openFilePace(reading.partKey, "hand");
   if (pace && pace.ms >= FILE_PACE_MIN_MS) {
     return { leftMs: remaining * pace.msPerUnit, chapterLeftMs: chapterUnits * pace.msPerUnit, measured: true, basis: "file", paceMs: pace.ms };
   }
@@ -730,6 +740,8 @@ export function tickReadingProgress(activeMs) {
     : state.viewMode === "notes" ? settleReading(measureNotes())
       : null;
   adopt(reading);
+  // A stretch of reading that has gone quiet becomes a row.
+  settleOpenStretch();
   if (reading && activeMs > 0) feedSpeedWindow(activeMs);
   // A teleprompter moving the text credits its own time (creditTeleprompterReading).
   const auto = reading && ((reading.kind === "notes" && notesAutoScrolling()) || (reading.kind === "pdf" && documentAutoScrolling()));
@@ -742,6 +754,7 @@ export function tickReadingProgress(activeMs) {
 // elsewhere are not reading.
 export function leaveReadingSurface() {
   commitProgress();
+  settleOpenStretch({ force: true });
   resetSpeedWindow(null);
   liveReading = null;
   schedulePaint();

@@ -827,6 +827,7 @@ export const META_KEY_LABELS = {
   bookmark: "bookmark",
   readingPosition: "reading position",
   readingLog: "reading log",
+  readingLogFrom: "reading log of a restored file",
   readingPositionPdf: "place in the PDF",
   readingPositionNotebook: "place in the Canvas",
   pdfReadingPositions: "places in the PDFs",

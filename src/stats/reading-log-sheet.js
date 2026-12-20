@@ -2,17 +2,24 @@
 // every device — opened by pressing the progress row at the foot of the page,
 // or from ⋯ → Reading log.
 //
-// What it shows is the file's own log (src/stats/reading-log.js), kept in the
-// file and synced with it, so the same sheet on another device shows the same
-// minutes. Built on first use, like the page-margins dialog.
+// What it shows is the file's reading log (src/stats/reading-log.js): rows in
+// the reader's own project, added up per chapter, with this device's reading
+// not yet sent on top — so the same sheet on another device shows the same
+// minutes. A chapter logged under a heading that has since changed is found
+// again where it can be (resolveChapterKeys), and can be moved by hand where
+// it cannot. Built on first use, like the page-margins dialog.
 
 import { state } from "../core/state.js?v=__BUILD__";
 import { deckPdfById } from "../documents/pdf-multi.js?v=__BUILD__";
 import { showConfirmModal, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { lockPageScroll, unlockPageScroll } from "../ui/overlays.js?v=__BUILD__";
 import { formatDuration } from "./combine.js?v=__BUILD__";
-import { chapterAt, chapterRows, filePace, FRONT_MATTER_KEY, resetReadingLog } from "./reading-log.js?v=__BUILD__";
-import { onReadingLogChanged, openFileLog, updateOpenFileLog } from "./reading-log-live.js?v=__BUILD__";
+import { isSignedIn } from "../cloud/supabase-client.js?v=__BUILD__";
+import { chapterAt, chapterRowsFromRecords, FRONT_MATTER_KEY, paceFromRecords, resolveChapterKeys } from "./reading-log.js?v=__BUILD__";
+import {
+  aliasOpenFileChapters, onReadingLogChanged, openFileLog, requestReadingLogPull, resetOpenFilePart
+} from "./reading-log-live.js?v=__BUILD__";
+import { onReadingLogSyncStatus, readingLogSyncStatus } from "./reading-log-sync.js?v=__BUILD__";
 import {
   currentReading, formatTimeLeft, keyedReadingChapters, readingTimeLeft, refreshReadingProgressRow, tickReadingProgress
 } from "./reading-progress.js?v=__BUILD__";
@@ -24,6 +31,8 @@ const SHEET_TICK_MS = 1000;
 let logSheet = null;
 let logSheetTimer = 0;
 let stopListening = null;
+// The earlier heading whose "Move to chapter…" is open.
+let movingKey = null;
 
 function escapeText(text) {
   return String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" })[ch]);
@@ -45,7 +54,7 @@ function buildReadingLogSheet() {
       </div>
       <dl class="reading-log-totals" data-reading-log="totals"></dl>
       <ol class="reading-log-rows" data-reading-log="rows"></ol>
-      <p class="reading-log-foot">Kept in this file and synced to your devices.</p>
+      <p class="reading-log-foot" data-reading-log="foot"></p>
       <div class="sync-modal-actions">
         <button type="button" class="sync-modal-btn" data-reading-log-action="reset">Reset log…</button>
         <button type="button" class="sync-modal-btn is-primary" data-reading-log-action="close">Close</button>
@@ -56,6 +65,23 @@ function buildReadingLogSheet() {
     // A press on the dim backdrop closes it, as the other small dialogs do.
     if (action === "close" || event.target === section) closeReadingLog();
     else if (action === "reset") askReset();
+    else if (action === "move") {
+      movingKey = event.target.closest("[data-chapter-key]")?.dataset.chapterKey || null;
+      paintSheet();
+      section.querySelector("[data-reading-log-move]")?.focus();
+    } else if (action === "move-cancel") {
+      movingKey = null;
+      paintSheet();
+    }
+  });
+  section.addEventListener("change", (event) => {
+    const select = event.target.closest("[data-reading-log-move]");
+    if (!select || !select.value) return;
+    const reading = currentReading();
+    const from = select.dataset.readingLogMove;
+    movingKey = null;
+    if (reading && from) aliasOpenFileChapters(reading.partKey, [{ from, to: select.value }], "manual");
+    paintSheet();
   });
   section.addEventListener("keydown", (event) => {
     if (event.key !== "Escape") return;
@@ -105,13 +131,16 @@ const BASIS_TEXT = {
   device: "at your reading speed on this device"
 };
 
-function paintTotals(reading, log) {
-  const hand = filePace(log, reading.partKey, "hand");
-  const tp = filePace(log, reading.partKey, "teleprompter");
+function paintTotals(reading, part) {
+  const records = part?.records || [];
+  const hand = paceFromRecords(records, "hand");
+  const tp = paceFromRecords(records, "teleprompter");
+  let spent = 0;
+  for (const record of records) spent += record.handMs + record.tpMs;
   const time = readingTimeLeft(reading);
   const done = reading.pct >= 0.995;
   const items = [
-    ["Read so far", formatDuration((hand?.ms || 0) + (tp?.ms || 0), { short: true })],
+    ["Read so far", formatDuration(spent, { short: true })],
     ["By hand", hand ? `${formatDuration(hand.ms, { short: true })} · ${paceText(reading.kind, hand.units, hand.ms)}` : "—"],
     ["Teleprompter", tp ? `${formatDuration(tp.ms, { short: true })} · ${paceText(reading.kind, tp.units, tp.ms)}` : "—"],
     ["Time left", done ? "Finished" : time ? `${formatTimeLeft(time.leftMs, time.basis)} · ${BASIS_TEXT[time.basis] || ""}` : "—"]
@@ -127,7 +156,17 @@ function rowTitle(row) {
   return row.current && row.index >= 0 ? `${row.index + 1}. ${title}` : title;
 }
 
-function rowHtml(kind, row, hereKey) {
+function moveHtml(row, keyed) {
+  const options = keyed.map((chapter) => `<option value="${escapeText(chapter.key)}">${escapeText(`${chapter.index + 1}. ${chapter.title || "Untitled"}`)}</option>`).join("");
+  return `<span class="reading-log-move">
+      <select data-reading-log-move="${escapeText(row.key)}" aria-label="Move this time to a chapter">
+        <option value="">Move to chapter…</option>${options}
+      </select>
+      <button type="button" class="reading-log-move-cancel" data-reading-log-action="move-cancel">Cancel</button>
+    </span>`;
+}
+
+function rowHtml(kind, row, hereKey, keyed = null) {
   const spent = row.ms + row.tpMs;
   const read = row.units + row.tpUnits;
   const facts = [];
@@ -151,12 +190,18 @@ function rowHtml(kind, row, hereKey) {
       <span class="reading-log-row-title">${escapeText(rowTitle(row))}${row.done ? "<span class=\"reading-log-done\" aria-label=\"finished\"> ✓</span>" : ""}${here ? "<span class=\"reading-log-here\">You're here</span>" : ""}</span>
       <span class="reading-log-row-facts">${escapeText(facts.join(" · "))}</span>
       ${dates.length ? `<span class="reading-log-row-dates">${escapeText(dates.join(", "))}</span>` : ""}
+      ${keyed?.length ? (movingKey === row.key ? moveHtml(row, keyed) : `<button type="button" class="reading-log-move-btn" data-reading-log-action="move" title="This heading is not in the file any more. Count its time under one of today's chapters.">Move to chapter…</button>`) : ""}
     </li>`;
 }
 
-function paintLogRows(reading, log) {
+function paintLogRows(reading, part) {
   const keyed = keyedReadingChapters(reading);
-  const rows = chapterRows(log, reading.partKey, keyed);
+  const records = part?.records || [];
+  const { map, aliases } = resolveChapterKeys(records, keyed, reading.kind);
+  // A chapter found again under a new heading: written down, so every device
+  // and the tables agree from now on. The next paint finds it by its key.
+  if (aliases.length) aliasOpenFileChapters(reading.partKey, aliases, "auto");
+  const rows = chapterRowsFromRecords(records, keyed, map);
   const here = chapterAt(keyed, reading.pos, reading.total)?.key;
   const current = rows.filter((row) => row.current);
   const earlier = rows.filter((row) => !row.current);
@@ -164,7 +209,7 @@ function paintLogRows(reading, log) {
   if (!current.length) html = `<li class="reading-log-empty">${reading.kind === "pdf" ? "This PDF has no chapters in its outline" : "This note has no headings"} — its time is logged as one.</li>`;
   if (earlier.length) {
     html += "<li class=\"reading-log-group\">Earlier headings</li>";
-    html += earlier.map((row) => rowHtml(reading.kind, row, null)).join("");
+    html += earlier.map((row) => rowHtml(reading.kind, row, null, keyed)).join("");
   }
   const list = logSheet.querySelector("[data-reading-log=\"rows\"]");
   if (list.dataset.html !== html) {
@@ -180,10 +225,24 @@ function paintSheet() {
     closeReadingLog();
     return;
   }
-  const log = openFileLog();
+  const part = openFileLog()?.parts?.[reading.partKey] || null;
   logSheet.querySelector("[data-reading-log=\"part\"]").textContent = logPartName(reading);
-  paintTotals(reading, log);
-  paintLogRows(reading, log);
+  paintTotals(reading, part);
+  paintLogRows(reading, part);
+  const foot = logSheet.querySelector("[data-reading-log=\"foot\"]");
+  const text = footText();
+  if (foot.textContent !== text) foot.textContent = text;
+}
+
+// Where the log is kept, in a line: in the account, or — and why — on this
+// device for now.
+function footText() {
+  if (!isSignedIn) return "On this device only. Sign in to keep it in your account and see it on your other devices.";
+  const status = readingLogSyncStatus().state;
+  if (status === "unavailable") return "On this device for now: your project has no reading log tables yet. Run supabase_setup.sql (section 4f) once to keep it in your account.";
+  if (status === "offline") return "Kept in your account. What you read while offline is on this device and is sent when you are back online.";
+  if (status === "failed") return "Kept in your account. The last send did not go through, so what you read since is on this device and is sent at the next sync.";
+  return "Kept in your account and shared by your devices.";
 }
 
 function askReset() {
@@ -197,7 +256,7 @@ function askReset() {
   showConfirmModal(
     `Clear the reading log of ${what}, on all your devices? Your place and the time left start again from what you read next.`,
     () => {
-      updateOpenFileLog((log) => resetReadingLog(log, partKey));
+      resetOpenFilePart(partKey);
       refreshReadingProgressRow();
       openReadingLog();
     },
@@ -216,6 +275,7 @@ export function closeReadingLog() {
   logSheetTimer = 0;
   stopListening?.();
   stopListening = null;
+  movingKey = null;
   unlockPageScroll();
 }
 
@@ -231,9 +291,13 @@ export function openReadingLog() {
   if (!isReadingLogOpen()) {
     logSheet.hidden = false;
     lockPageScroll();
-    stopListening = onReadingLogChanged(paintSheet);
+    const stopLog = onReadingLogChanged(paintSheet);
+    const stopStatus = onReadingLogSyncStatus(paintSheet);
+    stopListening = () => { stopLog(); stopStatus(); };
     logSheetTimer = setInterval(paintSheet, SHEET_TICK_MS);
   }
+  // The other devices' latest, now that somebody is looking.
+  requestReadingLogPull(undefined, { force: true });
   paintSheet();
   const here = logSheet.querySelector(".reading-log-row.is-here");
   here?.scrollIntoView({ block: "center" });

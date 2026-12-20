@@ -252,7 +252,8 @@ import { initScreenOrientation, setBeforeOrientationChangeHandler, setOrientatio
 import { attachPdfToOpenDeck, reportPdfImportCrash } from "./import/pdf.js?v=__BUILD__";
 import { flushActivity, initActivityLog, noteViewSwitch } from "./stats/activity.js?v=__BUILD__";
 import { initReadingProgressToggles, noteDocumentProgress, noteNotesProgress, noteNotesScroll, onReadingRowPressed, toggleReadingProgressShown } from "./stats/reading-progress.js?v=__BUILD__";
-import { setReadingLogSaveHook } from "./stats/reading-log-live.js?v=__BUILD__";
+import { flushReadingLog, setReadingLogSaveHook } from "./stats/reading-log-live.js?v=__BUILD__";
+import { initReadingLogSync, pushReadingLogInBackground } from "./stats/reading-log-sync.js?v=__BUILD__";
 import { openReadingLog } from "./stats/reading-log-sheet.js?v=__BUILD__";
 import { pushReadingStatsInBackground } from "./stats/stats-sync.js?v=__BUILD__";
 
@@ -3804,6 +3805,8 @@ window.addEventListener("pagehide", () => {
   flushReadingPositionSave();
   flushWorkingDeck();
   flushActivity();
+  // The stretch of reading still open becomes a row, on the device now.
+  flushReadingLog();
   // A sync in progress holds the deck index in memory between checkpoints (see
   // beginIndexBatch), so a tab that goes away mid-sync would leave the last few
   // pulled decks with a snapshot in IndexedDB and no index entry naming it —
@@ -3828,6 +3831,9 @@ document.addEventListener("visibilitychange", () => {
     // The time log flushes itself on this event (src/stats/activity.js); this
     // sends it on, so the other devices see these minutes before the next sync.
     pushReadingStatsInBackground();
+    // And the reading log's rows (src/stats/reading-log-sync.js).
+    flushReadingLog();
+    pushReadingLogInBackground();
     return;
   }
   // Coming back to a backgrounded PWA used to show whatever was on screen when
@@ -4033,9 +4039,11 @@ setPageIndicatorUpdatedHook(() => {
 });
 setReadingAnchorCapturedHook(noteNotesProgress);
 initReadingProgressToggles();
-// The reading log lives in the file (src/stats/reading-log-live.js): five more
-// minutes read, or a chapter finished, asks for a lazy save, which syncs it.
+// The reading log is rows in the reader's own project (src/stats/reading-log-
+// live.js, reading-log-sync.js): reading never saves the file. Only a file
+// whose old in-file log has just been moved out is saved, once, lazily.
 setReadingLogSaveHook(() => scheduleDeckAutosave({ lazy: true }));
+initReadingLogSync();
 onReadingRowPressed(openReadingLog);
 document.getElementById("readingLogNotesBtn")?.addEventListener("click", openReadingLog);
 initActivityLog();

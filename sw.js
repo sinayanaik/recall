@@ -774,6 +774,7 @@ const APP_SHELL = [
   `./src/stats/reading-log.js?v=${STAMP}`,
   `./src/stats/reading-log-live.js?v=${STAMP}`,
   `./src/stats/reading-log-sheet.js?v=${STAMP}`,
+  `./src/stats/reading-log-sync.js?v=${STAMP}`,
   `./src/stats/reading-speed.js?v=${STAMP}`,
   `./src/stats/reading-stats-store.js?v=${STAMP}`,
   `./src/stats/stats-sync.js?v=${STAMP}`,

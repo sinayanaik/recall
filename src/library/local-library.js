@@ -589,10 +589,11 @@ export function deckContentMatches(a, b) {
   if (handwritingSignature(a.meta) !== handwritingSignature(b.meta)) return false;
   if (documentLocatorSignature(a.meta) !== documentLocatorSignature(b.meta)) return false;
   if (userContentsSignature(a.meta) !== userContentsSignature(b.meta)) return false;
-  // The reading log (src/stats/reading-log.js), coarsely: a chapter finished,
-  // or five more minutes read. Without it a file only read, never edited,
-  // never changed as far as the sync could tell, and the log never left the
-  // device; compared in full, every heartbeat would have been an upload.
+  // The reading log as it used to be kept in the file (src/stats/reading-log.js).
+  // Reading itself is rows in the reader's own project now and never changes
+  // the file; this moves only when the old log's entries are taken out of the
+  // file (or an older copy brings some in), so that one change is saved and
+  // synced.
   if (readingLogSignature(a.meta?.readingLog) !== readingLogSignature(b.meta?.readingLog)) return false;
   const aCards = a.cards || [];
   const bCards = b.cards || [];

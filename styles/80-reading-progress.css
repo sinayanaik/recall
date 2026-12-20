@@ -244,6 +244,36 @@
   font-size: 0.76rem;
 }
 
+/* An earlier heading's time, moved under one of today's chapters by hand. */
+.reading-log-move-btn,
+.reading-log-move-cancel {
+  justify-self: start;
+  padding: 2px 8px;
+  border: 1px solid var(--border, rgba(127, 127, 127, 0.35));
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text, inherit);
+  font: inherit;
+  font-size: 0.74rem;
+  cursor: pointer;
+}
+
+.reading-log-move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.reading-log-move select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.8rem;
+}
+
 /* ── Home ─────────────────────────────────────────────────────────────────── */
 
 .home-time-line {

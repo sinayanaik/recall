@@ -15,6 +15,7 @@ import { syncS3ConfigWithCloud } from "../cloud/s3-config-sync.js?v=__BUILD__";
 import { syncCalloutTypesWithCloud } from "../cloud/callout-sync.js?v=__BUILD__";
 import { syncFoldersWithCloud } from "../cloud/folder-sync.js?v=__BUILD__";
 import { syncReadingStatsWithCloud } from "../stats/stats-sync.js?v=__BUILD__";
+import { syncReadingLogWithCloud } from "../stats/reading-log-sync.js?v=__BUILD__";
 import { flushPendingStyleSync } from "../cloud/style-sync.js?v=__BUILD__";
 import { isSignedIn, supabaseClient } from "../cloud/supabase-client.js?v=__BUILD__";
 import { laterIsoTimestamp } from "../cloud/web-decks.js?v=__BUILD__";
@@ -1540,6 +1541,12 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
     // fails a sync — a project without the table just keeps its stats per device.
     syncReadingStatsWithCloud(cloudUserId).catch((error) => {
       console.warn("Could not sync reading stats", error);
+    });
+    // The reading log: this device's rows up, the open file's chapters down
+    // (src/stats/reading-log-sync.js). Never fails a sync either — without the
+    // tables (supabase_setup.sql, section 4f) the log stays on the device.
+    syncReadingLogWithCloud(cloudUserId).catch((error) => {
+      console.warn("Could not sync the reading log", error);
     });
     // The reader's own callouts (New callout… in the / menu), so a callout made
     // on one device is drawn the same on the others (src/cloud/callout-sync.js).

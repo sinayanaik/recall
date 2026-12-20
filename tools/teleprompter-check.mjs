@@ -1331,15 +1331,16 @@ try {
   // "Why are there two conflicting times left? I need only one accurate time
   // left." With the progress row on, it is the one place a time left is shown:
   // the teleprompter's own figure while it plays, the bar's slot left empty.
+  // The log is rows now (src/stats/reading-log-live.js), added up per chapter
+  // into records; `saves` counts the file saves asked for, which reading must
+  // never do.
   const LOG_TOTALS_SRC = `() => {
     const log = window.__recall.api.openFileLog();
-    const chapters = log?.parts?.notes?.chapters || {};
-    const sum = { ms: 0, tpMs: 0, units: 0, tpUnits: 0, done: 0, keys: Object.keys(chapters) };
-    for (const chapter of Object.values(chapters)) {
-      for (const entry of Object.values(chapter.dev)) {
-        sum.ms += entry.ms; sum.tpMs += entry.tpMs; sum.units += entry.units; sum.tpUnits += entry.tpUnits;
-        if (entry.done) sum.done += 1;
-      }
+    const records = log?.parts?.notes?.records || [];
+    const sum = { ms: 0, tpMs: 0, units: 0, tpUnits: 0, done: 0, keys: records.map((r) => r.key), outbox: window.__recall.api.readOutbox().rows.length };
+    for (const record of records) {
+      sum.ms += record.handMs; sum.tpMs += record.tpMs; sum.units += record.handUnits; sum.tpUnits += record.tpUnits;
+      if (record.finishedAt) sum.done += 1;
     }
     return sum;
   }`;

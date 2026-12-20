@@ -570,11 +570,13 @@ const checks = [
   // for pace, and a clock that counts down a second a second and never jumps.
   // Pure Node; the browser half is in the teleprompter check below.
   ["tp-time-left  ", ["node", ["tools/teleprompter-eta-check.mjs"], ROOT]],
-  // The reading log (src/stats/reading-log.js): how long each chapter of a
-  // file took, kept inside the file. Two devices' logs merge as a union that
-  // loses nobody's minutes, a reset travels as a stamp, a chapter keeps its
-  // history when a heading is added above it, and the file is saved — so
-  // synced — every few minutes of reading, not every heartbeat. Pure Node.
+  // The reading log (src/stats/reading-log*.js; supabase_setup.sql 4f): rows
+  // in the reader's own project, one a stretch of reading on one chapter.
+  // Reading never saves the file; a row sent twice or by two devices counts
+  // once; a chapter renamed, or with a namesake inserted above, keeps its
+  // time; a reset travels; the old in-file log is moved out only once its rows
+  // are up; a project without the tables keeps it all on the device. Node,
+  // with an in-memory project.
   ["reading-log   ", ["node", ["tools/reading-log-check.mjs"], ROOT]],
   // The Canvas's type: ◐ Canvas → Blocks / Headings / Code / Labels, whether
   // every variable they write is read by a stylesheet, a Block's own type stored
