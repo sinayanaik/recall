@@ -456,6 +456,36 @@ try {
     return null;
   });
 
+  await check("typed seconds, the speed step and After any pause work on a PDF too", async () => {
+    const choose = (key, value) => page.evaluate(`(key, value) => document.querySelector('#documentStage [data-tp-choice="' + key + '"][data-tp-choice-value="' + value + '"]').click()`, key, value);
+    await setNumber("countdown", 6.5);
+    await setNumber("speedStep", 30);
+    const set = (await snap()).settings;
+    const stored = await page.evaluate(`() => JSON.parse(localStorage.getItem("recall:pdf-teleprompter-v1") || "null")`);
+    const before = await snap();
+    await page.evaluate(`() => document.querySelector("#documentStage .tp-bar .tp-faster").click()`);
+    const faster = await snap();
+    await page.evaluate(`() => document.querySelector("#documentStage .tp-bar .tp-slower").click()`);
+    await setNumber("autoResume", 1.5);
+    await choose("resumeAfter", "any");
+    if ((await snap()).phase !== "playing") await page.evaluate(`() => window.__recall.api.resumePdfTeleprompter()`);
+    await sleep(400);
+    await page.evaluate(`() => document.querySelector("#documentStage .tp-bar .tp-play").click()`);
+    await sleep(100);
+    const paused = await snap();
+    let carried = true;
+    try { await waitPhase("playing", 4000); } catch { carried = false; }
+    await setNumber("countdown", 0);
+    await setNumber("speedStep", 10);
+    await setNumber("autoResume", 0);
+    await choose("resumeAfter", "touch");
+    if (set.countdown !== 6.5 || stored?.countdown !== 6.5) return `typed 6.5 s, the countdown is ${set.countdown} (stored ${stored?.countdown})`;
+    if (faster.wpm !== before.wpm + 30) return `+ took ${before.wpm} to ${faster.wpm} wpm with a step of 30`;
+    if (paused.phase !== "paused" || paused.pauseReason !== "button") return `❚❚ left it ${paused.phase} (${paused.pauseReason})`;
+    if (!carried) return "with After any pause, ❚❚ did not carry on by itself";
+    return null;
+  });
+
   await check("going to Cards pauses it; coming back finds it paused, not gone", async () => {
     await page.evaluate(`async () => { window.__recall.api.setViewMode("cards"); await window.__recall.settle(600); }`);
     const away = await snap();

@@ -119,7 +119,7 @@ import {
 } from "./scroll-anchor.js?v=__BUILD__";
 import { isSelectionAdjusting, selectionGestureIsLive } from "./selection.js?v=__BUILD__";
 import {
-  TELEPROMPTER_AUTO_RESUMES, TELEPROMPTER_COUNTDOWNS, TELEPROMPTER_FONTS, TELEPROMPTER_RANGES, TELEPROMPTER_SCROLLS,
+  TELEPROMPTER_FONTS, TELEPROMPTER_RANGES, TELEPROMPTER_RESUME_AFTER, TELEPROMPTER_SCROLLS,
   closeTeleprompterSheet, ensureTeleprompterPanel, isTeleprompterSheetOpen, paintTeleprompterPanel,
   placeTeleprompterBand, removeTeleprompterPanel, teleprompterPanelContains, toggleTeleprompterSheet, wakeTeleprompterBar
 } from "./teleprompter-panel.js?v=__BUILD__";
@@ -152,6 +152,11 @@ const TELEPROMPTER_DEFAULTS = {
   band: true,
   countdown: 3,
   autoResume: 0,
+  resumeAfter: "touch",
+  rewind: 0,
+  speedStep: 10,
+  sizeStep: 2,
+  lineStep: 2,
   focus: true,
   wake: true,
   scroll: "auto"
@@ -208,8 +213,7 @@ function normaliseTeleprompterSettings(raw) {
     if (value !== null) out[key] = value;
   });
   if (TELEPROMPTER_FONTS.some(([value]) => value === input.font)) out.font = input.font;
-  if (TELEPROMPTER_COUNTDOWNS.includes(Number(input.countdown))) out.countdown = Number(input.countdown);
-  if (TELEPROMPTER_AUTO_RESUMES.includes(Number(input.autoResume))) out.autoResume = Number(input.autoResume);
+  if (TELEPROMPTER_RESUME_AFTER.some(([value]) => value === input.resumeAfter)) out.resumeAfter = input.resumeAfter;
   if (TELEPROMPTER_SCROLLS.some(([value]) => value === input.scroll)) out.scroll = input.scroll;
   ["band", "focus", "wake"].forEach((key) => {
     if (typeof input[key] === "boolean") out[key] = input[key];
@@ -278,6 +282,7 @@ export function teleprompterSnapshot() {
     wpm: teleprompterSession.wpm,
     fontSize: teleprompterSession.fontSize,
     pauseReason: teleprompterSession.pauseReason,
+    rewinding: Boolean(teleprompterSession.rewinding),
     pxPerSecond: teleprompterPxPerSecond(),
     wordsPerPx: teleprompterSession.wordsPerPx,
     pace: paceFactor(teleprompterSession.clock, teleprompterSession.wpm),
@@ -1220,6 +1225,7 @@ export function startTeleprompter() {
     lastInputAt: performance.now(),
     countdownLeft: 0,
     countdownTimer: 0,
+    rewinding: false,
     watchTimer: 0,
     resumeProgress: null,
     tucked: false,
@@ -1327,6 +1333,14 @@ export function toggleTeleprompter() {
 
 // ── Playing, pausing, the countdown and the end ─────────────────────────────
 
+// Which pauses may carry on by themselves. A touch on the text always may;
+// ❚❚ and Space ("button") may when the reader has asked for it. Another tab,
+// the background ("away", "hidden"), and a pause nobody pressed for — leaving
+// By hand, scrolling back up from the end ("still") — never do.
+export function pauseCarriesOn(reason, resumeAfter) {
+  return reason === "reader" || (reason === "button" && resumeAfter === "any");
+}
+
 function beginTeleprompterCountdown() {
   if (!teleprompterSession) return;
   clearInterval(teleprompterSession.countdownTimer);
@@ -1403,7 +1417,31 @@ export function resumeTeleprompter() {
     return;
   }
   if (teleprompterSession.phase === "playing") return;
-  playTeleprompter();
+  if (teleprompterSession.phase === "paused") playFromPause();
+  else playTeleprompter();
+}
+
+// From a pause, back up the lines the reader asked for first — a short glide,
+// then the text moves on from there. A scroll of the reader's own during the
+// glide ends it (band-steps drops `done`), and the text stays paused.
+function playFromPause() {
+  const session = teleprompterSession;
+  const view = el.notesView;
+  if (!session || session.rewinding) return;
+  const lines = session.settings.rewind;
+  if (!(lines > 0) || !view) {
+    playTeleprompter();
+    return;
+  }
+  session.rewinding = true;
+  session.resumeProgress = null;
+  glideScrollTo(view, teleprompterStepTarget(view, -lines), {
+    done: () => {
+      if (teleprompterSession !== session) return;
+      session.rewinding = false;
+      if (session.phase === "paused") playTeleprompter();
+    }
+  });
 }
 
 function restartTeleprompter() {
@@ -1453,7 +1491,7 @@ function leaveManualTeleprompter() {
   const session = teleprompterSession;
   if (!session || session.phase !== "manual") return;
   session.phase = "paused";
-  session.pauseReason = "button";
+  session.pauseReason = "still";
   session.lastInputAt = performance.now();
   letScreenSleep();
   saveTeleprompterPlace();
@@ -1594,7 +1632,7 @@ function watchTeleprompter() {
   // "From the top".
   if (teleprompterSession.phase === "ended" && !teleprompterAtEnd(el.notesView)) {
     teleprompterSession.phase = "paused";
-    teleprompterSession.pauseReason = "button";
+    teleprompterSession.pauseReason = "still";
   }
   if (teleprompterSession.phase !== "paused") {
     if (teleprompterSession.phase === "playing") {
@@ -1607,12 +1645,17 @@ function watchTeleprompter() {
   const busy = teleprompterReaderBusy();
   teleprompterSession.tucked = busy;
   const wait = teleprompterSession.settings.autoResume * 1000;
-  if (teleprompterSession.pauseReason === "reader" && wait > 0 && !isTeleprompterSheetOpen()) {
+  // A backing-up glide another move ended (a key's own glide, the reader's
+  // scroll): nothing will call its `done`, so the flag is let go here.
+  if (teleprompterSession.rewinding && pendingGlidePx(el.notesView) === 0) teleprompterSession.rewinding = false;
+  if (teleprompterSession.rewinding) {
+    teleprompterSession.resumeProgress = null;
+  } else if (pauseCarriesOn(teleprompterSession.pauseReason, teleprompterSession.settings.resumeAfter) && wait > 0 && !isTeleprompterSheetOpen()) {
     const now = performance.now();
     if (busy) teleprompterSession.lastInputAt = now;
     teleprompterSession.resumeProgress = Math.min(1, (now - teleprompterSession.lastInputAt) / wait);
     if (teleprompterSession.resumeProgress >= 1) {
-      playTeleprompter();
+      playFromPause();
       return;
     }
   } else {
@@ -1709,7 +1752,7 @@ function stepTeleprompterLines(lines) {
   }
   if (teleprompterSession.phase === "ended" && lines < 0) {
     teleprompterSession.phase = "paused";
-    teleprompterSession.pauseReason = "button";
+    teleprompterSession.pauseReason = "still";
     paintTeleprompter();
   }
 }
@@ -1761,10 +1804,10 @@ function onTeleprompterAction(name) {
   if (name === "play") togglePlayTeleprompter();
   else if (name === "again") restartTeleprompter();
   else if (name === "exit") exitTeleprompter();
-  else if (name === "slower") changeTeleprompterSpeed(-TELEPROMPTER_RANGES.wpm.step);
-  else if (name === "faster") changeTeleprompterSpeed(TELEPROMPTER_RANGES.wpm.step);
-  else if (name === "smaller") changeTeleprompterSize(-2);
-  else if (name === "bigger") changeTeleprompterSize(2);
+  else if (name === "slower") changeTeleprompterSpeed(-teleprompterSession.settings.speedStep);
+  else if (name === "faster") changeTeleprompterSpeed(teleprompterSession.settings.speedStep);
+  else if (name === "smaller") changeTeleprompterSize(-teleprompterSession.settings.sizeStep);
+  else if (name === "bigger") changeTeleprompterSize(teleprompterSession.settings.sizeStep);
   else if (name === "settings") toggleTeleprompterSheet();
   else if (name === "sheet-close") closeTeleprompterSheet();
   else if (name === "use-my-speed") {
@@ -1863,6 +1906,12 @@ function onReaderPress(event) {
     return;
   }
   if (teleprompterSession.phase === "playing" || teleprompterSession.phase === "countdown") pauseTeleprompter("reader");
+  // Backing up before it carries on: a touch stops that too, and it stays
+  // paused — the reader's hand is on the text.
+  else if (teleprompterSession.rewinding) {
+    if (el.notesView) stopGlide(el.notesView);
+    teleprompterSession.rewinding = false;
+  }
 }
 
 function onReaderWheel(event) {
@@ -1911,18 +1960,18 @@ function onTeleprompterKey(event) {
     // ↑ ↓ a line; with Shift, the speed.
     case "ArrowUp":
       if (!event.shiftKey) act(() => stepTeleprompterLines(-1));
-      else if (!manual) act(() => changeTeleprompterSpeed(TELEPROMPTER_RANGES.wpm.step));
+      else if (!manual) act(() => changeTeleprompterSpeed(teleprompterSession.settings.speedStep));
       return;
     case "ArrowDown":
       if (!event.shiftKey) act(() => stepTeleprompterLines(1));
-      else if (!manual) act(() => changeTeleprompterSpeed(-TELEPROMPTER_RANGES.wpm.step));
+      else if (!manual) act(() => changeTeleprompterSpeed(-teleprompterSession.settings.speedStep));
       return;
-    case "ArrowLeft": act(() => stepTeleprompterLines(-2)); return;
-    case "ArrowRight": act(() => stepTeleprompterLines(2)); return;
+    case "ArrowLeft": act(() => stepTeleprompterLines(-teleprompterSession.settings.lineStep)); return;
+    case "ArrowRight": act(() => stepTeleprompterLines(teleprompterSession.settings.lineStep)); return;
     case "+":
-    case "=": act(() => changeTeleprompterSize(2)); return;
+    case "=": act(() => changeTeleprompterSize(teleprompterSession.settings.sizeStep)); return;
     case "-":
-    case "_": act(() => changeTeleprompterSize(-2)); return;
+    case "_": act(() => changeTeleprompterSize(-teleprompterSession.settings.sizeStep)); return;
     case "PageUp": act(() => pageTeleprompter(-1)); return;
     case "PageDown": act(() => pageTeleprompter(1)); return;
     case "Home": act(() => jumpTeleprompterTo(false)); return;

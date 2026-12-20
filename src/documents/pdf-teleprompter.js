@@ -74,9 +74,9 @@ import { anyModalOpen } from "../ui/overlays.js?v=__BUILD__";
 import { currentDeckKey } from "../notes/scroll-anchor.js?v=__BUILD__";
 import { onDeckSwap } from "../notes/notes-view.js?v=__BUILD__";
 import { WHEEL_LINES, glideScrollTo, isNotchedWheel, pendingGlidePx, stopGlide, wheelNotches } from "../notes/band-steps.js?v=__BUILD__";
-import { clampToRange, measuredTeleprompterWpm } from "../notes/teleprompter.js?v=__BUILD__";
+import { clampToRange, measuredTeleprompterWpm, pauseCarriesOn } from "../notes/teleprompter.js?v=__BUILD__";
 import {
-  TELEPROMPTER_AUTO_RESUMES, TELEPROMPTER_COLUMNS, TELEPROMPTER_COUNTDOWNS, TELEPROMPTER_RANGES, TELEPROMPTER_SCROLLS,
+  TELEPROMPTER_COLUMNS, TELEPROMPTER_RESUME_AFTER, TELEPROMPTER_SCROLLS,
   closeTeleprompterSheet, ensureTeleprompterPanel, isTeleprompterSheetOpen, paintTeleprompterPanel,
   placeTeleprompterBand, removeTeleprompterPanel, teleprompterPanelContains, toggleTeleprompterSheet, wakeTeleprompterBar
 } from "../notes/teleprompter-panel.js?v=__BUILD__";
@@ -114,12 +114,16 @@ const PDF_TELEPROMPTER_DEFAULTS = {
   zoomColumn: true,
   countdown: 3,
   autoResume: 0,
+  resumeAfter: "touch",
+  rewind: 0,
+  speedStep: 10,
+  lineStep: 2,
   focus: true,
   wake: true,
   scroll: "auto"
 };
 
-const PDF_TELEPROMPTER_RANGE_KEYS = ["wpm", "bandPos", "bandSize", "dim"];
+const PDF_TELEPROMPTER_RANGE_KEYS = ["wpm", "bandPos", "bandSize", "dim", "countdown", "autoResume", "rewind", "speedStep", "lineStep"];
 
 const PDF_TELEPROMPTER_FALLBACK_WPM = 200;
 
@@ -165,8 +169,7 @@ function normalisePdfTeleprompterSettings(raw) {
     if (value !== null) out[key] = value;
   });
   if (TELEPROMPTER_COLUMNS.some(([value]) => value === input.columns)) out.columns = input.columns;
-  if (TELEPROMPTER_COUNTDOWNS.includes(Number(input.countdown))) out.countdown = Number(input.countdown);
-  if (TELEPROMPTER_AUTO_RESUMES.includes(Number(input.autoResume))) out.autoResume = Number(input.autoResume);
+  if (TELEPROMPTER_RESUME_AFTER.some(([value]) => value === input.resumeAfter)) out.resumeAfter = input.resumeAfter;
   if (TELEPROMPTER_SCROLLS.some(([value]) => value === input.scroll)) out.scroll = input.scroll;
   ["band", "focus", "wake", "zoomColumn"].forEach((key) => {
     if (typeof input[key] === "boolean") out[key] = input[key];
@@ -404,6 +407,7 @@ export function pdfTeleprompterSnapshot() {
     phase: pdfSession.phase,
     wpm: pdfSession.wpm,
     pauseReason: pdfSession.pauseReason,
+    rewinding: Boolean(pdfSession.rewinding),
     cursor: pdfSession.cursor ? { ...pdfSession.cursor } : null,
     segment: segment ? { ...segment } : null,
     gliding: Boolean(pdfSession.glide),
@@ -1190,6 +1194,7 @@ export function startPdfTeleprompter() {
     lastInputAt: performance.now(),
     countdownLeft: 0,
     countdownTimer: 0,
+    rewinding: false,
     watchTimer: 0,
     resumeProgress: null,
     tucked: false,
@@ -1473,7 +1478,31 @@ export function resumePdfTeleprompter() {
     return;
   }
   if (pdfSession.phase === "playing") return;
-  playPdfTeleprompter();
+  if (pdfSession.phase === "paused") playFromPdfPause();
+  else playPdfTeleprompter();
+}
+
+// From a pause, back up the lines the reader asked for first, as the note's
+// does (playFromPause in src/notes/teleprompter.js): a short glide, and the
+// first frame then finds the line that is under the band.
+function playFromPdfPause() {
+  const session = pdfSession;
+  const view = el.documentView;
+  if (!session || session.rewinding) return;
+  const lines = session.settings.rewind;
+  if (!(lines > 0) || !view) {
+    playPdfTeleprompter();
+    return;
+  }
+  session.rewinding = true;
+  session.resumeProgress = null;
+  glideScrollTo(view, pdfStepTarget(view, -lines), {
+    done: () => {
+      if (pdfSession !== session) return;
+      session.rewinding = false;
+      if (session.phase === "paused") playPdfTeleprompter();
+    }
+  });
 }
 
 function restartPdfTeleprompter() {
@@ -1530,7 +1559,7 @@ function leavePdfManual() {
   if (!session || session.phase !== "manual") return;
   stopFollowingManualScroll();
   session.phase = "paused";
-  session.pauseReason = "button";
+  session.pauseReason = "still";
   session.cursor = null;
   session.appliedScale = openPdf?.scale || session.appliedScale;
   session.baseScale = openPdf?.scale || session.baseScale;
@@ -1643,12 +1672,16 @@ function watchPdfTeleprompter() {
   const busy = readerBusy();
   pdfSession.tucked = busy;
   const wait = pdfSession.settings.autoResume * 1000;
-  if (pdfSession.pauseReason === "reader" && wait > 0 && !isTeleprompterSheetOpen()) {
+  // A backing-up glide another move ended: nothing will call its `done`.
+  if (pdfSession.rewinding && el.documentView && pendingGlidePx(el.documentView) === 0) pdfSession.rewinding = false;
+  if (pdfSession.rewinding) {
+    pdfSession.resumeProgress = null;
+  } else if (pauseCarriesOn(pdfSession.pauseReason, pdfSession.settings.resumeAfter) && wait > 0 && !isTeleprompterSheetOpen()) {
     const now = performance.now();
     if (busy) pdfSession.lastInputAt = now;
     pdfSession.resumeProgress = Math.min(1, (now - pdfSession.lastInputAt) / wait);
     if (pdfSession.resumeProgress >= 1) {
-      playPdfTeleprompter();
+      playFromPdfPause();
       return;
     }
   } else {
@@ -1744,7 +1777,7 @@ function nudge(lines) {
   }
   if (pdfSession.phase === "ended" && lines < 0) {
     pdfSession.phase = "paused";
-    pdfSession.pauseReason = "button";
+    pdfSession.pauseReason = "still";
   }
   paintPdfTeleprompter();
 }
@@ -1786,8 +1819,8 @@ function onPdfTeleprompterAction(name) {
   if (name === "play") togglePlay();
   else if (name === "again") restartPdfTeleprompter();
   else if (name === "exit") exitPdfTeleprompter();
-  else if (name === "slower") changeSpeed(-TELEPROMPTER_RANGES.wpm.step);
-  else if (name === "faster") changeSpeed(TELEPROMPTER_RANGES.wpm.step);
+  else if (name === "slower") changeSpeed(-pdfSession.settings.speedStep);
+  else if (name === "faster") changeSpeed(pdfSession.settings.speedStep);
   else if (name === "settings") toggleTeleprompterSheet();
   else if (name === "sheet-close") closeTeleprompterSheet();
   else if (name === "use-my-speed") {
@@ -1882,6 +1915,11 @@ function onPdfReaderPress(event) {
     return;
   }
   if (pdfSession.phase === "playing" || pdfSession.phase === "countdown") pausePdfTeleprompter("reader");
+  // Backing up before it carries on: a touch stops that, and it stays paused.
+  else if (pdfSession.rewinding) {
+    if (el.documentView) stopGlide(el.documentView);
+    pdfSession.rewinding = false;
+  }
 }
 
 function onPdfReaderWheel(event) {
@@ -1925,14 +1963,14 @@ function onPdfTeleprompterKey(event) {
     // ↑ ↓ a line; with Shift, the speed.
     case "ArrowUp":
       if (!event.shiftKey) act(() => nudge(-1));
-      else if (!manual) act(() => changeSpeed(TELEPROMPTER_RANGES.wpm.step));
+      else if (!manual) act(() => changeSpeed(pdfSession.settings.speedStep));
       return;
     case "ArrowDown":
       if (!event.shiftKey) act(() => nudge(1));
-      else if (!manual) act(() => changeSpeed(-TELEPROMPTER_RANGES.wpm.step));
+      else if (!manual) act(() => changeSpeed(-pdfSession.settings.speedStep));
       return;
-    case "ArrowLeft": act(() => nudge(-2)); return;
-    case "ArrowRight": act(() => nudge(2)); return;
+    case "ArrowLeft": act(() => nudge(-pdfSession.settings.lineStep)); return;
+    case "ArrowRight": act(() => nudge(pdfSession.settings.lineStep)); return;
     case "PageUp": act(() => pagePdf(-1)); return;
     case "PageDown": act(() => pagePdf(1)); return;
     case "Home": act(() => jumpPdfTo(false)); return;

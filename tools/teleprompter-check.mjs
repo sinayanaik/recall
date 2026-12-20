@@ -446,6 +446,117 @@ try {
     return null;
   });
 
+  // Types a value into the sheet's box for `key` (or presses the choice
+  // button, for a string), the way a reader does, and shuts the sheet.
+  const setInSheet = (key, value) => page.evaluate(`async (key, value) => {
+    const { settle } = window.__recall;
+    const sheet = document.querySelector(".tp-sheet");
+    if (sheet.hidden) document.querySelector(".tp-bar .tp-settings").click();
+    await settle(60);
+    if (typeof value === "string") {
+      sheet.querySelector('[data-tp-choice="' + key + '"][data-tp-choice-value="' + value + '"]').click();
+    } else {
+      const box = sheet.querySelector('[data-tp-number="' + key + '"]');
+      box.focus();
+      box.value = String(value);
+      box.dispatchEvent(new Event("change", { bubbles: true }));
+      box.blur();
+    }
+    await settle(100);
+    const lit = [...sheet.querySelectorAll('[data-tp-choice="' + key + '"][aria-pressed="true"]')].map((n) => n.dataset.tpChoiceValue);
+    const shown = sheet.querySelector('[data-tp-number="' + key + '"]')?.value ?? null;
+    sheet.querySelector(".tp-sheet-close").click();
+    return { lit, shown };
+  }`, key, value);
+
+  await check("Countdown and Carry on by itself take any number of seconds typed", async () => {
+    const countdown = await setInSheet("countdown", 7);
+    const carry = await setInSheet("autoResume", 2.5);
+    const seen = await snap();
+    const stored = await page.evaluate(`() => JSON.parse(localStorage.getItem("recall:teleprompter-v1") || "null")`);
+    const chip = await setInSheet("countdown", "3");
+    await setInSheet("autoResume", "0");
+    if (seen.settings.countdown !== 7 || stored?.countdown !== 7) return `typed 7 s, the countdown is ${seen.settings.countdown} (stored ${stored?.countdown})`;
+    if (countdown.lit.length) return `a typed 7 s lit the ${countdown.lit.join(", ")} button`;
+    if (countdown.shown !== "7") return `the countdown box shows ${countdown.shown}`;
+    if (seen.settings.autoResume !== 2.5 || stored?.autoResume !== 2.5) return `typed 2.5 s, Carry on by itself is ${seen.settings.autoResume}`;
+    if (carry.shown !== "2.5") return `the Carry on box shows ${carry.shown}`;
+    if (chip.lit.join() !== "3" || chip.shown !== "3") return `the 3 s button left ${chip.lit.join() || "nothing"} lit and the box at ${chip.shown}`;
+    return null;
+  });
+
+  await check("After any pause: ❚❚ carries on by itself, backing up the lines asked for first", async () => {
+    await setInSheet("autoResume", 1.5);
+    await setInSheet("resumeAfter", "any");
+    await setInSheet("rewind", 3);
+    if ((await snap()).phase !== "playing") await key(" ", "Space", 32);
+    await waitPhase("playing");
+    await sleep(600);
+    await key(" ", "Space", 32);
+    await sleep(500);
+    const paused = await snap();
+    const stoppedAt = await page.evaluate(`() => document.getElementById("notesView").scrollTop`);
+    const line = await page.evaluate(`() => parseFloat(getComputedStyle(document.getElementById("notesView")).lineHeight)`);
+    // Watched from the page: the lowest scrollTop between the pause and the
+    // moment it plays again.
+    const lowest = await page.evaluate(`async () => {
+      const view = document.getElementById("notesView");
+      let low = view.scrollTop;
+      const t0 = performance.now();
+      while (performance.now() - t0 < 4000) {
+        low = Math.min(low, view.scrollTop);
+        if (window.__recall.api.teleprompterSnapshot()?.phase === "playing") break;
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      return { low, phase: window.__recall.api.teleprompterSnapshot()?.phase };
+    }`);
+    // And with the default, ❚❚ waits for ▶.
+    await setInSheet("resumeAfter", "touch");
+    await key(" ", "Space", 32);
+    await sleep(2400);
+    const waited = await snap();
+    await setInSheet("autoResume", "0");
+    await setInSheet("rewind", 0);
+    await key(" ", "Space", 32);
+    if (paused.phase !== "paused" || paused.pauseReason !== "button") return `Space left it ${paused.phase} (${paused.pauseReason})`;
+    if (lowest.phase !== "playing") return `after ❚❚ it did not carry on by itself (${lowest.phase})`;
+    const back = (stoppedAt - lowest.low) / line;
+    if (back < 2 || back > 4) return `it backed up ${back.toFixed(1)} lines, not about 3`;
+    if (waited.phase !== "paused") return `with After touching the text, ❚❚ carried on by itself (${waited.phase})`;
+    return null;
+  });
+
+  await check("Steps: − + go by the speed step, A− A+ by the size step, ← → by the lines set", async () => {
+    await setInSheet("speedStep", 25);
+    await setInSheet("sizeStep", 3);
+    await setInSheet("lineStep", 4);
+    const before = await snap();
+    await page.evaluate(`() => document.querySelector(".tp-bar .tp-faster").click()`);
+    await page.evaluate(`() => document.querySelector(".tp-bar .tp-bigger").click()`);
+    await sleep(200);
+    const after = await snap();
+    await page.evaluate(`() => document.querySelector(".tp-bar .tp-slower").click()`);
+    await page.evaluate(`() => document.querySelector(".tp-bar .tp-smaller").click()`);
+    if ((await snap()).phase === "playing") await key(" ", "Space", 32);
+    await sleep(500);
+    const line = await page.evaluate(`() => parseFloat(getComputedStyle(document.getElementById("notesView")).lineHeight)`);
+    const top0 = await page.evaluate(`() => document.getElementById("notesView").scrollTop`);
+    await key("ArrowRight", "ArrowRight", 39);
+    await sleep(700);
+    const top1 = await page.evaluate(`() => document.getElementById("notesView").scrollTop`);
+    await setInSheet("speedStep", 10);
+    await setInSheet("sizeStep", 2);
+    await setInSheet("lineStep", 2);
+    const restored = await snap();
+    await key(" ", "Space", 32);
+    if (after.wpm !== before.wpm + 25) return `+ took ${before.wpm} to ${after.wpm} wpm with a step of 25`;
+    if (Math.abs(after.fontSize - before.fontSize - 3) > 0.01) return `A+ took ${before.fontSize} to ${after.fontSize}px with a step of 3`;
+    if (restored.wpm !== before.wpm || restored.fontSize !== before.fontSize) return "− and A− did not put the speed and size back";
+    const moved = (top1 - top0) / line;
+    if (moved < 3 || moved > 5) return `→ moved ${moved.toFixed(1)} lines with a jump of 4`;
+    return null;
+  });
+
   await check("⚙ and ✕ stay where they are whether it plays, pauses or counts the time left", async () => {
     const where = () => page.evaluate(`() => {
       const r = (sel) => document.querySelector(sel).getBoundingClientRect();
