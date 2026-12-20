@@ -163,6 +163,11 @@ export const BACKED_UP_META_KEYS = {
   readingPosition:
     "Where the reader had got to, as it travels between devices. The device's "
     + "own local store of the same thing is in library.json.",
+  readingLog:
+    "How long each chapter of the file's Notes and PDFs took to read, on each "
+    + "device, by hand and with the teleprompter (src/stats/reading-log.js). "
+    + "Kept nowhere else: a restore without it would lose the reader's history. "
+    + "Merged on restore as on a sync, one entry per device per chapter.",
   linkIds:
     "The ids this deck answers to for [[links]], one minted per device. Unioned "
     + "on restore: every device holds a piece of the truth.",
@@ -316,6 +321,7 @@ export const SHARE_META_POLICY = {
   readingPositionNotebook: SHARE_POLICY_PROGRESS,
   bookmark: SHARE_POLICY_PROGRESS,
   readingPosition: SHARE_POLICY_PROGRESS,
+  readingLog: SHARE_POLICY_PROGRESS,
   linkIds: SHARE_POLICY_REMAP,
   noteAnchors: SHARE_POLICY_REMAP,
   importedFrom: SHARE_POLICY_REMAP,

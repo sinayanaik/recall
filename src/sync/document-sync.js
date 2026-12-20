@@ -47,6 +47,7 @@ import { CARD_TOMBSTONE_MAX_AGE_MS } from "./cards.js?v=__BUILD__";
 import { mergePdfHighlights, mergeRecordsById, syncTextChanged, syncTextFingerprint } from "./diff.js?v=__BUILD__";
 import { mergeNoteBodies } from "./notes-merge3.js?v=__BUILD__";
 import { tsMs } from "./stats.js?v=__BUILD__";
+import { mergeReadingLogs } from "../stats/reading-log.js?v=__BUILD__";
 
 // ── Deleted-highlight tombstones ────────────────────────────────────────────
 //
@@ -590,6 +591,14 @@ export function mergeDeckMeta(cloudMeta, localMeta, { prefer = "local" } = {}) {
     if (Object.keys(merged).length) next.pdfReadingPositions = merged;
     else delete next.pdfReadingPositions;
   }
+
+  // meta.readingLog — how long each chapter took, one entry per device per
+  // chapter (src/stats/reading-log.js). Each device writes only its own, so the
+  // union loses nobody's minutes; a reset is a stamp that travels. Without
+  // this rule the spread above would let the pushing device's log replace the
+  // other's outright. One side alone is kept exactly as it is.
+  if (cloud.readingLog && local.readingLog) next.readingLog = mergeReadingLogs(cloud.readingLog, local.readingLog);
+  else if (cloud.readingLog || local.readingLog) next.readingLog = local.readingLog || cloud.readingLog;
 
   // meta.pdfUserToc — { [pdfId]: { at, pages, entries } | { at, reset } }, the
   // reader's own contents for each PDF (src/documents/pdf-toc.js). The same

@@ -112,6 +112,7 @@ const OVERFLOW_SELECTORS = [
   ".notes-head > #rotateScreenBtn",
   ".notes-head > #notesFoldAllBtn",
   ".notes-head > #readingProgressNotesBtn",
+  ".notes-head > #readingLogNotesBtn",
   ".notes-head > #teleprompterBtn",
   ".notes-head > #bookmarkGoBtn",
   ".notes-head > #notesToCanvasBtn",

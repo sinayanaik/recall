@@ -76,7 +76,10 @@ const API_SRC = `async () => {
     "/src/notes/reading-position.js?v=__BUILD__",
     "/src/notes/scroll-anchor.js?v=__BUILD__",
     "/src/ui/home.js?v=__BUILD__",
-    "/src/ui/feedback.js?v=__BUILD__"
+    "/src/ui/feedback.js?v=__BUILD__",
+    "/src/stats/reading-progress.js?v=__BUILD__",
+    "/src/stats/reading-log-live.js?v=__BUILD__",
+    "/src/stats/reading-log-sheet.js?v=__BUILD__"
   ];
   const mods = await Promise.all(paths.map((p) => import(p)));
   const api = {};
@@ -1324,6 +1327,150 @@ try {
     return null;
   });
 
+  // ── One time left, and the reading log ──────────────────────────────────
+  // "Why are there two conflicting times left? I need only one accurate time
+  // left." With the progress row on, it is the one place a time left is shown:
+  // the teleprompter's own figure while it plays, the bar's slot left empty.
+  const LOG_TOTALS_SRC = `() => {
+    const log = window.__recall.api.openFileLog();
+    const chapters = log?.parts?.notes?.chapters || {};
+    const sum = { ms: 0, tpMs: 0, units: 0, tpUnits: 0, done: 0, keys: Object.keys(chapters) };
+    for (const chapter of Object.values(chapters)) {
+      for (const entry of Object.values(chapter.dev)) {
+        sum.ms += entry.ms; sum.tpMs += entry.tpMs; sum.units += entry.units; sum.tpUnits += entry.tpUnits;
+        if (entry.done) sum.done += 1;
+      }
+    }
+    return sum;
+  }`;
+  const logTotals = () => page.evaluate(LOG_TOTALS_SRC);
+
+  await check("with the progress row on, it alone shows the time left — the teleprompter's, ticking — and the log gains the time played", async () => {
+    await page.evaluate(`async (fixture) => {
+      const { api, settle } = window.__recall;
+      api.exitTeleprompter();
+      await settle(200);
+      api.state.notes = fixture;
+      api.setNotesScrolledSource(null);
+      await api.renderNotesView();
+      await settle(600);
+      document.getElementById("notesView").scrollTop = 0;
+      await settle(300);
+      api.setReadingProgressShown(true);
+      api.toggleTeleprompter();
+      await settle(300);
+    }`, TEXT_MIX_FIXTURE);
+    await setSetting("wpm", 600);
+    const before = await logTotals();
+    await page.evaluate(`() => window.__recall.api.resumeTeleprompter()`);
+    await waitPhase("playing", 5000);
+    await sleep(9000);
+    const seen = await page.evaluate(`() => {
+      const { api } = window.__recall;
+      const row = document.querySelector("#notesStage > .reading-progress");
+      return {
+        bar: document.querySelector(".tp-bar .tp-left").textContent,
+        row: row && !row.hidden ? row.querySelector(".reading-progress-left").textContent : null,
+        title: row?.querySelector(".reading-progress-label")?.title || "",
+        basis: api.readingTimeLeft()?.basis,
+        leftMs: api.teleprompterSnapshot().leftMs
+      };
+    }`);
+    await key(" ", "Space", 32);
+    await sleep(600);
+    const after = await logTotals();
+    const exitedBar = await page.evaluate(`async () => {
+      const { api, settle } = window.__recall;
+      api.setReadingProgressShown(false);
+      await settle(400);
+      return document.querySelector(".tp-bar .tp-left").textContent;
+    }`);
+    if (seen.bar) return `the bar still says "${seen.bar}" with the row on`;
+    if (seen.row == null) return "the progress row is not shown";
+    const clock = /^(?:(\d+):)?(\d+):(\d\d) left$/.exec(seen.row);
+    if (!clock) return `the row says "${seen.row}", not m:ss left`;
+    if (seen.basis !== "teleprompter") return `the row's time left came from "${seen.basis}"`;
+    const rowMs = ((Number(clock[1] || 0) * 60 + Number(clock[2])) * 60 + Number(clock[3])) * 1000;
+    if (!(Math.abs(rowMs - seen.leftMs) <= 2500)) return `the row says ${seen.row}, the teleprompter ${(seen.leftMs / 1000).toFixed(1)}s`;
+    if (!/teleprompter/.test(seen.title)) return `the row's tooltip does not say where the time comes from: "${seen.title}"`;
+    const played = after.tpMs - before.tpMs;
+    console.log(`        row ${seen.row}, teleprompter ${(seen.leftMs / 1000).toFixed(1)}s; logged ${(played / 1000).toFixed(1)}s and ${Math.round(after.tpUnits - before.tpUnits)} words played, in ${after.keys.length} chapter(s)`);
+    if (!(played >= 6000 && played <= 11000)) return `about 9s played, the log gained ${(played / 1000).toFixed(1)}s of teleprompter`;
+    if (!(after.tpUnits - before.tpUnits > 20)) return `the log gained ${after.tpUnits - before.tpUnits} words played`;
+    // The heartbeat may count the moment after the pause as reading by hand;
+    // nine seconds of play counted twice would be more than one beat.
+    if (after.ms - before.ms > 5000) return `teleprompter time was logged as by hand too (${after.ms - before.ms}ms)`;
+    if (!/^\d+:\d\d(:\d\d)? left$/.test(exitedBar)) return `with the row off again, the bar says "${exitedBar}"`;
+    return null;
+  });
+
+  await check("read by hand, the log gains each chapter's time, marks one finished, then gives the time left at this file's pace; pressing the row opens the Reading log", async () => {
+    const seen = await page.evaluate(`async () => {
+      const { api, settle } = window.__recall;
+      api.exitTeleprompter();
+      await settle(300);
+      api.setReadingProgressShown(true);
+      const view = document.getElementById("notesView");
+      view.scrollTop = 0;
+      await settle(400);
+      const before = api.openFileLog();
+      // Read the first two sections by hand, a line or so at a time — slower
+      // than a jump (isReadingJump) — with a quarter of a minute of reading
+      // counted at every step (what the heartbeat counts).
+      const h2s = [...view.querySelectorAll("h2")];
+      const target = h2s[2].offsetTop - view.clientHeight * 0.2;
+      let steps = 0;
+      while (view.scrollTop < target && steps < 160) {
+        view.scrollTop += 30;
+        await settle(400);
+        api.tickReadingProgress(15000);
+        steps += 1;
+      }
+      await settle(300);
+      const time = api.readingTimeLeft();
+      const reading = api.currentReading();
+      const row = document.querySelector("#notesStage > .reading-progress");
+      const rowText = row.querySelector(".reading-progress-left").textContent;
+      row.click();
+      await settle(400);
+      const modal = document.getElementById("readingLogModal");
+      const rows = modal ? [...modal.querySelectorAll(".reading-log-row")] : [];
+      const out = {
+        steps,
+        basis: time?.basis,
+        leftMs: time?.leftMs,
+        remaining: reading ? reading.total - reading.pos : null,
+        rowText,
+        open: modal?.hidden === false,
+        modalOpen: api.anyModalOpen ? api.anyModalOpen() : null,
+        rows: rows.length,
+        done: rows.filter((r) => r.classList.contains("is-done")).length,
+        here: rows.filter((r) => r.classList.contains("is-here")).map((r) => r.querySelector(".reading-log-row-title").textContent),
+        first: rows[0]?.textContent.replace(/\\s+/g, " ").trim(),
+        totals: [...(modal?.querySelectorAll(".reading-log-totals > div") || [])].map((d) => d.textContent).join(" | ")
+      };
+      api.closeReadingLog();
+      api.setReadingProgressShown(false);
+      return out;
+    }`);
+    const log = await logTotals();
+    console.log(`        ${seen.steps} steps; row "${seen.rowText}" (${seen.basis}); ${seen.rows} rows, ${seen.done} finished, here: ${seen.here.join(" / ")}`);
+    console.log(`        first row: ${seen.first}`);
+    if (!(log.ms >= 5 * 60000)) return `only ${(log.ms / 60000).toFixed(1)} min by hand in the log`;
+    if (!(log.units > 0)) return "no words read by hand in the log";
+    if (seen.basis !== "file") return `after ${(log.ms / 60000).toFixed(0)} min logged, the time left still came from "${seen.basis}"`;
+    const expected = seen.remaining * (log.ms / log.units);
+    if (!(Math.abs(seen.leftMs - expected) <= expected * 0.02 + 1000)) return `the time left was ${(seen.leftMs / 1000).toFixed(0)}s, the file's pace says ${(expected / 1000).toFixed(0)}s`;
+    if (!/ left$/.test(seen.rowText) || /^\d+:\d\d/.test(seen.rowText)) return `by hand, the row says "${seen.rowText}"`;
+    if (!seen.open) return "pressing the row did not open the Reading log";
+    if (seen.rows < 12) return `the Reading log has ${seen.rows} rows for 12 sections`;
+    if (!(seen.done >= 1)) return "no chapter was marked finished after reading past its end";
+    if (seen.here.length !== 1) return `${seen.here.length} rows are marked as where you are`;
+    if (!/min/.test(seen.first || "")) return `the first row shows no time: "${seen.first}"`;
+    if (!/words a minute/.test(seen.totals || "")) return `the totals show no pace: "${seen.totals}"`;
+    return null;
+  });
+
   // ── Desktop: the keys and the wheel move the text a line at a time ──────
   await page.goto(`${server.base}/index.html`);
   await page.evaluate(SETUP_SRC, API_SRC, FIXTURE);
@@ -1592,9 +1739,9 @@ try {
     const problems = [];
     const rates = [];
     for (const profile of PROFILES) {
-      // A section is about 235 words: 60s at 600 wpm crosses two headings
-      // at least, and more often three.
-      const read = await readWpm(profile, TEXT_MIX_FIXTURE, { ms: 60000, section: "h2" });
+      // A section is about 235 words, 23s at 600 wpm: 50s crosses two
+      // headings at least, so one whole section is always timed.
+      const read = await readWpm(profile, TEXT_MIX_FIXTURE, { ms: 50000, section: "h2" });
       problems.push(wpmProblem(profile.name, read));
       if (read.wpm) rates.push(read.wpm);
     }

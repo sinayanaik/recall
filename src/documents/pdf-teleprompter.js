@@ -68,7 +68,9 @@ import { el, isDisplayed } from "../core/dom.js?v=__BUILD__";
 import { readerTouchDown, setDocumentAutoScrolling, touchGestureHoldsSurface, inkPenIsDown } from "../core/gesture.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { formatDuration } from "../stats/combine.js?v=__BUILD__";
-import { readingTimeLeft } from "../stats/reading-progress.js?v=__BUILD__";
+import {
+  creditTeleprompterReading, readingRowShowsTimeLeft, readingTimeLeft, refreshReadingProgressRow, setTeleprompterTimeLeftProvider
+} from "../stats/reading-progress.js?v=__BUILD__";
 import { isFocusModeActive, setFocusMode } from "../ui/chrome.js?v=__BUILD__";
 import { anyModalOpen } from "../ui/overlays.js?v=__BUILD__";
 import { currentDeckKey } from "../notes/scroll-anchor.js?v=__BUILD__";
@@ -1118,7 +1120,37 @@ function pdfTimeLeftMs() {
   return Math.max(read, (read + move) / PACE_MAX);
 }
 
+// The one time left (src/stats/reading-progress.js): while this plays or is
+// paused, the progress row shows this figure; by hand, the row's own.
+setTeleprompterTimeLeftProvider("pdf", () => {
+  if (!pdfSession || pdfSession.phase === "manual" || pdfSession.phase === "ended") return null;
+  return pdfTimeLeftMs();
+});
+
+// Time playing goes into the file's reading log, for the chapter on screen,
+// every PDF_LOG_EVERY_MS of it and whenever play stops. Counted from the watch
+// ticks, each worth at most PDF_LOG_TICK_MAX_MS: a tab put away is not reading.
+const PDF_LOG_EVERY_MS = 5000;
+const PDF_LOG_TICK_MAX_MS = 2000;
+
+function logPdfPlayTime({ flush = false } = {}) {
+  const session = pdfSession;
+  if (!session) return;
+  const now = performance.now();
+  if (session.logAt) session.logMs = (session.logMs || 0) + Math.min(PDF_LOG_TICK_MAX_MS, now - session.logAt);
+  session.logAt = !flush && session.phase === "playing" ? now : 0;
+  if (!(session.logMs > 0) || (!flush && session.logMs < PDF_LOG_EVERY_MS)) return;
+  const ms = session.logMs;
+  session.logMs = 0;
+  creditTeleprompterReading("pdf", ms);
+}
+
 function pdfTimeLeftText() {
+  // The progress row says it, once: the bar leaves its slot empty.
+  if (readingRowShowsTimeLeft("pdf")) {
+    refreshReadingProgressRow();
+    return "";
+  }
   const ms = pdfTimeLeftMs();
   if (!(ms > 0)) return "";
   return `≈ ${formatDuration(ms, { short: true })} left`;
@@ -1321,6 +1353,7 @@ function readerZoomFor(pdf) {
 // is. Not when the PDF on screen is no longer the one that was read.
 export function exitPdfTeleprompter({ land = true } = {}) {
   if (!pdfSession) return;
+  logPdfPlayTime({ flush: true });
   const view = el.documentView;
   const ending = pdfSession;
   clearInterval(ending.watchTimer);
@@ -1449,6 +1482,7 @@ function playPdfTeleprompter() {
 // "hidden" stop dead. Only "reader" may carry on by itself.
 export function pausePdfTeleprompter(reason = "button") {
   if (!pdfSession || (pdfSession.phase !== "playing" && pdfSession.phase !== "countdown")) return;
+  logPdfPlayTime({ flush: true });
   clearInterval(pdfSession.countdownTimer);
   pdfSession.countdownTimer = 0;
   pdfSession.phase = "paused";
@@ -1516,6 +1550,7 @@ function restartPdfTeleprompter() {
 
 function finishPdfTeleprompter() {
   if (!pdfSession) return;
+  logPdfPlayTime({ flush: true });
   pdfSession.phase = "ended";
   pdfSession.pauseReason = null;
   stopFrames();
@@ -1666,7 +1701,10 @@ function watchPdfTeleprompter() {
     return;
   }
   if (pdfSession.phase !== "paused") {
-    if (pdfSession.phase === "playing") paintPdfTeleprompter();
+    if (pdfSession.phase === "playing") {
+      logPdfPlayTime();
+      paintPdfTeleprompter();
+    }
     return;
   }
   const busy = readerBusy();

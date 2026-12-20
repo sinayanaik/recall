@@ -97,7 +97,8 @@ import {
   NOTES_CHUNK_CLASS, NOTES_CHUNK_PENDING_CLASS, buildNotesLazySpanAhead, notesLazyPlan, withChunkRendered
 } from "../render/block-cache.js?v=__BUILD__";
 import {
-  lastExactNotesReading, liveNotesWordsLeft, noteNotesScroll, readingTimeLeft
+  creditTeleprompterReading, lastExactNotesReading, liveNotesWordsLeft, noteNotesScroll, readingRowShowsTimeLeft,
+  readingTimeLeft, refreshReadingProgressRow, setTeleprompterTimeLeftProvider
 } from "../stats/reading-progress.js?v=__BUILD__";
 import { readSpeedModel, speedFor, speedMeasured } from "../stats/reading-speed.js?v=__BUILD__";
 import { isAdjustHandlesOpen } from "../ui/adjust-handles.js?v=__BUILD__";
@@ -1273,7 +1274,33 @@ function rawTimeLeftMs() {
   return words > 0 ? ((words * lambda) / rate) * 1000 : null;
 }
 
+// The one time left (src/stats/reading-progress.js): while this plays or is
+// paused, the progress row shows this figure; by hand, the row's own.
+setTeleprompterTimeLeftProvider("notes", () => {
+  const session = teleprompterSession;
+  if (!session || session.phase === "manual" || session.phase === "ended") return null;
+  return teleprompterTimeLeftMs();
+});
+
+// Time played goes into the file's reading log, for the chapter at the
+// reading line, every LOG_EVERY_S of it and whenever play stops.
+const LOG_EVERY_S = 5;
+
+function logPlayTime({ flush = false } = {}) {
+  const session = teleprompterSession;
+  if (!session) return;
+  const played = session.playS - (session.loggedPlayS || 0);
+  if (!(played > 0) || (!flush && played < LOG_EVERY_S)) return;
+  session.loggedPlayS = session.playS;
+  creditTeleprompterReading("notes", played * 1000);
+}
+
 function timeLeftText() {
+  // The progress row says it, once: the bar leaves its slot empty.
+  if (readingRowShowsTimeLeft("notes")) {
+    refreshReadingProgressRow();
+    return "";
+  }
   const ms = teleprompterTimeLeftMs();
   if (!(ms > 0)) return "";
   return `${formatClock(ms)} left`;
@@ -1448,6 +1475,7 @@ export function startTeleprompter() {
 // line. Not when the note on screen is no longer the one that was read.
 export function exitTeleprompter({ land = true } = {}) {
   if (!teleprompterSession) return;
+  logPlayTime({ flush: true });
   const view = el.notesView;
   const ending = teleprompterSession;
   clearInterval(ending.watchTimer);
@@ -1545,6 +1573,7 @@ function playTeleprompter() {
 // stop dead. Only "reader" may carry on by itself.
 export function pauseTeleprompter(reason = "button") {
   if (!teleprompterSession || (teleprompterSession.phase !== "playing" && teleprompterSession.phase !== "countdown")) return;
+  logPlayTime({ flush: true });
   clearInterval(teleprompterSession.countdownTimer);
   teleprompterSession.countdownTimer = 0;
   teleprompterSession.phase = "paused";
@@ -1618,6 +1647,7 @@ function restartTeleprompter() {
 
 function finishTeleprompter() {
   if (!teleprompterSession) return;
+  logPlayTime({ flush: true });
   teleprompterSession.phase = "ended";
   teleprompterSession.pauseReason = null;
   // Whatever comes next — ↺ from the top, a scroll back up — starts the
@@ -1804,6 +1834,7 @@ function watchTeleprompter() {
     if (teleprompterSession.phase === "playing") {
       measureBetweenFrames();
       recordTeleprompterPace();
+      logPlayTime();
       if (performance.now() - teleprompterSession.capturedAt >= PLAY_CAPTURE_MS) savePlaceWhenIdle();
       paintTeleprompter();
     }

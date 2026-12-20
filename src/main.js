@@ -251,7 +251,9 @@ import { initPdfTeleprompter, setPdfTeleprompterChangedHook } from "./documents/
 import { initScreenOrientation, setBeforeOrientationChangeHandler, setOrientationModesHandler, toggleLandscape } from "./ui/orientation.js?v=__BUILD__";
 import { attachPdfToOpenDeck, reportPdfImportCrash } from "./import/pdf.js?v=__BUILD__";
 import { flushActivity, initActivityLog, noteViewSwitch } from "./stats/activity.js?v=__BUILD__";
-import { initReadingProgressToggles, noteDocumentProgress, noteNotesProgress, noteNotesScroll, toggleReadingProgressShown } from "./stats/reading-progress.js?v=__BUILD__";
+import { initReadingProgressToggles, noteDocumentProgress, noteNotesProgress, noteNotesScroll, onReadingRowPressed, toggleReadingProgressShown } from "./stats/reading-progress.js?v=__BUILD__";
+import { setReadingLogSaveHook } from "./stats/reading-log-live.js?v=__BUILD__";
+import { openReadingLog } from "./stats/reading-log-sheet.js?v=__BUILD__";
 import { pushReadingStatsInBackground } from "./stats/stats-sync.js?v=__BUILD__";
 
 // The two index builders the contents drawer's Highlights half already uses.
@@ -4031,6 +4033,11 @@ setPageIndicatorUpdatedHook(() => {
 });
 setReadingAnchorCapturedHook(noteNotesProgress);
 initReadingProgressToggles();
+// The reading log lives in the file (src/stats/reading-log-live.js): five more
+// minutes read, or a chapter finished, asks for a lazy save, which syncs it.
+setReadingLogSaveHook(() => scheduleDeckAutosave({ lazy: true }));
+onReadingRowPressed(openReadingLog);
+document.getElementById("readingLogNotesBtn")?.addEventListener("click", openReadingLog);
 initActivityLog();
 
 
@@ -4949,6 +4956,10 @@ el.documentMoreMenu?.addEventListener("click", async (event) => {
   }
   if (action === "reading-progress") {
     toggleReadingProgressShown();
+    return;
+  }
+  if (action === "reading-log") {
+    openReadingLog();
     return;
   }
   // Its own click listener starts and stops it (initPdfTeleprompter), as the

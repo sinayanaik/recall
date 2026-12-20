@@ -146,6 +146,10 @@ const META_FIXTURES = {
   pdfUserToc: { primary: { at: 1_800_000_000_000, pages: 3, entries: [{ id: "bm-1", t: "Key result", p: 2, r: 0.4, d: 1, b: 1 }] } },
   bookmark: { offset: 10, text: "here", at: 1_800_000_000_000 },
   readingPosition: { offset: 20, text: "there", at: 1_800_000_000_000 },
+  readingLog: {
+    v: 1, resetAt: {}, devices: { "dev-a": "Phone" },
+    parts: { notes: { chapters: { "the roads#1": { title: "The Roads", index: 1, units: 3000, dev: { "dev-a": { ms: 600000, tpMs: 120000, units: 2000, tpUnits: 400, first: 1_800_000_000_000, last: 1_800_000_600_000, done: 1_800_000_600_000 } } } } } }
+  },
   linkIds: ["lnk-one"],
   quickNoteCategories: [{ id: "q1", name: "Ideas", color: "#ff0" }],
   noteAnchors: { x: { offset: 3 } },

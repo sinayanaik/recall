@@ -403,6 +403,22 @@ try {
     // nothing else was, which is why the worst case is a paper attached on one
     // device disappearing on the next push from another: the annotations
     // survive and the document they are coordinates INTO does not.
+    // The reading log (src/stats/reading-log.js): how long each chapter took,
+    // one entry per device. Two devices reading the same book each push their
+    // own; neither push may take the other's minutes away, and the pull that
+    // follows brings both.
+    must("two devices' reading logs both survive each other's push and pull", () => {
+      const entry = (ms, last) => ({ ms, tpMs: 0, units: ms / 300, tpUnits: 0, first: 1, last, done: 0 });
+      const log = (id, ms, last) => ({ v: 1, resetAt: {}, devices: {}, parts: { notes: { chapters: { "one#1": { title: "One", index: 0, units: 900, dev: { [id]: entry(ms, last) } } } } } });
+      const cloud = { notes: "", meta: { readingLog: log("phone", 600000, 100) } };
+      const mine = { notes: "", meta: { readingLog: log("laptop", 300000, 200) } };
+      const pushed = docSync.reconcileDeckBeforePush(mine, cloud);
+      const devs = Object.keys(pushed?.meta?.readingLog?.parts?.notes?.chapters?.["one#1"]?.dev || {}).sort().join();
+      if (devs !== "laptop,phone") return `the push kept ${devs || "nothing"}`;
+      const pulled = docSync.mergeDeckMeta(pushed.meta, { readingLog: log("phone", 900000, 300) }, { prefer: "cloud" });
+      const dev = pulled.readingLog.parts.notes.chapters["one#1"].dev;
+      return (dev.phone.ms === 900000 && dev.laptop.ms === 300000) || `the pull kept ${JSON.stringify(dev)}`;
+    });
     must("a paper attached on the other device survives this one's push", () => {
       const cloud = { notes: "", meta: { pdf: { name: "paper.pdf", sha256: "abc", pages: 12 } } };
       const mine = { notes: "", meta: {} };

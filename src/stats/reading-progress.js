@@ -33,6 +33,9 @@ import {
   buildWordIndex, calibrateWordsPerPx, chapterProgress, interpolateNotesWords, isReadingJump, pickChapterLevel, wordsBeforeOffset
 } from "./reading-math.js?v=__BUILD__";
 import { readReadingStats, recordPartProgress, statsFileKey } from "./reading-stats-store.js?v=__BUILD__";
+import { chapterAt, creditChapter, filePace, keyedChapters, markChapterDone } from "./reading-log.js?v=__BUILD__";
+import { openFileLog, updateOpenFileLog } from "./reading-log-live.js?v=__BUILD__";
+import { formatClock } from "../notes/teleprompter-eta.js?v=__BUILD__";
 import {
   estimateRemainingMs, readSpeedModel, recordSpeedSample, speedMeasured
 } from "./reading-speed.js?v=__BUILD__";
@@ -278,6 +281,7 @@ function resetSpeedWindow(reading, now = Date.now()) {
 // last quarter second (isReadingJump), is the reader travelling rather than
 // reading — so the window starts again from where they landed.
 function observePosition(reading, now = Date.now()) {
+  followForLog(reading, now);
   // The teleprompter is moving a note at the speed the reader SET, which is
   // not a measurement of the speed they read at — and that measurement is the
   // teleprompter's own default speed, so learning from it would feed itself.
@@ -315,6 +319,86 @@ function feedSpeedWindow(activeMs) {
     speedWindow.start = speedWindow.last;
     speedWindow.ms = 0;
   }
+}
+
+// ── The reading log ─────────────────────────────────────────────────────────
+//
+// How long each chapter took, kept in the file and synced with it
+// (src/stats/reading-log.js, src/stats/reading-log-live.js). Time by hand comes
+// from the activity heartbeat (tickReadingProgress); time with a teleprompter
+// from the teleprompter itself (creditTeleprompterReading), because a
+// teleprompter is minutes without a touch and the activity clock stops after
+// two. The words or pages credited are the ones READ: forward moves, never a
+// jump (isReadingJump) — a contents entry or a search hit is travelling.
+
+let logFollow = null;
+
+function followForLog(reading, now) {
+  const auto = (reading.kind === "notes" && notesAutoScrolling()) || (reading.kind === "pdf" && documentAutoScrolling());
+  if (!logFollow || logFollow.partId !== reading.partId) {
+    logFollow = { partId: reading.partId, pos: reading.pos, markAt: now, markPos: reading.pos, hand: 0, teleprompter: 0 };
+    return;
+  }
+  const delta = reading.pos - logFollow.pos;
+  const dt = now - logFollow.markAt;
+  if (delta > 0 && !isReadingJump(reading.kind, reading.pos - logFollow.markPos, dt)) {
+    logFollow[auto ? "teleprompter" : "hand"] += delta;
+  }
+  if (dt >= 250 || delta < 0) {
+    logFollow.markAt = now;
+    logFollow.markPos = reading.pos;
+  }
+  logFollow.pos = reading.pos;
+}
+
+function takeFollowed(reading, mode) {
+  if (!logFollow || logFollow.partId !== reading.partId) return 0;
+  const units = logFollow[mode];
+  logFollow[mode] = 0;
+  return units;
+}
+
+let keyedCache = { chapters: null, total: -1, keyed: [] };
+
+// The part's chapters, each with its key in the log and where it ends.
+export function keyedReadingChapters(reading = liveReading) {
+  if (!reading) return [];
+  if (keyedCache.chapters !== reading.chapters || keyedCache.total !== reading.total) {
+    keyedCache = { chapters: reading.chapters, total: reading.total, keyed: keyedChapters(reading.chapters, reading.total) };
+  }
+  return keyedCache.keyed;
+}
+
+function creditLog(reading, ms, mode) {
+  const units = takeFollowed(reading, mode);
+  if (!(ms > 0) && !(units > 0)) return;
+  const chapter = chapterAt(keyedReadingChapters(reading), reading.pos, reading.total);
+  updateOpenFileLog((log, id) => creditChapter(log, id, reading.partKey, chapter, { ms, units, mode }));
+}
+
+// From the teleprompters, every few seconds while one plays: `ms` of it on
+// the part on screen.
+export function creditTeleprompterReading(kind, ms) {
+  const reading = liveReading;
+  if (!reading || reading.kind !== kind || !(ms > 0)) return;
+  creditLog(reading, ms, "teleprompter");
+}
+
+// A chapter finished: the furthest the reader has got passing its end, seen
+// happen — not every chapter already behind a reader who opens the file where
+// they left off — and in a chapter somebody has spent time in, not one a jump
+// went past.
+const furthestSeen = new Map();
+
+function noteChaptersFinished(reading) {
+  const before = furthestSeen.get(reading.partId);
+  furthestSeen.set(reading.partId, reading.furthest);
+  if (before === undefined || !(reading.furthest > before)) return;
+  const keyed = keyedReadingChapters(reading);
+  const logged = openFileLog()?.parts?.[reading.partKey]?.chapters || {};
+  const finished = keyed.filter((chapter) => chapter.end > before && chapter.end <= reading.furthest + 1e-6 && logged[chapter.key]);
+  if (!finished.length) return;
+  updateOpenFileLog((log, id) => finished.reduce((next, chapter) => markChapterDone(next, id, reading.partKey, chapter), log));
 }
 
 // ── Into the stats store ────────────────────────────────────────────────────
@@ -410,7 +494,16 @@ function stripFor(stage) {
   bar.append(fill);
   const label = document.createElement("span");
   label.className = "reading-progress-label";
-  root.setAttribute("aria-label", "Reading progress");
+  root.setAttribute("aria-label", "Reading progress — open the reading log");
+  root.setAttribute("role", "button");
+  root.tabIndex = 0;
+  const pressRow = (event) => {
+    if (event.type === "keydown" && event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    rowPressed?.();
+  };
+  root.addEventListener("click", pressRow);
+  root.addEventListener("keydown", pressRow);
   const pct = document.createElement("span");
   pct.className = "reading-progress-pct";
   const chapter = document.createElement("span");
@@ -427,16 +520,84 @@ function stripFor(stage) {
   return strip;
 }
 
-// The estimate for the open part, on this device's speed.
+// ── The one time left ───────────────────────────────────────────────────────
+//
+// "Why are there two conflicting times left? I need only one accurate time
+// left." The teleprompter's bar counted the words left at the speed set; this
+// row counted them at the speed this device had measured — two numbers, and a
+// third on the next device. Now this is the only estimate, and everything that
+// shows a time left asks it:
+//
+//   • a teleprompter running on this part: its own figure, which moves the
+//     text and so knows best (src/notes/teleprompter-eta.js);
+//   • otherwise this file's own pace by hand, from its reading log — on every
+//     device the same, as the log is synced — once FILE_PACE_MIN_MS of it has
+//     been read;
+//   • until then, this device's reading speed, as before.
+
+const FILE_PACE_MIN_MS = 5 * 60 * 1000;
+
+// kind → () => ms left, or null when that teleprompter is not running.
+// Registered by the teleprompters, which import this module.
+const teleprompterLeft = new Map();
+
+export function setTeleprompterTimeLeftProvider(kind, fn) {
+  if (typeof fn === "function") teleprompterLeft.set(kind, fn);
+  else teleprompterLeft.delete(kind);
+}
+
 export function readingTimeLeft(reading = liveReading) {
   if (!reading) return null;
-  const model = readSpeedModel();
   const remaining = Math.max(0, reading.total - reading.pos);
+  const chapterUnits = reading.chapter ? reading.chapter.chLeftUnits : 0;
+  const fromTeleprompter = teleprompterLeft.get(reading.kind)?.();
+  if (Number.isFinite(fromTeleprompter)) {
+    return {
+      leftMs: fromTeleprompter,
+      chapterLeftMs: remaining > 0 ? (fromTeleprompter * Math.min(chapterUnits, remaining)) / remaining : 0,
+      measured: true,
+      basis: "teleprompter"
+    };
+  }
+  const pace = filePace(openFileLog(), reading.partKey, "hand");
+  if (pace && pace.ms >= FILE_PACE_MIN_MS) {
+    return { leftMs: remaining * pace.msPerUnit, chapterLeftMs: chapterUnits * pace.msPerUnit, measured: true, basis: "file", paceMs: pace.ms };
+  }
+  const model = readSpeedModel();
   return {
     leftMs: estimateRemainingMs(model, reading.kind, reading.partId, remaining),
-    chapterLeftMs: reading.chapter ? estimateRemainingMs(model, reading.kind, reading.partId, reading.chapter.chLeftUnits) : 0,
-    measured: speedMeasured(model, reading.kind)
+    chapterLeftMs: reading.chapter ? estimateRemainingMs(model, reading.kind, reading.partId, chapterUnits) : 0,
+    measured: speedMeasured(model, reading.kind),
+    basis: "device"
   };
+}
+
+// What the row and the bars say for a time: a clock that ticks while a
+// teleprompter runs, minutes otherwise.
+export function formatTimeLeft(ms, basis) {
+  return basis === "teleprompter" ? formatClock(ms) : formatDuration(ms, { short: true });
+}
+
+// Whether the row is up for this kind of part — the bars then leave the time
+// left to it.
+export function readingRowShowsTimeLeft(kind) {
+  return readingProgressShown() && liveReading?.kind === kind;
+}
+
+// A teleprompter's figure changed: the row says it now.
+export function refreshReadingProgressRow() {
+  schedulePaint();
+}
+
+// Pressing the row opens the Reading log (registered by src/main.js).
+let rowPressed = null;
+
+export function onReadingRowPressed(fn) {
+  rowPressed = typeof fn === "function" ? fn : null;
+}
+
+export function currentReading() {
+  return liveReading;
 }
 
 // Words between the reading line and the end of the note on screen, or null
@@ -471,8 +632,8 @@ function paintStrip(stage, reading) {
   const pctText = formatReadingPct(reading.pct);
   const ch = reading.chapter;
   const chapterText = ch && ch.chTotal > 1 && ch.chIndex >= 0 ? `Ch ${ch.chIndex + 1}/${ch.chTotal}` : "";
-  const chapterLeftText = chapterText && !done && time.chapterLeftMs > 0 ? `${formatDuration(time.chapterLeftMs, { short: true })} left in chapter` : "";
-  const leftText = done ? "Finished" : `${formatDuration(time.leftMs, { short: true })} left`;
+  const chapterLeftText = chapterText && !done && time.chapterLeftMs > 0 ? `${formatTimeLeft(time.chapterLeftMs, time.basis)} left in chapter` : "";
+  const leftText = done ? "Finished" : `${formatTimeLeft(time.leftMs, time.basis)} left`;
   const text = [pctText, chapterText, chapterLeftText, leftText].join("|");
   strip.root.hidden = false;
   strip.fill.style.width = `${(reading.pct * 100).toFixed(2)}%`;
@@ -487,8 +648,11 @@ function paintStrip(stage, reading) {
   const where = reading.kind === "pdf" ? `Page ${reading.page} of ${reading.total}` : `${reading.total.toLocaleString()} words`;
   const chapterLine = ch && ch.chIndex >= 0 && ch.chTitle ? ` · ${ch.chTitle}` : "";
   const chaptersDone = ch && ch.chTotal > 1 ? ` · ${ch.chDone} of ${ch.chTotal} chapters done` : "";
-  const basis = time.measured ? "your reading speed on this device" : "a typical reading speed, until this device has measured yours";
-  strip.label.title = `${pctText} read · ${where}${chapterLine}${chaptersDone}. Time left is estimated from ${basis}.`;
+  const basis = time.basis === "teleprompter" ? "the teleprompter, at the speed it is moving the text"
+    : time.basis === "file" ? `your own pace on this file, from ${formatDuration(time.paceMs)} read on all your devices`
+      : time.measured ? "your reading speed on this device, until you have read more of this file"
+        : "a typical reading speed, until this device has measured yours";
+  strip.label.title = `${pctText} read · ${where}${chapterLine}${chaptersDone}. Time left is estimated from ${basis}. Press for the reading log.`;
 }
 
 let paintFrame = 0;
@@ -507,6 +671,7 @@ function adopt(reading) {
   liveReading = reading;
   if (reading) {
     observePosition(reading);
+    noteChaptersFinished(reading);
     scheduleProgressCommit();
   }
   schedulePaint();
@@ -566,6 +731,9 @@ export function tickReadingProgress(activeMs) {
       : null;
   adopt(reading);
   if (reading && activeMs > 0) feedSpeedWindow(activeMs);
+  // A teleprompter moving the text credits its own time (creditTeleprompterReading).
+  const auto = reading && ((reading.kind === "notes" && notesAutoScrolling()) || (reading.kind === "pdf" && documentAutoScrolling()));
+  if (reading && activeMs > 0 && !auto) creditLog(reading, activeMs, "hand");
   schedulePaint();
 }
 
