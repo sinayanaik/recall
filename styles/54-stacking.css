@@ -92,3 +92,11 @@
 body.text-sheet-open .selection-float {
   z-index: 630;
 }
+
+/* ...and the dialogs a sheet's own editor opens — New callout…, Mermaid
+   diagram…, the name of a new file for a [[link]], a picture's Zoom — which sit
+   at 220-230 and so came up behind the sheet they were opened from. */
+body.text-sheet-open .confirm-modal,
+body.text-sheet-open .diagram-modal {
+  z-index: 660;
+}

@@ -1488,10 +1488,8 @@ export function textareaSelectionRect(textarea) {
   const { selectionStart, selectionEnd, value } = textarea;
   // In Live editing the text box is out of sight; the editor knows where the
   // selection is drawn.
-  if (textarea === el.notesEdit) {
-    const live = liveSelectionRect(selectionStart, selectionEnd);
-    if (live) return live;
-  }
+  const live = liveSelectionRect(selectionStart, selectionEnd, textarea);
+  if (live) return live;
   if (value.length > HIGHLIGHT_MIRROR_MAX_CHARS) return estimatedTextareaSelectionRect(textarea);
   const style = getComputedStyle(textarea);
   const mirror = document.createElement("div");
@@ -1865,13 +1863,13 @@ export function positionNotesSelectionButton() {
       if (blockAvoid()) {
         return placeTouchSelectionBar(button, () => [blockAvoid()].filter(Boolean), el.documentView || null);
       }
-      return placeTouchSelectionBar(button, () => [textareaSelectionRect(edit)], (edit === el.notesEdit && liveNotesSurface()) || edit);
+      return placeTouchSelectionBar(button, () => [textareaSelectionRect(edit)], liveNotesSurface(edit) || edit);
     }
     // Track the actual selection (same approach as the rendered-view branch
     // below) instead of parking in the textarea's corner regardless of where
     // the selection actually is.
     const selRect = textareaSelectionRect(editingTarget.edit);
-    const editRect = ((editingTarget.edit === el.notesEdit && liveNotesSurface()) || editingTarget.edit).getBoundingClientRect();
+    const editRect = (liveNotesSurface(editingTarget.edit) || editingTarget.edit).getBoundingClientRect();
     const btnRect = button.getBoundingClientRect();
     const margin = 8;
     const avoid = blockAvoid();

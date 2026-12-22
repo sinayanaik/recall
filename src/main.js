@@ -73,7 +73,7 @@ import { loadCustomCallouts, onCustomCalloutsChanged } from "./notes/callout-sto
 import { installCalloutSync } from "./cloud/callout-sync.js?v=__BUILD__";
 import { refreshLiveDecorations } from "./notes/live/live-editor.js?v=__BUILD__";
 import { preloadLiveEditing } from "./notes/live/live-switch.js?v=__BUILD__";
-import { closeNoteLinkPicker, commitNoteLinkPicker, isNoteLinkBrowsing, isNoteLinkPickerOpen, moveNoteLinkPicker, noteLinkBrowseUp, noteLinkPickerRowIsFolder, toggleNoteLinkPickerSort, updateNoteLinkPicker } from "./notes/link-picker.js?v=__BUILD__";
+import { installNoteLinkPicker } from "./notes/link-picker.js?v=__BUILD__";
 import { isInkSheetOpen, redoInkSheet, repaintInkSheet, undoInkSheet } from "./notes/ink-sheet.js?v=__BUILD__";
 import { followNoteLink, revealNoteHeading } from "./notes/note-links.js?v=__BUILD__";
 import { initNotesHeadOverflow } from "./notes/notes-head-overflow.js?v=__BUILD__";
@@ -513,28 +513,22 @@ el.notesEdit?.addEventListener("input", () => {
   // Writing at the end of the note must not push what you just typed off the
   // bottom of the box. See keepNotesCaretVisible.
   scheduleNotesCaretCheck();
-  // "[[" anywhere on the current line opens the note picker.
-  updateNoteLinkPicker();
   // The contents lists the textarea's own headings while it is open.
   markNotesTocDirtyFromEditor();
   scheduleDeckAutosave();
 });
 
-// Moving the caret with the arrow keys or a click fires no input event, but it
-// can just as easily take you out of (or into) a "[[…" the picker cares about.
-el.notesEdit?.addEventListener("keyup", (event) => {
-  if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") updateNoteLinkPicker();
-  scheduleNotesCaretCheck();
-});
+el.notesEdit?.addEventListener("keyup", () => scheduleNotesCaretCheck());
 // No caret check here: a click adds no text, so it cannot be what pushed the
 // caret under the bottom edge. (There is deliberately no `scroll` listener on
 // the editor either — see scheduleNotesCaretCheck.)
-el.notesEdit?.addEventListener("click", () => updateNoteLinkPicker());
 el.notesEdit?.addEventListener("focus", () => scheduleNotesCaretCheck());
 
-// The / menu (src/notes/slash-menu.js): listens on the same text box, after the
-// [[ picker's input listener above, so the picker is the one that decides
-// first and the two never open together.
+// The [[ picker (src/notes/link-picker.js) and the / menu
+// (src/notes/slash-menu.js), in that order: the picker decides first, so the
+// two never open together. After the listener above, which is what puts the
+// text just typed into state.notes for a "[[#" to list its headings from.
+installNoteLinkPicker(el.notesEdit);
 installSlashMenu(el.notesEdit);
 
 // One of your callouts made, changed or deleted — here, in another tab or on
@@ -756,61 +750,6 @@ document.addEventListener("pointerdown", (event) => {
 
  // offset of the "[[" that opened it, or -1
 
-
-// Capture phase, and before the editor's own handlers: while the picker is up
-// these keys belong to it. Arrow keys would otherwise move the caret out from
-// under the query, and Enter would break the line being typed.
-el.notesEdit?.addEventListener("keydown", (event) => {
-  if (!isNoteLinkPickerOpen()) return;
-  if (event.key === "ArrowDown") { event.preventDefault(); moveNoteLinkPicker(1); return; }
-  if (event.key === "ArrowUp") { event.preventDefault(); moveNoteLinkPicker(-1); return; }
-  if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); commitNoteLinkPicker(); return; }
-  // Alt+S re-orders the browse list: most recently edited (the default) ⇄ A–Z.
-  // Modified, because every unmodified key is part of the query being typed.
-  if (event.altKey && (event.key === "s" || event.key === "S")) {
-    event.preventDefault();
-    toggleNoteLinkPickerSort();
-    return;
-  }
-  // Walking the folder tree. Only while BROWSING — with a query typed, the
-  // sideways arrows have to keep moving the caret through it, and Backspace has
-  // to keep deleting what was typed.
-  if (isNoteLinkBrowsing()) {
-    // → opens the highlighted folder. On a note row it is left alone rather
-    // than treated as "choose this": → is a navigation key, and inserting a
-    // link off it would be an edit nobody asked for.
-    if (event.key === "ArrowRight" && noteLinkPickerRowIsFolder()) {
-      event.preventDefault();
-      commitNoteLinkPicker();
-      return;
-    }
-    // ← and Backspace back out. Backspace falls through at the root, so it
-    // still deletes a "[" and the caret is never trapped inside a "[[" it
-    // cannot leave.
-    if (event.key === "ArrowLeft" || event.key === "Backspace") {
-      if (!noteLinkBrowseUp()) return;
-      event.preventDefault();
-      updateNoteLinkPicker();
-      return;
-    }
-  }
-  if (event.key === "Escape") {
-    event.preventDefault();
-    // Stopped here so the global Escape handler doesn't also close whatever is
-    // behind the editor — dismissing the popup is the whole of what was meant.
-    event.stopPropagation();
-    closeNoteLinkPicker();
-  }
-}, true);
-
-el.notesEdit?.addEventListener("blur", () => {
-  // Deferred: a pointerdown on a picker row blurs the textarea before the row's
-  // own handler runs, and closing here immediately would delete the row that is
-  // in the middle of being chosen.
-  setTimeout(() => {
-    if (document.activeElement !== el.notesEdit) closeNoteLinkPicker();
-  }, 150);
-});
 
 // ── Clicking a reference ────────────────────────────────────────────────────
 // Coexists with the triple-click-to-edit handler on the same element: that one

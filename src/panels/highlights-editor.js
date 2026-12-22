@@ -649,10 +649,8 @@ function registerCardTarget(body, entry) {
 // ── Editing, with the same tools the popup has ──────────────────────────────
 //
 // This was a bare <textarea> with Ctrl+B bound to it, beside a popup carrying
-// the full formatting strip, the syntax-highlight mirror, an undo ring,
-// Write/Preview and the in-note image grips — the same note, in the same
-// markdown, with a quarter of the tools depending on which way you opened it.
-// Both build src/notes/note-editor-kit.js now, so there is nothing left to
+// the whole editor — the same note, in the same markdown, with a quarter of the
+// tools depending on which way you opened it. Both build src/notes/note-editor-kit.js now, so there is nothing left to
 // diverge, and selecting a phrase in here raises the floating pill exactly as
 // selecting one in the note does.
 //
@@ -663,9 +661,9 @@ function registerCardTarget(body, entry) {
 // for the same reason: "assigning .value leaves the caret at the very end in
 // most browsers, so always place it explicitly".
 //
-// It always opens in WRITE. Preview is somewhere the reader goes from here
-// (the Preview button, or Ctrl+E); it is not somewhere they are put, because
-// the rendered note they pressed on is already the preview.
+// It always opens with the caret in it, unlike the note window: the rendered
+// note they pressed on is already the note to be read. Live editing or Source is
+// the reader's one remembered choice, as it is over the Notes.
 function openNoteEditor(article, entry, { caret = null } = {}) {
   const key = entryKey(entry);
   if (editingKey === key) return;
@@ -679,6 +677,10 @@ function openNoteEditor(article, entry, { caret = null } = {}) {
 
   let noteUndoTaken = false;
   const kit = createNoteEditorKit({
+    live: true,
+    onEscape: () => commitOpenNote(),
+    // A [[link]] opens another file: this note is written into its own first.
+    onFollowLink: () => commitOpenNote(),
     onInput: () => {
       fit();
       clearTimeout(noteSaveTimer);
@@ -715,15 +717,16 @@ function openNoteEditor(article, entry, { caret = null } = {}) {
   article.classList.add("is-editing");
   body.after(kit.root);
 
-  // Sized to what is in it, so a long note is never written through a slot. The
+  // Source, sized to what is in it, so a long note is never written through a slot. The
   // height goes on the WRAPPER, not on the textarea: enableSyntaxHighlighting
   // pairs the textarea with a backdrop that paints every visible pixel, and
   // styles/10-editor.css gives both `height: 100% !important` so the two can
   // never disagree about a metric. Measured from `auto` first, so the box can
-  // shrink again when text is deleted.
+  // shrink again when text is deleted. Live editing grows by itself
+  // (styles/44-highlights-editor.css).
   const fit = () => {
     const wrapper = kit.textareaWrapper;
-    if (!wrapper || wrapper.hidden) return;
+    if (!wrapper || kit.isLive()) return;
     wrapper.style.height = "auto";
     wrapper.style.height = `${Math.max(HL_NOTE_EDIT_MIN_PX, kit.textarea.scrollHeight)}px`;
   };
@@ -732,15 +735,16 @@ function openNoteEditor(article, entry, { caret = null } = {}) {
   //
   // This used to be `blur` on the textarea, which was right when the textarea
   // was the whole editor and is wrong now: pressing a toolbar button, opening
-  // the colour menu or switching to Preview all move the focus off it, and each
-  // one would have torn the editor down mid-edit. What ends the session is the
+  // the colour menu or switching to Live editing all move the focus off it, and
+  // each one would have torn the editor down mid-edit. What ends the session is the
   // focus leaving the EDITOR, and that is asked one task later — a focusout
   // reports where the focus is going before it has landed, and for a click on
   // something unfocusable it reports nothing at all.
   kit.root.addEventListener("focusout", () => {
     setTimeout(() => {
       if (editingKey !== key) return;
-      if (kit.root.contains(document.activeElement)) return;
+      // ...counting the menus and forms the editor opens over itself.
+      if (kit.ownsFocus(document.activeElement)) return;
       // The floating pill is a fixed overlay outside this subtree, and every one
       // of its buttons is pointerdown + preventDefault precisely so the
       // selection survives — so a press there never moves the focus and never
@@ -749,53 +753,26 @@ function openNoteEditor(article, entry, { caret = null } = {}) {
     }, 0);
   });
   kit.root.addEventListener("keydown", (event) => {
-    if (event.key !== "Escape") return;
+    if (event.key !== "Escape" || event.defaultPrevented) return;
     event.stopPropagation();
     commitOpenNote();
   });
-  // Into raw markdown with the caret at `pos`, and the same five steps in the
-  // same order as every other surface that does this (src/notes/notes-view.js,
-  // src/ui/edit-mode.js, src/editor/triple-click.js). The ordering is
-  // load-bearing at the end: scrollTextareaToOffset measures the syntax-highlight
-  // backdrop, so the backdrop has to have been painted for the text it is about
-  // to measure.
-  const toWriteAt = (offset) => {
-    kit.setMode("write");
-    const pos = Math.max(0, Math.min(Number.isFinite(offset) ? offset : 0, kit.textarea.value.length));
-    kit.textarea.focus();
-    kit.textarea.setSelectionRange(pos, pos);
-    refreshHighlightBackdrop(kit.textarea);
-    scrollTextareaToOffset(kit.textarea, pos);
-  };
-
-  // Triple-click in the Preview half, so the gesture means the same thing at
-  // both levels: in the rendered card it opens the editor at the word you aimed
-  // at, and in the editor's own preview it crosses back to the markdown for the
-  // same word. Links and buttons are exempt — a triple-click that lands on one
-  // was aimed at the thing, not at the text under it.
-  kit.rendered.addEventListener("click", (event) => {
-    if (event.detail < 3) return;
-    if (event.target.closest("a, button")) return;
-    const at = findRawOffsetForRenderedPoint(kit.rendered, kit.textarea.value, event.clientX, event.clientY);
-    toWriteAt(at ?? 0);
-  });
-
-  // Ctrl+E means what it means everywhere else — "show me the other mode" — and
-  // that is now a real flip rather than a commit. It used to close the editor
-  // and paint the note back, which was the same keystroke doing the job of Esc
-  // and left the reader with no way to look at a note's rendered form without
-  // giving up their place in it. Ctrl+Enter is still done.
+  // Ctrl+E means what it means everywhere else — "show me the other mode",
+  // which here is Live and Source — and is a flip rather than a commit. It used
+  // to close the editor and paint the note back, which was the same keystroke
+  // doing the job of Esc. Ctrl+Enter is still done.
   installModeKeys(kit.root, {
-    toggleMode: () => {
-      if (kit.currentMode() === "write") kit.setMode("preview");
-      // Back the way we came in: the caret the reader left in the markdown, not
-      // the end of it.
-      else toWriteAt(kit.textarea.selectionStart ?? 0);
-    },
+    toggleMode: kit.toggleMode,
     done: () => commitOpenNote()
   });
   kit.attach();
-  toWriteAt(caret ?? kit.textarea.value.length);
+  const pos = Math.max(0, Math.min(Number.isFinite(caret) ? caret : kit.textarea.value.length, kit.textarea.value.length));
+  kit.open({ caret: pos });
+  // Source shows its own caret; Live editing has already scrolled to it.
+  if (!kit.isLive()) {
+    refreshHighlightBackdrop(kit.textarea);
+    scrollTextareaToOffset(kit.textarea, pos);
+  }
   fit();
 }
 

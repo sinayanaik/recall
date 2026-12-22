@@ -2,7 +2,9 @@
 // rules — when it opens, what a query finds, what each command writes — are
 // src/notes/slash-commands.js; this is the popup and the keys.
 //
-// It works on the Markdown text box (#notesEdit) in both editors: in Source
+// It works on a Markdown text box — the Notes' (#notesEdit) and a highlight's
+// note's (src/notes/note-editor-kit.js), whichever is being typed in — in both
+// editors: in Source
 // that is the editor itself, and in Live editing the text box is kept as the
 // editor's hidden twin (src/notes/notes-editor.js), so every keystroke there
 // reaches the `input` listener below and every edit made here reaches the
@@ -42,6 +44,26 @@ let slashTap = null;
 // Escape leaves the "/" as typed, and the menu stays shut for that "/" until
 // the caret leaves it. Kept as the slash's offset in the text box.
 let slashDismissedAt = -1;
+let slashDismissedIn = null;
+
+// ── Which text box it is open for ─────────────────────────────────────────
+// One menu, so one at a time; null while it is shut, when what asks means the
+// Notes. What each text box asked for when it was wired is in slashOptions:
+//   beforeEdit(label)  take an undo step. The Notes' is pushNotesUndo; a
+//                      surface with an undo of its own brings that.
+//   exclude            ids of commands that have no meaning there.
+let slashTextarea = null;
+const slashOptions = new WeakMap();
+
+function slashTarget() {
+  return slashTextarea || el.notesEdit;
+}
+
+function beforeSlashEdit(textarea, label) {
+  const own = slashOptions.get(textarea)?.beforeEdit;
+  if (own) own(label);
+  else pushNotesUndo(label);
+}
 
 let slashCatalogCache = null;
 function slashCatalog() {
@@ -81,12 +103,17 @@ function slashIsInCode(value, offset) {
   return slashCodeCache.regions.some((r) => offset >= r.start && offset < r.end);
 }
 
+export function slashMenuIsFor(textarea) {
+  return Boolean(textarea) && slashTextarea === textarea;
+}
+
 export function isSlashMenuOpen() {
   return Boolean(slashMenuEl && !slashMenuEl.hidden && slashOpenContext);
 }
 
 export function closeSlashMenu() {
   slashOpenContext = null;
+  slashTextarea = null;
   slashRows = [];
   slashIndex = 0;
   slashLastQuery = null;
@@ -122,7 +149,7 @@ function ensureSlashMenuEl() {
     if (!held || held.id !== event.pointerId) return;
     if (Math.hypot(event.clientX - held.x, event.clientY - held.y) > NOTE_LINK_TAP_SLOP) return;
     if (!event.target.closest("[data-slash-index]")) return;
-    const textarea = el.notesEdit;
+    const textarea = slashTarget();
     if (textarea && document.activeElement !== textarea) {
       const at = textarea.selectionStart;
       textarea.focus();
@@ -162,8 +189,7 @@ function renderSlashRows(query) {
   host.querySelector(".is-active")?.scrollIntoView({ block: "nearest" });
 }
 
-export function updateSlashMenu() {
-  const textarea = el.notesEdit;
+export function updateSlashMenu(textarea = slashTarget()) {
   if (!textarea || textarea.hidden) return closeSlashMenu();
   // One popup at a time: "[[note /x" is a link being typed, not a command.
   if (isNoteLinkPickerOpen()) return closeSlashMenu();
@@ -175,12 +201,14 @@ export function updateSlashMenu() {
     slashDismissedAt = -1;
     return closeSlashMenu();
   }
-  if (found.start === slashDismissedAt) return closeSlashMenu();
+  if (found.start === slashDismissedAt && textarea === slashDismissedIn) return closeSlashMenu();
   slashDismissedAt = -1;
-  const ranked = rankSlashCommands(slashCatalog(), found.query, readSlashRecent());
+  const exclude = slashOptions.get(textarea)?.exclude;
+  const catalog = exclude?.length ? slashCatalog().filter((command) => !exclude.includes(command.id)) : slashCatalog();
+  const ranked = rankSlashCommands(catalog, found.query, readSlashRecent());
   if (!ranked.length) {
     // A space with nothing found: they were writing, not choosing.
-    if (/\s$/.test(found.query)) slashDismissedAt = found.start;
+    if (/\s$/.test(found.query)) { slashDismissedAt = found.start; slashDismissedIn = textarea; }
     return closeSlashMenu();
   }
   if (found.query !== slashLastQuery) {
@@ -188,6 +216,7 @@ export function updateSlashMenu() {
     slashIndex = 0;
   }
   slashOpenContext = found;
+  slashTextarea = textarea;
   slashRows = ranked;
   slashIndex = Math.min(slashIndex, slashRows.length - 1);
   renderSlashRows(found.query.trim());
@@ -202,12 +231,19 @@ export function moveSlashMenu(delta) {
 
 // Escape: the "/" stays, as typed, and the menu stays shut for it.
 export function dismissSlashMenu() {
-  if (slashOpenContext) slashDismissedAt = slashOpenContext.start;
+  if (slashOpenContext) { slashDismissedAt = slashOpenContext.start; slashDismissedIn = slashTarget(); }
   closeSlashMenu();
 }
 
+// The text box is about to hold a different text (another highlight's note):
+// a "/" dismissed in this one says nothing about that one.
+export function forgetSlashMenu(textarea) {
+  if (slashDismissedIn === textarea) { slashDismissedAt = -1; slashDismissedIn = null; }
+  if (slashTextarea === textarea) closeSlashMenu();
+}
+
 export function commitSlashMenu() {
-  const textarea = el.notesEdit;
+  const textarea = slashTarget();
   const row = slashRows[slashIndex];
   const found = slashOpenContext;
   if (!textarea || !row || !found) return closeSlashMenu();
@@ -223,7 +259,7 @@ export function commitSlashMenu() {
   const result = runSlashCommand(command, textarea.value, live, row.rest, { now: new Date(), styleFormat: toolbarFormatFn });
 
   // One undo step for the whole command, "/Table" and all.
-  pushNotesUndo(`/${command.title}`);
+  beforeSlashEdit(textarea, `/${command.title}`);
   writeSlashEdit(textarea, result);
 
   if (result.action === "image") {
@@ -236,7 +272,7 @@ export function commitSlashMenu() {
     newSlashMermaid(textarea, result, row.rest);
   } else if (command.id === "note-link") {
     // "[[" is the [[ picker's own trigger: open it where it was written.
-    updateNoteLinkPicker();
+    updateNoteLinkPicker(textarea);
   }
 }
 
@@ -258,7 +294,7 @@ function newSlashCallout(textarea, result, rest) {
       if (!command) return;
       rememberSlashRecent(command.id);
       const edit = runSlashCommand(command, textarea.value, { start: at, caret: at, query: "", lineStart, lineEnd }, "", { now: new Date() });
-      pushNotesUndo(`/${command.title}`);
+      beforeSlashEdit(textarea, `/${command.title}`);
       writeSlashEdit(textarea, edit);
     },
     onClose: ({ saved }) => {
@@ -282,7 +318,7 @@ function newSlashMermaid(textarea, result, rest) {
       if (textarea.value !== before) return;
       const command = { id: "mermaid", title: "Mermaid diagram", kind: "lines", body: () => mermaidMarkdown(options) };
       const edit = runSlashCommand(command, textarea.value, { start: at, caret: at, query: "", lineStart, lineEnd }, "", { now: new Date() });
-      pushNotesUndo("/Mermaid diagram");
+      beforeSlashEdit(textarea, "/Mermaid diagram");
       writeSlashEdit(textarea, edit);
     },
     onClose: ({ inserted }) => {
@@ -296,7 +332,7 @@ function newSlashMermaid(textarea, result, rest) {
 // callout as it now is (or without it, deleted).
 function editSlashCallout() {
   const row = slashRows[slashIndex];
-  const textarea = el.notesEdit;
+  const textarea = slashTarget();
   if (!row?.command.custom || !textarea) return;
   const caret = textarea.selectionStart;
   closeSlashMenu();
@@ -304,7 +340,7 @@ function editSlashCallout() {
     editId: row.command.callout,
     onClose: () => {
       refocusSlashText(textarea, caret);
-      updateSlashMenu();
+      updateSlashMenu(textarea);
     }
   });
 }
@@ -323,17 +359,18 @@ function writeSlashEdit(textarea, result) {
 
 // ── Wiring ────────────────────────────────────────────────────────────────
 //
-// On the text box, next to the [[ picker's (src/main.js). Its keydown listener
+// On a text box, after the [[ picker's (installNoteLinkPicker). Its keydown listener
 // is in the capture phase so the keys a popup owns never reach the text: Enter
 // picks rather than breaking the line.
-export function installSlashMenu(textarea = el.notesEdit) {
+export function installSlashMenu(textarea = el.notesEdit, options = {}) {
   if (!textarea || textarea.dataset.slashMenu) return;
+  slashOptions.set(textarea, options);
   textarea.dataset.slashMenu = "1";
-  textarea.addEventListener("input", () => updateSlashMenu());
+  textarea.addEventListener("input", () => updateSlashMenu(textarea));
   textarea.addEventListener("keyup", (event) => {
-    if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") updateSlashMenu();
+    if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") updateSlashMenu(textarea);
   });
-  textarea.addEventListener("click", () => updateSlashMenu());
+  textarea.addEventListener("click", () => updateSlashMenu(textarea));
   textarea.addEventListener("keydown", (event) => {
     if (!isSlashMenuOpen()) return;
     if (event.key === "ArrowDown") { event.preventDefault(); moveSlashMenu(1); return; }

@@ -3530,7 +3530,8 @@ try {
     target.querySelector(".hl-note-edit").click();
     await settle(150);
     const area = target.querySelector(".hl-note-editor .note-editor-input");
-    const focused = document.activeElement === area;
+    // In Live editing the focus is the editor's, over that text box.
+    const focused = Boolean(document.activeElement?.closest(".hl-note-editor .note-live, .hl-note-editor .highlight-textarea-wrapper"));
     const popupOpen = Boolean(document.querySelector(".highlight-note-editor:not([hidden])"));
     area.value = "Typed straight into the pane.";
     area.dispatchEvent(new Event("input", { bubbles: true }));
@@ -3540,7 +3541,7 @@ try {
     // A REAL blur, not a synthetic one: the in-place editor commits when the
     // focus leaves the whole editor (a toolbar press must not tear it down),
     // which is a focusout and not a non-bubbling blur Event.
-    area.blur();
+    document.activeElement.blur();
     await settle(400);
     const stored = api.readHighlightNotes(api.state.notes || "").get(id) || "";
     const rendered = list.querySelector('.hl-note[data-highlight-key="' + key + '"] .hl-note-body');
@@ -3582,7 +3583,7 @@ try {
   check("...grouped by the page they are on",
     docNotes.groups.length > 0 && docNotes.groups.every((g) => /^Page \d+$/.test(g)),
     docNotes.groups.join(", ") || "no group headings");
-  check("...and pressing one opens a textarea in the flow, focused, with no popup",
+  check("...and pressing one opens an editor in the flow, focused, with no popup",
     docNotes.focused && docNotes.stillOpen && !docNotes.popupOpen,
     `focused=${docNotes.focused} open=${docNotes.stillOpen} popup=${docNotes.popupOpen}`);
   check("...and what is typed there is the highlight's note",
@@ -3703,7 +3704,7 @@ try {
     // take that as nothing to say.
     await settle(700);
     const savedWhileOpen = api.documentHighlightNote(target.id);
-    area.blur();
+    document.activeElement.blur();
     await settle(500);
     const after = { badge: badgeOf() };
     was.forEach(([id, note]) => api.setDocumentHighlightNote(id, note));

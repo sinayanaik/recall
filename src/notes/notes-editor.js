@@ -17,77 +17,88 @@
 // screen — it is not on screen — so that one question comes here.
 //
 // A leaf module: imported by the popups and by live-editor.js, importing
-// nothing, so neither has to import the other.
+// nothing but the page's elements, so neither has to import the other.
+//
+// ── More than one at a time ───────────────────────────────────────────────
+//
+// A note written on a highlight (src/notes/note-editor-kit.js) is written in
+// Live editing too, over a text box of its own, and it can be open while the
+// Notes are being edited beside it. So what is registered is kept per text box,
+// and the two questions the popups ask — where is the caret, where is the
+// selection — name the text box they are asking about. Everything else here is
+// about the Notes, as it always was.
 
-let liveEditorHooks = null;
+import { el } from "../core/dom.js?v=__BUILD__";
 
-// live-editor.js registers itself while it is open:
+const liveEditorHooks = new Map();
+
+// live-editor.js registers each editor while it is open:
 //   { caretRect(offset) → {left, top, bottom} | null,
 //     selectionRect(from, to) → {left, top, right, bottom, width, height} | null,
 //     surface   the element the reader sees and scrolls (#notesLive),
 //     revealAt(offset)  scroll it to the middle of the screen,
+//     undo(), redo()  when it keeps a history of its own, else null,
 //     focus(), view }
-export function setLiveNotesEditor(hooks) {
-  liveEditorHooks = hooks || null;
+export function setLiveNotesEditor(textarea, hooks) {
+  if (!textarea) return;
+  if (hooks) liveEditorHooks.set(textarea, hooks);
+  else liveEditorHooks.delete(textarea);
 }
 
-export function liveNotesEditor() {
-  return liveEditorHooks;
+// The Live editing open over this text box (the Notes' unless told otherwise).
+export function liveNotesEditor(textarea = el.notesEdit) {
+  return liveEditorHooks.get(textarea) || null;
 }
 
 export function isLiveNotesEditing() {
-  return Boolean(liveEditorHooks);
+  return Boolean(liveNotesEditor());
+}
+
+function askLiveEditor(textarea, name, args, fallback = null) {
+  const hooks = liveNotesEditor(textarea);
+  if (typeof hooks?.[name] !== "function") return fallback;
+  try {
+    return hooks[name](...args) ?? fallback;
+  } catch {
+    return fallback;
+  }
 }
 
 // The caret's place on screen in whichever editor is open, or null when the
 // open one cannot say (the caller has its own fallback for Source).
-export function liveCaretRect(offset) {
-  if (!liveEditorHooks || typeof liveEditorHooks.caretRect !== "function") return null;
-  try {
-    return liveEditorHooks.caretRect(offset) || null;
-  } catch {
-    return null;
-  }
+export function liveCaretRect(offset, textarea = el.notesEdit) {
+  return askLiveEditor(textarea, "caretRect", [offset]);
 }
 
 // Where a selection made in Live editing is on screen, for the floating
 // formatting pill (src/notes/selection.js), which otherwise measures the text box.
-export function liveSelectionRect(from, to) {
-  if (!liveEditorHooks || typeof liveEditorHooks.selectionRect !== "function") return null;
-  try {
-    return liveEditorHooks.selectionRect(from, to) || null;
-  } catch {
-    return null;
-  }
+export function liveSelectionRect(from, to, textarea = el.notesEdit) {
+  return askLiveEditor(textarea, "selectionRect", [from, to]);
 }
 
 // The offset at Live editing's reading line (`gap` px below the top of what
 // is on screen) — what a scroll position means as a place in the text, for the
 // hand-offs that ask the text box (src/notes/caret.js textareaOffsetFromScroll).
 export function liveReadingOffset(gap) {
-  if (!liveEditorHooks || typeof liveEditorHooks.readingOffset !== "function") return null;
-  try {
-    return liveEditorHooks.readingOffset(gap);
-  } catch {
-    return null;
-  }
+  return askLiveEditor(el.notesEdit, "readingOffset", [gap]);
 }
 
 // Bring an offset to the middle of Live editing's screen, the caret where it
 // is. Whether it did (false when Live editing is not open).
 export function liveRevealAt(offset) {
-  if (!liveEditorHooks || typeof liveEditorHooks.revealAt !== "function") return false;
+  const hooks = liveNotesEditor();
+  if (typeof hooks?.revealAt !== "function") return false;
   try {
-    liveEditorHooks.revealAt(offset);
+    hooks.revealAt(offset);
     return true;
   } catch {
     return false;
   }
 }
 
-// The element standing in for the text box on screen while Live editing is open.
-export function liveNotesSurface() {
-  return liveEditorHooks?.surface || null;
+// The element standing in for a text box on screen while Live editing is open.
+export function liveNotesSurface(textarea = el.notesEdit) {
+  return liveNotesEditor(textarea)?.surface || null;
 }
 
 // ── Which editor ✎ opens ──────────────────────────────────────────────────

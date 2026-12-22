@@ -14,6 +14,13 @@
 // Leaving editing (resetNotesEditingUI) takes Live editing down first, so the
 // text box is an ordinary text box again before it is hidden.
 //
+// ── One switch, several text boxes ────────────────────────────────────────
+//
+// All of that is createLiveSwitch, which is handed a text box. The Notes' is
+// made at the foot of this file; a highlight's note makes one of its own
+// (src/notes/note-editor-kit.js), so the two open, fail and flip the same way
+// and share the reader's choice.
+//
 // Imported by notes-view.js, so it imports nothing that imports that back —
 // live-editor.js is loaded on demand.
 
@@ -24,28 +31,8 @@ import { preferredNotesEditor, setPreferredNotesEditor } from "../notes-editor.j
 let liveModule = null;
 let liveModulePromise = null;
 let liveCm = null;
-// Bumped by every open and close, so a load that finishes after the reader
-// has already left (or switched) does not open an editor nobody asked for.
-let liveOpenTicket = 0;
 
 const LIVE_SWITCH_ID = "notesEditorSwitch";
-
-function liveWrapper() {
-  return el.notesEdit?.closest(".highlight-textarea-wrapper") || null;
-}
-
-function liveHost() {
-  let host = document.getElementById("notesLive");
-  if (host) return host;
-  const wrapper = liveWrapper();
-  if (!wrapper) return null;
-  host = document.createElement("div");
-  host.id = "notesLive";
-  host.className = "notes-live";
-  host.hidden = true;
-  wrapper.after(host);
-  return host;
-}
 
 function loadLiveEditing() {
   if (liveModule && liveCm) return Promise.resolve();
@@ -70,116 +57,183 @@ export function preloadLiveEditing() {
   loadLiveEditing().catch(() => {});
 }
 
-function notesEditorOpen() {
-  return Boolean(el.notesEdit && !el.notesEdit.hidden);
-}
+// surface: {
+//   textarea()        the text box, or null
+//   host()            the element Live editing is drawn in, or null
+//   toolbar()         where the Live | Source switch goes, or null
+//   isOpen()          whether the text box is still being edited
+//   switchId          an id for the switch, when there is only ever one
+//   options()         more for openLiveEditor (its own comment lists them)
+//   onKindChange(kind)  "live" or "source" is now what is on screen
+// }
+export function createLiveSwitch(surface) {
+  // Bumped by every open and close, so a load that finishes after the reader
+  // has already left (or switched) does not open an editor nobody asked for.
+  let ticket = 0;
+  let button = null;
 
-function openLiveNow(pos) {
-  const host = liveHost();
-  if (!host || !liveModule || !liveCm) return false;
-  try {
-    liveModule.openLiveEditor({ textarea: el.notesEdit, host, pos, cm: liveCm });
-    return true;
-  } catch (error) {
-    console.warn("Live editing could not open", error);
-    try { liveModule.closeLiveEditor(); } catch { /* nothing open */ }
-    showToast("Live editing could not open — showing the Markdown source instead", "error");
-    return false;
+  const wrapper = () => surface.textarea()?.closest(".highlight-textarea-wrapper") || null;
+  const isLive = () => Boolean(liveModule?.isLiveEditorOpen(surface.textarea()));
+  const isPending = () => Boolean(wrapper()?.classList.contains("is-live-pending"));
+  const kind = () => (isLive() || isPending() ? "live" : "source");
+
+  function changed() {
+    sync();
+    surface.onKindChange?.(kind());
   }
+
+  function openNow(pos, extra) {
+    const host = surface.host();
+    const textarea = surface.textarea();
+    if (!host || !textarea || !liveModule || !liveCm) return false;
+    try {
+      liveModule.openLiveEditor({ ...(surface.options?.() || {}), ...extra, textarea, host, pos, cm: liveCm });
+      return true;
+    } catch (error) {
+      console.warn("Live editing could not open", error);
+      try { liveModule.closeLiveEditor(textarea); } catch { /* nothing open */ }
+      showToast("Live editing could not open — showing the Markdown source instead", "error");
+      return false;
+    }
+  }
+
+  function openLive(pos, extra = {}) {
+    const mine = ++ticket;
+    if (liveModule && liveCm) {
+      openNow(pos, extra);
+      changed();
+      return;
+    }
+    const box = wrapper();
+    box?.classList.add("is-live-pending");
+    changed();
+    loadLiveEditing().then(() => {
+      if (mine !== ticket || !surface.isOpen()) return;
+      box?.classList.remove("is-live-pending");
+      // Wherever the caret got to while the editor loaded.
+      openNow(surface.textarea().selectionStart ?? pos, extra);
+      changed();
+    }).catch((error) => {
+      console.warn("Live editing could not load", error);
+      if (mine !== ticket || !surface.isOpen()) return;
+      box?.classList.remove("is-live-pending");
+      showToast("Live editing could not load — showing the Markdown source instead", "error");
+      if (extra.focus !== false) surface.textarea().focus();
+      changed();
+    });
+  }
+
+  // Called once the text box is open, with the caret's offset. Opens Live
+  // editing over it when that is the reader's choice.
+  function openPreferred(pos, extra) {
+    if (preferredNotesEditor() !== "live") return changed();
+    openLive(pos, extra);
+  }
+
+  // Called before the text box is hidden: it is an ordinary text box again.
+  function close() {
+    ticket += 1;
+    wrapper()?.classList.remove("is-live-pending");
+    if (!isLive()) return null;
+    return liveModule.closeLiveEditor(surface.textarea());
+  }
+
+  // Live ⇄ Source while editing: the same text, the caret where it was, and
+  // the choice remembered for the next one opened.
+  function toggle() {
+    const textarea = surface.textarea();
+    if (!textarea || !surface.isOpen()) return;
+    if (kind() === "live") {
+      setPreferredNotesEditor("source");
+      const kept = close();
+      textarea.focus();
+      if (kept) {
+        try { textarea.setSelectionRange(kept.from, kept.to); } catch { /* detached */ }
+      }
+      changed();
+    } else {
+      setPreferredNotesEditor("live");
+      openLive(textarea.selectionStart ?? 0);
+    }
+  }
+
+  // The Live | Source switch in the editing toolbar. Built here rather than in
+  // the toolbar markup because that markup is shared with the card faces, which
+  // have no Live editing.
+  function sync() {
+    const toolbar = surface.toolbar();
+    if (!toolbar) return;
+    if (!button?.isConnected && surface.switchId) button = document.getElementById(surface.switchId);
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      if (surface.switchId) button.id = surface.switchId;
+      button.className = "notes-editor-switch";
+      button.innerHTML = '<span class="notes-editor-switch-seg" data-kind="live">Live</span><span class="notes-editor-switch-seg" data-kind="source">Source</span>';
+      // Its own click, not the toolbar's: the toolbar's delegation reads every
+      // button in it as a formatting action.
+      button.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        toggle();
+      });
+      // Keep the editor's focus and selection through the press.
+      button.addEventListener("mousedown", (event) => event.preventDefault());
+      toolbar.prepend(button);
+    }
+    const live = kind() === "live";
+    button.dataset.kind = live ? "live" : "source";
+    button.setAttribute("aria-pressed", live ? "true" : "false");
+    button.title = live
+      ? "Live editing — the page as it reads, with the Markdown shown on the caret's line. Press for the Markdown source."
+      : "Source — the Markdown as written. Press for Live editing.";
+    button.setAttribute("aria-label", live ? "Live editing is on. Switch to the Markdown source" : "Showing the Markdown source. Switch to Live editing");
+  }
+
+  return { openPreferred, close, toggle, sync, kind, isLive, isPending };
 }
 
-// Called by enterNotesEditing once the text box is open, with the caret's
-// offset. Opens Live editing over it when that is the reader's choice.
+// ── The Notes' ────────────────────────────────────────────────────────────
+
+function notesLiveHost() {
+  let host = document.getElementById("notesLive");
+  if (host) return host;
+  const wrapper = el.notesEdit?.closest(".highlight-textarea-wrapper");
+  if (!wrapper) return null;
+  host = document.createElement("div");
+  host.id = "notesLive";
+  host.className = "notes-live";
+  host.hidden = true;
+  wrapper.after(host);
+  return host;
+}
+
+const notesSwitch = createLiveSwitch({
+  textarea: () => el.notesEdit,
+  host: notesLiveHost,
+  toolbar: () => el.notesEditToolbar,
+  isOpen: () => Boolean(el.notesEdit && !el.notesEdit.hidden),
+  switchId: LIVE_SWITCH_ID
+});
+
+// Called by enterNotesEditing once the text box is open.
 export function openPreferredNotesEditor(pos) {
-  syncNotesEditorSwitch();
-  if (preferredNotesEditor() !== "live") return;
-  openLiveEditing(pos);
-}
-
-function openLiveEditing(pos) {
-  const ticket = ++liveOpenTicket;
-  if (liveModule && liveCm) {
-    openLiveNow(pos);
-    syncNotesEditorSwitch();
-    return;
-  }
-  const wrapper = liveWrapper();
-  wrapper?.classList.add("is-live-pending");
-  loadLiveEditing().then(() => {
-    wrapper?.classList.remove("is-live-pending");
-    if (ticket !== liveOpenTicket || !notesEditorOpen()) return;
-    // Wherever the caret got to while the editor loaded.
-    openLiveNow(el.notesEdit.selectionStart ?? pos);
-    syncNotesEditorSwitch();
-  }).catch((error) => {
-    wrapper?.classList.remove("is-live-pending");
-    console.warn("Live editing could not load", error);
-    if (ticket !== liveOpenTicket || !notesEditorOpen()) return;
-    showToast("Live editing could not load — showing the Markdown source instead", "error");
-    el.notesEdit.focus();
-    syncNotesEditorSwitch();
-  });
+  notesSwitch.openPreferred(pos);
 }
 
 // Called by resetNotesEditingUI before the text box is hidden.
 export function closeLiveNotesEditing() {
-  liveOpenTicket += 1;
-  liveWrapper()?.classList.remove("is-live-pending");
-  if (!liveModule?.isLiveEditorOpen()) return null;
-  return liveModule.closeLiveEditor();
+  return notesSwitch.close();
 }
 
 export function isLiveNotesEditorOpen() {
-  return Boolean(liveModule?.isLiveEditorOpen());
+  return notesSwitch.isLive();
 }
 
-// Live ⇄ Source while editing: the same text, the caret where it was, and the
-// choice remembered for the next ✎.
 export function toggleNotesEditorKind() {
-  if (!notesEditorOpen()) return;
-  if (isLiveNotesEditorOpen()) {
-    setPreferredNotesEditor("source");
-    const kept = closeLiveNotesEditing();
-    el.notesEdit.focus();
-    if (kept) {
-      try { el.notesEdit.setSelectionRange(kept.from, kept.to); } catch { /* detached */ }
-    }
-  } else {
-    setPreferredNotesEditor("live");
-    openLiveEditing(el.notesEdit.selectionStart ?? 0);
-  }
-  syncNotesEditorSwitch();
+  notesSwitch.toggle();
 }
 
-// The Live | Source switch in the editing toolbar. Built here rather than in
-// the toolbar markup because that markup is shared with the card faces, which
-// have no Live editing.
 export function syncNotesEditorSwitch() {
-  const toolbar = el.notesEditToolbar;
-  if (!toolbar) return;
-  let button = document.getElementById(LIVE_SWITCH_ID);
-  if (!button) {
-    button = document.createElement("button");
-    button.type = "button";
-    button.id = LIVE_SWITCH_ID;
-    button.className = "notes-editor-switch";
-    button.innerHTML = '<span class="notes-editor-switch-seg" data-kind="live">Live</span><span class="notes-editor-switch-seg" data-kind="source">Source</span>';
-    // Its own click, not the toolbar's: the toolbar's delegation reads every
-    // button in it as a formatting action.
-    button.addEventListener("click", (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      toggleNotesEditorKind();
-    });
-    // Keep the editor's focus and selection through the press.
-    button.addEventListener("mousedown", (event) => event.preventDefault());
-    toolbar.prepend(button);
-  }
-  const live = isLiveNotesEditorOpen() || (preferredNotesEditor() === "live" && Boolean(liveWrapper()?.classList.contains("is-live-pending")));
-  button.dataset.kind = live ? "live" : "source";
-  button.setAttribute("aria-pressed", live ? "true" : "false");
-  button.title = live
-    ? "Live editing — the page as it reads, with the Markdown shown on the caret's line. Press for the Markdown source."
-    : "Source — the Markdown as written. Press for Live editing.";
-  button.setAttribute("aria-label", live ? "Live editing is on. Switch to the Markdown source" : "Showing the Markdown source. Switch to Live editing");
+  notesSwitch.sync();
 }

@@ -58,6 +58,8 @@ const API_SRC = `async () => {
     "/src/notes/notes-view.js?v=__BUILD__",
     "/src/notes/highlight-note-editor.js?v=__BUILD__",
     "/src/notes/selection.js?v=__BUILD__",
+    "/src/notes/notes-history.js?v=__BUILD__",
+    "/src/notes/notes-view.js?v=__BUILD__",
     "/src/format/selection-tools.js?v=__BUILD__",
     "/src/panels/highlights-editor.js?v=__BUILD__",
     "/src/panels/highlights-panel.js?v=__BUILD__",
@@ -148,10 +150,23 @@ function check(name, ok, detail = "") {
 // would answer a different question.
 async function press(key, { ctrl = true, shift = false } = {}) {
   const modifiers = (ctrl ? 2 : 0) | (shift ? 8 : 0);
-  const common = { modifiers, key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) };
+  // What a keyboard sends: Shift makes it the capital.
+  const common = { modifiers, key: shift ? key.toUpperCase() : key, code: `Key${key.toUpperCase()}`, windowsVirtualKeyCode: key.toUpperCase().charCodeAt(0) };
   await page.call("Input.dispatchKeyEvent", { type: "rawKeyDown", ...common });
   await page.call("Input.dispatchKeyEvent", { type: "keyUp", ...common });
   await new Promise((r) => setTimeout(r, 180));
+}
+
+const NAMED_KEYS = { Escape: 27, Enter: 13, Backspace: 8 };
+async function pressNamed(key, { ctrl = false } = {}) {
+  const common = { modifiers: ctrl ? 2 : 0, key, code: key, windowsVirtualKeyCode: NAMED_KEYS[key] };
+  await page.call("Input.dispatchKeyEvent", { type: "rawKeyDown", ...common });
+  await page.call("Input.dispatchKeyEvent", { type: "keyUp", ...common });
+  await new Promise((resolve) => setTimeout(resolve, 200));
+}
+async function type(text) {
+  for (const ch of text) await page.call("Input.dispatchKeyEvent", { type: "char", text: ch });
+  await new Promise((resolve) => setTimeout(resolve, 250));
 }
 
 try {
@@ -169,22 +184,32 @@ try {
     await settle(300);
     const root = document.querySelector(".highlight-note-editor");
     const area = root.querySelector("[data-note-edit-value]");
-    // An existing note opens rendered; Write is where the textarea is.
-    root.querySelectorAll(".note-editor-mode")[0].click();
+    for (let i = 0; i < 100 && !root.querySelector(".note-live .cm-content"); i += 1) await settle(50);
     await settle(200);
+    const live = root.querySelector(".note-live");
+    const read = {
+      live: Boolean(live && !live.hidden && live.querySelector(".cm-content")),
+      kind: root.querySelector(".notes-editor-switch")?.dataset.kind,
+      tabs: root.querySelectorAll(".note-editor-mode").length,
+      typing: Boolean(live?.contains(document.activeElement)),
+      inside: root.contains(document.activeElement)
+    };
     area.focus();
     area.setSelectionRange(0, "What I wrote".length);
     return {
+      read,
       open: !root.hidden,
       value: area.value,
       viewMode: api.state.viewMode,
-      editing: api.isNotesEditing(),
-      writeActive: root.querySelectorAll(".note-editor-mode")[0].classList.contains("is-active")
+      editing: api.isNotesEditing()
     };
   }`);
   check("the note popup opens on the highlight's own note",
     opened.open && opened.value === "What I wrote about it.", JSON.stringify(opened.value));
-  check("...in Write mode, with a textarea to type in", opened.writeActive);
+  check("...in Live editing, with the Notes' Live | Source switch and no Write/Preview tabs",
+    opened.read.live && opened.read.kind === "live" && opened.read.tabs === 0, JSON.stringify(opened.read));
+  check("...to be read: no caret in it, the focus still in the window",
+    !opened.read.typing && opened.read.inside, JSON.stringify(opened.read));
 
   await press("b");
   const bolded = await page.evaluate(`() => {
@@ -219,17 +244,16 @@ try {
   const flipped = await page.evaluate(`() => {
     const { api } = window.__recall;
     const root = document.querySelector(".highlight-note-editor");
-    const modes = root.querySelectorAll(".note-editor-mode");
     return {
       viewMode: api.state.viewMode,
       editing: api.isNotesEditing(),
-      previewActive: modes[1].classList.contains("is-active"),
-      renderedShown: !root.querySelector(".note-editor-rendered").hidden
+      kind: root.querySelector(".notes-editor-switch").dataset.kind,
+      sourceShown: root.querySelector(".note-live").hidden && document.activeElement === root.querySelector(".note-editor-input"),
+      remembered: localStorage.getItem("recall:notes-editor-v1")
     };
   }`);
-  check("Ctrl+E flips the POPUP between Write and Preview",
-    flipped.previewActive && flipped.renderedShown,
-    `preview=${flipped.previewActive} rendered=${flipped.renderedShown}`);
+  check("Ctrl+E flips the POPUP from Live to Source, and remembers it as the Notes do",
+    flipped.kind === "source" && flipped.sourceShown && flipped.remembered === "source", JSON.stringify(flipped));
   check("...and leaves the note behind it exactly as it was",
     flipped.viewMode === before.viewMode && flipped.editing === before.editing,
     `viewMode ${before.viewMode}→${flipped.viewMode}, raw editor ${before.editing}→${flipped.editing}`);
@@ -237,7 +261,7 @@ try {
   await press("e");
   const back = await page.evaluate(`() => {
     const root = document.querySelector(".highlight-note-editor");
-    return root.querySelectorAll(".note-editor-mode")[0].classList.contains("is-active");
+    return root.querySelector(".notes-editor-switch").dataset.kind === "live" && root.querySelector(".note-live").contains(document.activeElement);
   }`);
   check("...and again flips it back", back);
 
@@ -304,20 +328,20 @@ try {
       if (!root) return { gone: true };
       return {
         gone: false,
-        previewActive: root.querySelectorAll(".note-editor-mode")[1].classList.contains("is-active"),
-        renderedShown: !root.querySelector(".note-editor-rendered").hidden
+        kind: root.querySelector(".notes-editor-switch").dataset.kind,
+        sourceShown: root.querySelector(".note-live").hidden
       };
     }`);
-    check("...and Ctrl+E flips it to Preview rather than closing it",
-      !flippedInPlace.gone && flippedInPlace.previewActive && flippedInPlace.renderedShown,
-      flippedInPlace.gone ? "the editor closed" : `preview=${flippedInPlace.previewActive} rendered=${flippedInPlace.renderedShown}`);
+    check("...and Ctrl+E flips it to Source rather than closing it",
+      !flippedInPlace.gone && flippedInPlace.kind === "source" && flippedInPlace.sourceShown,
+      flippedInPlace.gone ? "the editor closed" : JSON.stringify(flippedInPlace));
 
     await press("e");
     const backInPlace = await page.evaluate(`() => {
       const root = document.querySelector("#highlightCycleBody .hl-note-editor");
-      return Boolean(root && root.querySelectorAll(".note-editor-mode")[0].classList.contains("is-active"));
+      return Boolean(root && root.querySelector(".notes-editor-switch").dataset.kind === "live");
     }`);
-    check("...and again flips it back to Write", backInPlace);
+    check("...and again flips it back to Live", backInPlace);
 
     const committed = await page.evaluate(`async () => {
       const { api, settle } = window.__recall;
@@ -367,7 +391,7 @@ try {
     if (!area) return { error: "a triple-click opened no textarea" };
     return { caret: area.selectionStart, length: area.value.length, firstLine: area.value.indexOf("\\n") };
   }`);
-  check("a triple-click opens the raw markdown where you pressed, not at the end",
+  check("a triple-click opens the editor where you pressed, not at the end",
     !aimed.error && aimed.caret <= aimed.firstLine && aimed.caret < aimed.length,
     aimed.error || `caret ${aimed.caret} of ${aimed.length}, first line ends at ${aimed.firstLine}`);
 
@@ -389,12 +413,7 @@ const pillPopup = await page.evaluate(`async () => {
   await settle(300);
   api.openHighlightNoteEditor(0, { top: 100, left: 100, bottom: 120, right: 200 }, "A sentence to format.");
   await settle(400);
-  // A note that already has text opens in Preview — see openHighlightNoteEditor.
-  // The textarea case has to ask for Write, or it would be selecting inside a
-  // hidden element and proving nothing.
-  document.querySelectorAll(".note-editor-mode")[0].click();
-  await settle(250);
-  const area = document.querySelector(".note-editor-kit .note-editor-input");
+  const area = document.querySelector(".highlight-note-editor .note-editor-input");
   area.focus();
   const at = area.value.indexOf("to format");
   area.setSelectionRange(at, at + "to format".length);
@@ -416,7 +435,7 @@ const pillPopup = await page.evaluate(`async () => {
   const notesBefore = api.state.notes || "";
   api.applyPillHighlight("green");
   await settle(200);
-  const after = document.querySelector(".note-editor-kit .note-editor-input");
+  const after = document.querySelector(".highlight-note-editor .note-editor-input");
   return {
     shown,
     value: after ? after.value : "",
@@ -424,7 +443,7 @@ const pillPopup = await page.evaluate(`async () => {
   };
 }`);
 
-check("the pill appears over the note popup's textarea",
+check("the pill appears over the note popup in Live editing",
   pillPopup.shown.visible && pillPopup.shown.target === "highlight-note",
   `visible=${pillPopup.shown.visible} target=${pillPopup.shown.target}`);
 check("...offering formatting and highlight, but not cloze or split-out",
@@ -435,43 +454,44 @@ check("...and its Highlight marks up the NOTE, not the note behind it",
   /<mark[^>]*>to format<\/mark>/.test(pillPopup.value) && pillPopup.notesUntouched,
   JSON.stringify(pillPopup.value));
 
-const pillPreview = await page.evaluate(`async () => {
+// ...and beside the words rather than over in a corner: the text box it used to
+// measure is out of sight, a pixel wide, behind Live editing. Then the same in
+// Source, which is that text box.
+const pillPlace = await page.evaluate(`async () => {
   const { api, settle } = window.__recall;
-  // Preview mode: the same pill, resolved through the RENDERED half of the same
-  // surface, which is the path applyRenderFormat takes to match a selection back
-  // into the markdown.
-  document.querySelectorAll(".note-editor-mode")[1].click();
-  await settle(400);
-  const rendered = document.querySelector(".note-editor-kit .note-editor-rendered");
-  const walker = document.createTreeWalker(rendered, NodeFilter.SHOW_TEXT);
-  let node = null;
-  while (walker.nextNode()) {
-    if (walker.currentNode.nodeValue.includes("sentence")) { node = walker.currentNode; break; }
-  }
-  if (!node) return { error: "no rendered text to select" };
-  const at = node.nodeValue.indexOf("sentence");
-  const range = document.createRange();
-  range.setStart(node, at);
-  range.setEnd(node, at + "sentence".length);
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-  api.positionNotesSelectionButton();
-  await settle(150);
-  const pill = document.getElementById("selectionFloat");
-  const visible = !pill.hidden && pill.dataset.renderTarget === "highlight-note";
+  const root = document.querySelector(".highlight-note-editor");
+  const measure = async () => {
+    const area = root.querySelector(".note-editor-input");
+    area.focus();
+    const at = area.value.indexOf("sentence");
+    area.setSelectionRange(at, at + "sentence".length);
+    api.positionNotesSelectionButton();
+    await settle(150);
+    const pill = document.getElementById("selectionFloat");
+    const box = pill.getBoundingClientRect();
+    const win = root.getBoundingClientRect();
+    return {
+      visible: !pill.hidden && pill.dataset.renderTarget === "highlight-note",
+      near: box.bottom > win.top - 60 && box.top < win.bottom && box.left < win.right && box.right > win.left
+    };
+  };
+  const live = await measure();
+  root.querySelector(".notes-editor-switch").click();
+  await settle(200);
+  const source = await measure();
   api.applyPillHighlight("blue");
-  await settle(300);
+  await settle(200);
+  root.querySelector(".notes-editor-switch").click();
+  await settle(200);
   api.closeHighlightNoteEditor();
   await settle(300);
-  return { visible, stored: api.readHighlightNotes(api.state.notes || "").get("hn-aaaa") || "" };
+  return { live, source, stored: api.readHighlightNotes(api.state.notes || "").get("hn-aaaa") || "" };
 }`);
 
-check("the pill appears over the popup's PREVIEW too", !pillPreview.error && pillPreview.visible,
-  pillPreview.error || String(pillPreview.visible));
-check("...and formatting there is spliced into the note's markdown",
-  /<mark[^>]*>sentence<\/mark>/.test(pillPreview.stored || ""),
-  JSON.stringify((pillPreview.stored || "").slice(0, 80)));
+check("...placed by the words selected, in Live and in Source",
+  pillPlace.live.visible && pillPlace.live.near && pillPlace.source.visible && pillPlace.source.near, JSON.stringify([pillPlace.live, pillPlace.source]));
+check("...and what it does in Source is stored in the note too",
+  /<mark[^>]*>sentence<\/mark>/.test(pillPlace.stored || ""), JSON.stringify((pillPlace.stored || "").slice(0, 80)));
 
 const pillPanel = await page.evaluate(`async () => {
   const { api, settle } = window.__recall;
@@ -496,7 +516,7 @@ const pillPanel = await page.evaluate(`async () => {
   const result = {
     // The in-place editor is the whole kit now, not a lone textarea.
     toolbar: Boolean(toolbar && toolbar.querySelectorAll("button").length > 5),
-    modes: kit.querySelectorAll(".note-editor-mode").length,
+    live: !kit.querySelector(".note-live").hidden && Boolean(kit.querySelector(".cm-content")),
     mirror: Boolean(kit.querySelector(".highlight-textarea-backdrop")),
     visible: !pill.hidden && pill.dataset.renderTarget === "highlight-note"
   };
@@ -510,8 +530,8 @@ const pillPanel = await page.evaluate(`async () => {
 }`);
 
 check("the pane's editor carries the popup's whole kit",
-  !pillPanel.error && pillPanel.toolbar && pillPanel.modes === 2 && pillPanel.mirror,
-  pillPanel.error || `toolbar=${pillPanel.toolbar} modes=${pillPanel.modes} mirror=${pillPanel.mirror}`);
+  !pillPanel.error && pillPanel.toolbar && pillPanel.live && pillPanel.mirror,
+  pillPanel.error || `toolbar=${pillPanel.toolbar} live=${pillPanel.live} mirror=${pillPanel.mirror}`);
 check("...and the pill appears over it as well",
   Boolean(pillPanel.visible), String(pillPanel.visible));
 check("...writing through to the same note the popup writes to",
@@ -575,6 +595,205 @@ check("...and formatting there is written into that highlight's note",
   JSON.stringify((pillRendered.stored || "").slice(0, 80)));
 check("...with cloze still withheld, because a note is not a card face",
   !pillRendered.cloze, String(pillRendered.cloze));
+
+  // ── The Notes' own editor, in a note ────────────────────────────────────
+  //
+  // Live editing, the / menu and the [[ picker were built for one text box.
+  // These ask whether a note really has them, and whether anything done in the
+  // note reaches the Notes behind it — the text, the undo, or the editor.
+  const OPEN_NOTE = `async (index, text) => {
+    const { api, settle } = window.__recall;
+    api.commitOpenNote?.();
+    api.closeHighlightNoteEditor();
+    await settle(150);
+    api.setHighlightNoteAt(index, text, { rerender: false });
+    api.openHighlightNoteEditor(index, { top: 120, left: 120, bottom: 140, right: 220 }, text);
+    await settle(400);
+    return true;
+  }`;
+  const NOTE = `() => {
+    const { api } = window.__recall;
+    const root = document.querySelector(".highlight-note-editor");
+    const area = root.querySelector(".note-editor-input");
+    const slash = document.getElementById("slashMenu");
+    const links = document.getElementById("noteLinkPicker");
+    const placed = (node) => {
+      if (!node || node.hidden) return null;
+      const box = node.getBoundingClientRect();
+      const win = root.getBoundingClientRect();
+      const top = document.elementFromPoint(box.left + 20, box.top + 20);
+      return { near: box.left >= win.left - 8 && box.left < win.right && box.top < win.bottom + 8 && box.bottom > win.top - 8, onTop: node.contains(top) };
+    };
+    return {
+      open: !root.hidden,
+      value: area.value,
+      stored: [...api.readHighlightNotes(api.state.notes || "").values()],
+      slash: placed(slash),
+      slashText: slash && !slash.hidden ? slash.textContent : "",
+      links: placed(links),
+      shown: root.querySelector(".note-live .cm-content")?.innerText || "",
+      undo: api.notesHistoryDepth().undo
+    };
+  }`;
+  const note = () => page.evaluate(NOTE);
+  const until = async (test, ms = 4000) => {
+    let last = await note();
+    for (const end = Date.now() + ms; !test(last) && Date.now() < end; last = await note()) await new Promise((resolve) => setTimeout(resolve, 80));
+    return last;
+  };
+
+  await page.evaluate(`() => { document.querySelectorAll(".login-overlay").forEach((n) => n.remove()); window.__recall.api.closeHighlightSplit?.(); }`);
+  await page.evaluate(OPEN_NOTE, 0, "## Why it matters\n\nSome **bold** words.");
+  let now = await note();
+  check("an existing note opens drawn, with none of its Markdown showing",
+    now.shown.includes("Why it matters") && now.shown.includes("bold") && !/[#*]/.test(now.shown), JSON.stringify(now.shown));
+
+  await page.evaluate(OPEN_NOTE, 0, "");
+  const undoAtOpen = (await note()).undo;
+  await type("Typed here");
+  now = await until((n) => n.stored.includes("Typed here"));
+  check("a blank note opens ready to type, and what is typed is stored",
+    now.value === "Typed here" && now.stored.includes("Typed here"), JSON.stringify([now.value, now.stored]));
+  await press("z");
+  now = await note();
+  check("...and Ctrl+Z takes typing back too", now.value !== "Typed here" && now.open, JSON.stringify(now.value));
+  await press("z", { shift: true });
+  now = await note();
+  check("...and Ctrl+Shift+Z returns it, with the Notes' own undo one step on at most",
+    now.value === "Typed here" && now.undo <= undoAtOpen + 1, `${JSON.stringify(now.value)} undo ${undoAtOpen}→${now.undo}`);
+
+  await pressNamed("Enter");
+  await type("/tab");
+  now = await until((n) => n.slash);
+  check("the / menu opens in a note, by the caret and in front of the window",
+    Boolean(now.slash?.near && now.slash.onTop) && /Table/.test(now.slashText), JSON.stringify(now.slash));
+  await pressNamed("Escape");
+  now = await note();
+  check("...Esc puts the menu away and leaves the note open", !now.slash && now.open);
+  await pressNamed("Backspace");
+  await type("b");
+  await pressNamed("Backspace");
+  await pressNamed("Backspace");
+  await pressNamed("Backspace");
+  await pressNamed("Backspace");
+  await type("/table");
+  await until((n) => n.slash);
+  await pressNamed("Enter");
+  now = await until((n) => /\|/.test(n.value));
+  check("...and Enter writes the table into the note, not the Notes",
+    /\| *-/.test(now.value) && now.value.startsWith("Typed here"), JSON.stringify(now.value.slice(0, 60)));
+
+  await page.evaluate(OPEN_NOTE, 0, "");
+  await type("/cloze");
+  now = await note();
+  check("...with Cloze left out, because a note is not studied", !/Cloze/.test(now.slashText), JSON.stringify(now.slashText.slice(0, 60)));
+
+  await page.evaluate(OPEN_NOTE, 0, "");
+  await type("/new callout");
+  await until((n) => n.slash);
+  await pressNamed("Enter");
+  const form = await page.evaluate(`async () => {
+    await window.__recall.settle(250);
+    const modal = document.querySelector(".callout-editor-modal");
+    if (!modal || modal.hidden) return { shown: false };
+    const box = modal.getBoundingClientRect();
+    const win = document.querySelector(".highlight-note-editor").getBoundingClientRect();
+    const hit = document.elementFromPoint(win.left + 30, win.top + 30);
+    return { shown: true, onTop: modal.contains(hit) };
+  }`);
+  await pressNamed("Escape");
+  now = await note();
+  check("New callout… opens in front of the note, and Esc there leaves the note open",
+    form.shown && form.onTop && now.open, JSON.stringify({ ...form, open: now.open }));
+
+  await page.evaluate(OPEN_NOTE, 0, "");
+  await type("see [[");
+  now = await until((n) => n.links);
+  check("[[ opens the picker in a note, by the caret and in front of the window",
+    Boolean(now.links?.near && now.links.onTop), JSON.stringify(now.links));
+  await pressNamed("Escape");
+  now = await note();
+  check("...and Esc there leaves the note open", !now.links && now.open && now.value.startsWith("see [["), JSON.stringify(now.value));
+
+  await page.evaluate(OPEN_NOTE, 0, "one two");
+  await page.evaluate(`() => { const area = document.querySelector(".highlight-note-editor .note-editor-input"); area.focus(); area.setSelectionRange(7, 7); }`);
+  await page.evaluate(`() => { window.__sawKey = []; document.addEventListener("keydown", (e) => window.__sawKey.push(e.key)); }`);
+  await pressNamed("Backspace", { ctrl: true });
+  now = await note();
+  const leaked = await page.evaluate(`() => window.__sawKey`);
+  check("Ctrl+Backspace deletes a word of the note, and the page behind never hears it",
+    now.value === "one " && !leaked.includes("Backspace"), `${JSON.stringify(now.value)} heard ${JSON.stringify(leaked)}`);
+  await pressNamed("Enter", { ctrl: true });
+  now = await note();
+  check("Ctrl+Enter is Done, with no blank line first",
+    !now.open && now.stored.includes("one"), JSON.stringify(now.stored));
+
+  await page.evaluate(OPEN_NOTE, 0, "closing");
+  await page.evaluate(`() => document.querySelector(".highlight-note-editor .note-editor-input").focus()`);
+  await pressNamed("Escape");
+  now = await note();
+  check("Esc in the text closes the note", !now.open);
+
+  // ── Two at once ──────────────────────────────────────────────────────────
+  const both = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.setViewMode("notes");
+    await settle(300);
+    api.enterNotesEditing(0);
+    for (let i = 0; i < 100 && !document.querySelector("#notesLive .cm-content"); i += 1) await settle(50);
+    api.openHighlightNoteEditor(0, { top: 120, left: 120, bottom: 140, right: 220 }, "");
+    await settle(300);
+    return { notes: document.getElementById("notesEdit").value, live: document.querySelectorAll(".notes-live:not([hidden]) .cm-content").length };
+  }`);
+  await type("only the note");
+  const apart = await page.evaluate(`() => ({
+    notes: document.getElementById("notesEdit").value,
+    drawn: document.querySelector("#notesLive .cm-content").innerText.includes("only the note"),
+    note: document.querySelector(".highlight-note-editor .note-editor-input").value
+  })`);
+  check("a note and the Notes can both be in Live editing, and keep their text apart",
+    both.live === 2 && apart.notes === both.notes && !apart.drawn && apart.note === "only the note", JSON.stringify({ live: both.live, note: apart.note, drawn: apart.drawn }));
+  const after = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.closeHighlightNoteEditor();
+    await settle(200);
+    const live = document.querySelectorAll(".notes-live:not([hidden]) .cm-content").length;
+    api.commitNotesEditIfActive();
+    await settle(300);
+    return { live, stored: [...api.readHighlightNotes(api.state.notes || "").values()] };
+  }`);
+  check("...and closing the note leaves the Notes' editor open, and the note stored",
+    after.live === 1 && after.stored.includes("only the note"), JSON.stringify(after));
+
+  // ── A menu in the pane is not the reader leaving ─────────────────────────
+  const paneAt = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.openHighlightSplit("notes");
+    await settle(700);
+    const article = document.querySelector("#highlightCycleBody .hl-note");
+    article.querySelector(".hl-note-edit").click();
+    await settle(400);
+    return Boolean(article.querySelector(".hl-note-editor .cm-content")?.contains(document.activeElement));
+  }`);
+  await pressNamed("Enter");
+  await type("/new callout");
+  await pressNamed("Enter");
+  const paneKept = await page.evaluate(`async () => {
+    await window.__recall.settle(300);
+    const modal = document.querySelector(".callout-editor-modal");
+    return { form: Boolean(modal && !modal.hidden), editor: Boolean(document.querySelector("#highlightCycleBody .hl-note-editor")) };
+  }`);
+  await pressNamed("Escape");
+  const paneBack = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    await settle(250);
+    const kept = Boolean(document.querySelector("#highlightCycleBody .hl-note-editor"));
+    api.commitOpenNote();
+    await settle(200);
+    return kept;
+  }`);
+  check("in the pane too, a form the / menu opens leaves the note being edited",
+    paneAt && paneKept.form && paneKept.editor && paneBack, JSON.stringify({ paneAt, ...paneKept, paneBack }));
 
   // ── The drawing sheet ────────────────────────────────────────────────────
   //
@@ -799,6 +1018,74 @@ check("...with cloze still withheld, because a note is not a card face",
     check("...while an upload that cannot happen takes its placeholder back out",
       done.withdrawn, `withdrawn=${done.withdrawn}`);
   }
+
+  // ── The first note of a session, opened before Live editing has loaded ───
+  // The window is placed around an editor that is not there yet, and grows when
+  // it arrives. Under a mark near the foot of the screen it has to be placed
+  // again, or its last lines and its buttons end up past the edge. No worker,
+  // which would answer for the file out of its cache.
+  await page.call("Network.enable");
+  await page.call("Network.setBypassServiceWorker", { bypass: true });
+  await page.call("Network.setCacheDisabled", { cacheDisabled: true });
+  await page.call("Fetch.enable", { patterns: [{ urlPattern: "*vendor/codemirror/*" }] });
+  let holding = true;
+  const held = [];
+  const release = (requestId) => page.call("Fetch.continueRequest", { requestId }).catch(() => {});
+  const stopHolding = client.on((message) => {
+    if (message.method !== "Fetch.requestPaused") return;
+    if (holding) held.push(message.params.requestId);
+    else release(message.params.requestId);
+  });
+  await page.goto(`${server.base}/index.html`);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await page.evaluate(SETUP_SRC, API_SRC, FIXTURE);
+  const placed = `() => {
+    const root = document.querySelector(".highlight-note-editor");
+    const box = root.getBoundingClientRect();
+    return { live: Boolean(root.querySelector(".note-live .cm-editor")), height: Math.round(box.height), top: Math.round(box.top), past: Math.round(box.bottom - innerHeight) };
+  }`;
+  await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    localStorage.removeItem("recall:highlightNoteBox");
+    const at = innerHeight - 250;
+    api.openHighlightNoteEditor(1, { top: at - 20, left: 120, bottom: at, right: 220 }, "A line of the note.\\n\\n".repeat(12));
+    await settle(300);
+  }`);
+  const loading = await page.evaluate(placed);
+  holding = false;
+  held.splice(0).forEach(release);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  const loaded = await page.evaluate(placed);
+  check("a note opened before Live editing has loaded is all on screen once it has",
+    !loading.live && loaded.live && loaded.height > loading.height && loaded.past <= 0 && loaded.top >= 0, JSON.stringify({ loading, loaded }));
+  stopHolding();
+  await page.call("Fetch.disable");
+
+  // ── Live editing that cannot load ────────────────────────────────────────
+  // A fresh page with CodeMirror refused: the note must still be there to write
+  // in.
+  await page.call("Network.setBlockedURLs", { urls: ["*vendor/codemirror/*"] });
+  await page.goto(`${server.base}/index.html`);
+  await new Promise((resolve) => setTimeout(resolve, 1200));
+  await page.evaluate(SETUP_SRC, API_SRC, FIXTURE);
+  const refused = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.openHighlightNoteEditor(1, { top: 120, left: 120, bottom: 140, right: 220 }, "");
+    await settle(1200);
+    const root = document.querySelector(".highlight-note-editor");
+    const area = root.querySelector(".note-editor-input");
+    const box = area.getBoundingClientRect();
+    return { kind: root.querySelector(".notes-editor-switch").dataset.kind, focused: document.activeElement === area, wide: box.width > 200 && box.height > 80 };
+  }`);
+  await type("still here");
+  const kept = await page.evaluate(`async () => {
+    const { api, settle } = window.__recall;
+    api.closeHighlightNoteEditor();
+    await settle(200);
+    return [...api.readHighlightNotes(api.state.notes || "").values()];
+  }`);
+  check("with Live editing refused, the note opens in Source and is written there",
+    refused.kind === "source" && refused.focused && refused.wide && kept.includes("still here"), JSON.stringify({ ...refused, kept }));
 
 } finally {
   await client.close?.();
