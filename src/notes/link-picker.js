@@ -61,7 +61,7 @@ export let noteLinkPickerQuery = null;
 // and this is what tells them apart.
 export function isNoteLinkBrowsing() {
   if (!isNoteLinkPickerOpen()) return false;
-  const textarea = el.notesEdit;
+  const textarea = noteLinkPickerTarget();
   if (!textarea) return false;
   const typed = textarea.value.slice(noteLinkPickerStart + 2, textarea.selectionStart);
   return !typed.includes("#") && !typed.trim();
@@ -84,6 +84,26 @@ export let noteLinkPickerRows = [];
 export let noteLinkPickerIndex = 0;
 
 export let noteLinkPickerStart = -1;
+
+// ── Which text box it is open for ──────────────────────────────────────────
+//
+// The Notes' own, or a highlight's note (src/notes/note-editor-kit.js) — one
+// popup, so one at a time. Null while it is shut; what asks then means the
+// Notes. Everything below that reads or writes the text goes through this.
+let noteLinkPickerTextarea = null;
+
+function noteLinkPickerTarget() {
+  return noteLinkPickerTextarea || el.notesEdit;
+}
+
+// What each text box asked for when it was wired (installNoteLinkPicker):
+//   beforeEdit   called just before a link is written, for a surface that
+//                keeps its own undo.
+const noteLinkPickerOptions = new WeakMap();
+
+export function noteLinkPickerIsFor(textarea) {
+  return Boolean(textarea) && noteLinkPickerTextarea === textarea;
+}
 
 export function isNoteLinkPickerOpen() {
   return noteLinkPickerStart >= 0 && noteLinkPickerEl && !noteLinkPickerEl.hidden;
@@ -151,7 +171,7 @@ export function ensureNoteLinkPickerEl() {
     // left behind is still recorded there, so putting focus back restores
     // exactly what the insert is measured against. Also cancels the deferred
     // close the editor's blur handler armed.
-    const textarea = el.notesEdit;
+    const textarea = noteLinkPickerTarget();
     if (textarea && document.activeElement !== textarea) {
       const at = textarea.selectionStart;
       textarea.focus();
@@ -170,6 +190,7 @@ export function ensureNoteLinkPickerEl() {
 
 export function closeNoteLinkPicker() {
   noteLinkPickerStart = -1;
+  noteLinkPickerTextarea = null;
   noteLinkBrowseCwd = "";
   noteLinkBrowseHome = "";
   noteLinkBrowsingRows = false;
@@ -192,10 +213,8 @@ export function closeNoteLinkPicker() {
 export function caretScreenRect(textarea, offset) {
   // Live editing: the text box is out of sight, and CodeMirror knows exactly
   // where every character is (src/notes/notes-editor.js).
-  if (textarea === el.notesEdit) {
-    const live = liveCaretRect(offset);
-    if (live) return live;
-  }
+  const live = liveCaretRect(offset, textarea);
+  if (live) return live;
   // caretRectInBackdrop does the measuring — it is shared with
   // visualLineTopForOffset, which needs the same answer in scroll coordinates
   // rather than viewport ones. Keeping one walker means the popup and the
@@ -410,8 +429,7 @@ export async function headingRowsForEntry(entry, query) {
     .slice(0, NOTE_LINK_PICKER_LIMIT);
 }
 
-export async function updateNoteLinkPicker() {
-  const textarea = el.notesEdit;
+export async function updateNoteLinkPicker(textarea = noteLinkPickerTarget()) {
   if (!textarea || textarea.hidden) return closeNoteLinkPicker();
   const caret = textarea.selectionStart;
   if (caret !== textarea.selectionEnd) return closeNoteLinkPicker();
@@ -446,6 +464,7 @@ export async function updateNoteLinkPicker() {
     if (noteLinkPickerContext(textarea.value, textarea.selectionStart) !== open) return closeNoteLinkPicker();
     if (!noteLinkPickerRows.length) return closeNoteLinkPicker();
     noteLinkPickerStart = open;
+    noteLinkPickerTextarea = textarea;
     noteLinkPickerIndex = Math.min(noteLinkPickerIndex, noteLinkPickerRows.length - 1);
     renderNoteLinkPicker(headingQuery);
     positionNoteLinkPicker(textarea, open);
@@ -482,6 +501,7 @@ export async function updateNoteLinkPicker() {
     // to use, so it asks for one and files it where you were standing.
     noteLinkPickerRows.push({ create: true, browseCreate: true, path: noteLinkBrowseCwd, title: "" });
     noteLinkPickerStart = open;
+    noteLinkPickerTextarea = textarea;
     noteLinkPickerIndex = Math.min(noteLinkPickerIndex, noteLinkPickerRows.length - 1);
     // Never open ON the "back out" row: it is a way out of somewhere you have
     // not been yet, and pressing Enter on it would answer "[[" by doing nothing
@@ -518,6 +538,7 @@ export async function updateNoteLinkPicker() {
   noteLinkPickerRows.push({ create: true, title: query });
 
   noteLinkPickerStart = open;
+  noteLinkPickerTextarea = textarea;
   noteLinkPickerIndex = Math.min(noteLinkPickerIndex, noteLinkPickerRows.length - 1);
   renderNoteLinkPicker(query);
   positionNoteLinkPicker(textarea, open);
@@ -527,7 +548,8 @@ export function moveNoteLinkPicker(delta) {
   if (!noteLinkPickerRows.length) return;
   const count = noteLinkPickerRows.length;
   noteLinkPickerIndex = (noteLinkPickerIndex + delta + count) % count;
-  const typed = el.notesEdit.value.slice(noteLinkPickerStart + 2, el.notesEdit.selectionStart);
+  const textarea = noteLinkPickerTarget();
+  const typed = textarea.value.slice(noteLinkPickerStart + 2, textarea.selectionStart);
   // In heading mode only the part after "#" is what the rows were matched on,
   // and it is what renderNoteLinkPicker highlights. In browse mode nothing was
   // typed at all, so the query is empty and the rows keep their own marks.
@@ -546,7 +568,7 @@ export function sanitizeNoteLinkLabel(title) {
 
 // Replace the "[[query" the user has typed with a finished reference.
 export function insertNoteLinkAtPicker(entry, headingSlug = "") {
-  const textarea = el.notesEdit;
+  const textarea = noteLinkPickerTarget();
   if (!textarea || noteLinkPickerStart < 0) return;
   const caret = textarea.selectionStart;
   // noteLinkIdFor, not `entry.localId || entry.deckId` — that preference was
@@ -573,6 +595,7 @@ export function insertNoteLinkAtPicker(entry, headingSlug = "") {
   const rest = textarea.value.slice(caret);
   const trailing = rest.startsWith("]]") ? 2 : rest.startsWith("]") ? 1 : 0;
   const after = rest.slice(trailing);
+  noteLinkPickerOptions.get(textarea)?.beforeEdit?.();
   textarea.value = before + link + after;
   const at = before.length + link.length;
   textarea.setSelectionRange(at, at);
@@ -623,7 +646,7 @@ export async function commitNoteLinkPicker() {
   }
   // Creating: the folder picker is a modal, so remember where the reference
   // goes before the caret can be disturbed, and put it back afterwards.
-  const textarea = el.notesEdit;
+  const textarea = noteLinkPickerTarget();
   const start = noteLinkPickerStart;
   const caret = textarea.selectionStart;
   const into = row.browseCreate ? row.path : "";
@@ -657,6 +680,7 @@ export async function commitNoteLinkPicker() {
     return;
   }
   noteLinkPickerStart = start;
+  noteLinkPickerTextarea = textarea;
   textarea.setSelectionRange(caret, caret);
   insertNoteLinkAtPicker(created);
 }
@@ -685,5 +709,79 @@ export function askForNewNoteTitle(into) {
       (value) => resolve(String(value || "").trim()),
       { placeholder: "Note title", onCancel: () => resolve("") }
     );
+  });
+}
+
+// ── Wiring ────────────────────────────────────────────────────────────────
+//
+// On a text box: the Notes' (src/main.js), and a highlight's note's
+// (src/notes/note-editor-kit.js). Before the / menu's own wiring
+// (src/notes/slash-menu.js), so that the picker is the one that decides first
+// and the two never open together.
+export function installNoteLinkPicker(textarea, options = {}) {
+  if (!textarea || noteLinkPickerOptions.has(textarea)) return;
+  noteLinkPickerOptions.set(textarea, options);
+  // "[[" anywhere on the current line opens it.
+  textarea.addEventListener("input", () => updateNoteLinkPicker(textarea));
+  // Moving the caret with the arrow keys or a click fires no input event, but
+  // it can just as easily take you out of (or into) a "[[…" it cares about.
+  textarea.addEventListener("keyup", (event) => {
+    if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End") updateNoteLinkPicker(textarea);
+  });
+  textarea.addEventListener("click", () => updateNoteLinkPicker(textarea));
+
+  // Capture phase, and before the editor's own handlers: while the picker is up
+  // these keys belong to it. Arrow keys would otherwise move the caret out from
+  // under the query, and Enter would break the line being typed.
+  textarea.addEventListener("keydown", (event) => {
+    if (!isNoteLinkPickerOpen()) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); moveNoteLinkPicker(1); return; }
+    if (event.key === "ArrowUp") { event.preventDefault(); moveNoteLinkPicker(-1); return; }
+    if (event.key === "Enter" || event.key === "Tab") { event.preventDefault(); commitNoteLinkPicker(); return; }
+    // Alt+S re-orders the browse list: most recently edited (the default) ⇄ A–Z.
+    // Modified, because every unmodified key is part of the query being typed.
+    if (event.altKey && (event.key === "s" || event.key === "S")) {
+      event.preventDefault();
+      toggleNoteLinkPickerSort();
+      return;
+    }
+    // Walking the folder tree. Only while BROWSING — with a query typed, the
+    // sideways arrows have to keep moving the caret through it, and Backspace has
+    // to keep deleting what was typed.
+    if (isNoteLinkBrowsing()) {
+      // → opens the highlighted folder. On a note row it is left alone rather
+      // than treated as "choose this": → is a navigation key, and inserting a
+      // link off it would be an edit nobody asked for.
+      if (event.key === "ArrowRight" && noteLinkPickerRowIsFolder()) {
+        event.preventDefault();
+        commitNoteLinkPicker();
+        return;
+      }
+      // ← and Backspace back out. Backspace falls through at the root, so it
+      // still deletes a "[" and the caret is never trapped inside a "[[" it
+      // cannot leave.
+      if (event.key === "ArrowLeft" || event.key === "Backspace") {
+        if (!noteLinkBrowseUp()) return;
+        event.preventDefault();
+        updateNoteLinkPicker(textarea);
+        return;
+      }
+    }
+    if (event.key === "Escape") {
+      event.preventDefault();
+      // Stopped here so the global Escape handler doesn't also close whatever is
+      // behind the editor — dismissing the popup is the whole of what was meant.
+      event.stopPropagation();
+      closeNoteLinkPicker();
+    }
+  }, true);
+
+  textarea.addEventListener("blur", () => {
+    // Deferred: a pointerdown on a picker row blurs the textarea before the row's
+    // own handler runs, and closing here immediately would delete the row that is
+    // in the middle of being chosen.
+    setTimeout(() => {
+      if (document.activeElement !== textarea) closeNoteLinkPicker();
+    }, 150);
   });
 }

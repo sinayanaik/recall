@@ -18,8 +18,8 @@
    isNotesEditing() and every caller that reads it still see an open editor.
    is-live-pending: the same, for the moment while Live editing loads, so the
    Markdown does not flash up and vanish. */
-.notes-stage .highlight-textarea-wrapper.is-live-twin,
-.notes-stage .highlight-textarea-wrapper.is-live-pending {
+:is(.notes-stage, .note-editor-kit) .highlight-textarea-wrapper.is-live-twin,
+:is(.notes-stage, .note-editor-kit) .highlight-textarea-wrapper.is-live-pending {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
@@ -85,6 +85,48 @@
 .notes-live .cm-content ::selection,
 .notes-live .cm-content::selection {
   background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
+/* ── A highlight's note (src/notes/note-editor-kit.js) ────────────────────
+   The same editor in the note window and in a card of the Highlights pane: a
+   small box of its own rather than a page, so none of the Notes' reading
+   width, stage bleed or room below the last line. Its text size is the home's
+   to set (--note-live-size). */
+.notes-live.note-live {
+  --live-pad-x: 10px;
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.notes-live.note-live:focus-within {
+  border-color: var(--accent);
+}
+.note-live .cm-scroller {
+  font-size: var(--note-live-size, 0.95rem);
+  line-height: var(--note-live-line, 1.45);
+}
+.note-live .cm-content {
+  max-width: none;
+  padding-block: 8px 12px;
+}
+/* What the reading renderer draws takes the note's size here, not the Notes'. */
+.note-live .cm-live-block {
+  font-size: 1em;
+  --content-font-size: 1em;
+}
+/* Sections are numbered through the Notes; a note's "1" would be a second one. */
+.note-live .cm-live-heading-number {
+  display: none;
+}
+/* ...so a number typed into the heading is the only one, and shows. */
+:root .notes-live.note-live .heading-typed-number {
+  display: inline;
+}
+.note-live .cm-placeholder {
+  color: var(--muted);
+}
+.note-editor-kit.is-live-kit:focus {
+  outline: none;
 }
 
 /* The contents drawer pushes the editor across, as it does the text box. */
@@ -468,53 +510,53 @@
    styles/50-image-width.css, keyed #notesView), for the drawings in Live
    editing: a set width shows, the grip sits on the picture's own corner, and
    the Zoom pill moves out of its way. */
-#notesLive .diagram-shell {
+:is(#notesLive, .note-live) .diagram-shell {
   width: fit-content;
   max-width: 100%;
   margin-inline: auto;
 }
-#notesLive .diagram-shell img.has-custom-size,
-#notesLive .diagram-shell img[style*="--notes-img-w"] {
+:is(#notesLive, .note-live) .diagram-shell img.has-custom-size,
+:is(#notesLive, .note-live) .diagram-shell img[style*="--notes-img-w"] {
   width: var(--notes-img-w) !important;
   max-width: var(--notes-img-w) !important;
 }
-#notesLive .diagram-shell img:not(.has-custom-size):not([style*="--notes-img-w"]) {
+:is(#notesLive, .note-live) .diagram-shell img:not(.has-custom-size):not([style*="--notes-img-w"]) {
   width: auto !important;
   max-width: min(420px, 100%) !important;
 }
-#notesLive .diagram-shell > .mermaid.has-custom-size,
-#notesLive .diagram-shell > .nomnoml-diagram.has-custom-size {
+:is(#notesLive, .note-live) .diagram-shell > .mermaid.has-custom-size,
+:is(#notesLive, .note-live) .diagram-shell > .nomnoml-diagram.has-custom-size {
   width: var(--notes-img-w) !important;
   max-width: 100%;
   margin-inline: auto;
 }
-#notesLive .diagram-shell > .mermaid.has-custom-size > svg,
-#notesLive .diagram-shell > .nomnoml-diagram.has-custom-size > svg {
+:is(#notesLive, .note-live) .diagram-shell > .mermaid.has-custom-size > svg,
+:is(#notesLive, .note-live) .diagram-shell > .nomnoml-diagram.has-custom-size > svg {
   width: 100% !important;
   max-width: none !important;
 }
-#notesLive .diagram-shell.is-resizing {
+:is(#notesLive, .note-live) .diagram-shell.is-resizing {
   overflow: visible;
 }
-#notesLive .diagram-shell img {
+:is(#notesLive, .note-live) .diagram-shell img {
   -webkit-user-drag: none;
   user-select: none;
 }
-#notesLive .diagram-shell:hover .notes-img-resize-handle,
-#notesLive .diagram-shell.is-resizing .notes-img-resize-handle {
+:is(#notesLive, .note-live) .diagram-shell:hover .notes-img-resize-handle,
+:is(#notesLive, .note-live) .diagram-shell.is-resizing .notes-img-resize-handle {
   transform: scale(1.08);
 }
-#notesLive .diagram-shell:has(.notes-img-resize-handle) .diagram-zoom {
+:is(#notesLive, .note-live) .diagram-shell:has(.notes-img-resize-handle) .diagram-zoom {
   float: left;
   left: 0;
   right: auto;
 }
 /* The grips are the picture's, not a press into its Markdown. */
-#notesLive .notes-img-resize-handle,
-#notesLive .notes-img-delete-btn,
-#notesLive .notes-img-edit-btn {
+:is(#notesLive, .note-live) .notes-img-resize-handle,
+:is(#notesLive, .note-live) .notes-img-delete-btn,
+:is(#notesLive, .note-live) .notes-img-edit-btn {
   cursor: default;
 }
-#notesLive .notes-img-resize-handle {
+:is(#notesLive, .note-live) .notes-img-resize-handle {
   cursor: nwse-resize;
 }

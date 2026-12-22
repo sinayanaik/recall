@@ -34,7 +34,7 @@
 import { STYLE_ICON_SVG } from "../ui/style-icon.js?v=__BUILD__";
 import { installModeKeys } from "../editor/markdown-keys.js?v=__BUILD__";
 import { clearHighlightNoteAt, highlightRefAt, setHighlightNoteAt } from "../format/highlight-notes.js?v=__BUILD__";
-import { createNoteEditorKit } from "./note-editor-kit.js?v=__BUILD__";
+import { createNoteEditorKit, noteEditorOverlayOpen } from "./note-editor-kit.js?v=__BUILD__";
 import { renderNotesViewPinned } from "./notes-view.js?v=__BUILD__";
 import { styleMobileMedia } from "../ui/style-tokens.js?v=__BUILD__";
 
@@ -61,6 +61,11 @@ let savedText = "";
 // One undo snapshot per editing session, not one per pause — see the comment on
 // rewriteFirstMarkNote's options.
 let undoPushed = false;
+
+// Set while the window has been placed around an editor that is still loading —
+// the first note of a session. Live editing arrives taller than the empty box
+// it was measured as, so it is placed once more when it does.
+let placeWhenLoaded = null;
 // Whether anything was actually written since the popup opened, so close() can
 // repaint the note exactly once and only when there is something to repaint.
 let dirtySinceOpen = false;
@@ -123,10 +128,10 @@ function ensureHighlightNoteEditor() {
 
   // ── The editor itself ───────────────────────────────────────────────────
   //
-  // Write/Preview, the full formatting strip, the syntax-highlight mirror, the
-  // undo ring, the image and diagram grips, and the registration that makes the
-  // floating selection pill work over a note — all of it is
-  // src/notes/note-editor-kit.js, because the Highlights tab writes the same
+  // The Notes' own: Live editing with its Live | Source switch, the / menu and
+  // the [[ picker, the full formatting strip, and the registration that makes
+  // the floating selection pill work over a note — all of it is
+  // src/notes/note-editor-kit.js, because the Highlights pane writes the same
   // note with the same tools and the two used to be one implementation and one
   // bare textarea.
   //
@@ -134,16 +139,23 @@ function ensureHighlightNoteEditor() {
   // footer that says whether the text is safe, a grip you resize it from, and
   // the box it remembers.
   const kit = createNoteEditorKit({
+    live: true,
+    onEscape: () => closeHighlightNoteEditor(),
+    // A [[link]] opens another file. This note's text goes into the file it is
+    // in before that file is put away.
+    onFollowLink: () => closeHighlightNoteEditor(),
     onInput: () => {
       clearTimeout(saveTimer);
       saveTimer = setTimeout(flushNoteSave, NOTE_AUTOSAVE_MS);
     },
-    // Switching to Preview must show what is SAVED, and what is saved is
-    // whatever is in the textarea — so flush first and let the preview read the
-    // same string the section now holds.
-    onModeChange: (mode) => { if (mode === "preview") flushNoteSave(); }
+    onModeChange: () => {
+      if (!placeWhenLoaded || kit.isLoading()) return;
+      const place = placeWhenLoaded;
+      placeWhenLoaded = null;
+      place();
+    }
   });
-  const { textarea, rendered, setMode } = kit;
+  const { textarea } = kit;
 
   const footer = document.createElement("div");
   footer.className = "highlight-note-editor-foot";
@@ -166,7 +178,7 @@ function ensureHighlightNoteEditor() {
   // Bottom-right resize grip. Same idiom as the notes' own image handles
   // (src/images/surface-controls.js): a real element rather than CSS `resize`,
   // because `resize` needs `overflow: auto` on the box it is applied to and
-  // this popup's scrolling belongs to the textarea and the preview inside it.
+  // this popup's scrolling belongs to the editor inside it.
   const grip = document.createElement("span");
   grip.className = "highlight-note-editor-grip";
   grip.setAttribute("aria-hidden", "true");
@@ -242,16 +254,20 @@ function ensureHighlightNoteEditor() {
   // Escape still comes off `document`: it can be pressed with focus anywhere in
   // the popup, including on a button, and it is the same "close the topmost
   // thing" every overlay in the app answers to.
+  //
+  // Not one that something in front of the note has already answered: the
+  // editor's search bar, or a form the / menu opened over this window.
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !root.hidden) closeHighlightNoteEditor();
+    if (event.key !== "Escape" || root.hidden || event.defaultPrevented || noteEditorOverlayOpen()) return;
+    closeHighlightNoteEditor();
   });
   // The formatting keys, on the TEXTAREA — see src/editor/markdown-keys.js for
   // why they cannot live on `document` and why they stop propagating. Ctrl+E is
-  // the one that matters most: it means "show me the other mode", and until now
-  // it flipped the notes view behind this popup instead of this popup.
-  // Ctrl+E and Ctrl+Enter on the WINDOW, not on the textarea: switching to
-  // Preview hides the textarea and moves the focus, so a mode key bound to it
-  // could get you into the preview and not back out.
+  // the one that matters most: it means "show me the other mode" — Live and
+  // Source here — and it used to flip the notes view behind this popup instead.
+  // Ctrl+E and Ctrl+Enter on the WINDOW, not on the textarea: in Live editing
+  // the textarea never has the focus, so a mode key bound to it could get you
+  // into Live and not back out.
   installModeKeys(root, {
     toggleMode: kit.toggleMode,
     done: () => closeHighlightNoteEditor()
@@ -266,7 +282,7 @@ function ensureHighlightNoteEditor() {
 
   installNoteWindowGestures(root, header, grip);
 
-  els = { root, kit, textarea, rendered, deleteBtn, status, setMode, flushNoteSave };
+  els = { root, kit, textarea, deleteBtn, status, flushNoteSave };
   return els;
 }
 
@@ -384,6 +400,7 @@ export function closeHighlightNoteEditor() {
   }
   // A registration outliving its textarea would leave the pill formatting
   // against a note nobody has open.
+  placeWhenLoaded = null;
   els.kit.detach();
   openMarkIndex = null;
   // The single repaint the autosave deferred. It is what puts the edited note
@@ -400,7 +417,7 @@ export function closeHighlightNoteEditor() {
 // bottom-sheet layout ignores it entirely (see the CSS media query).
 // Where a note is written to, as a pair of verbs.
 //
-// The editor itself — the draggable window, the write/preview toggle, the
+// The editor itself — the draggable window, the Live | Source switch, the
 // autosave debounce, the one-undo-step-per-session bookkeeping — is identical
 // whether the highlight it belongs to is a <mark> in the markdown or a record
 // in meta.pdfHighlights. Only the destination differs, so only the destination
@@ -433,7 +450,7 @@ export function openHighlightNoteEditor(markIndex, anchorRect, existingNoteMarkd
   // Highlights panel, a page-note badge) so no fourth one can forget. It is a
   // no-op when nothing is open, and flushing an unchanged note writes nothing.
   closeHighlightNoteEditor();
-  const { root, kit, textarea, deleteBtn, status, setMode } = ensureHighlightNoteEditor();
+  const { root, kit, textarea, deleteBtn, status } = ensureHighlightNoteEditor();
   noteHandlers = destination || NOTES_NOTE_HANDLERS;
   // A note's highlight is held by REF, not by ordinal: the reader can go on
   // highlighting above this one while the sheet is open, and every highlight
@@ -471,13 +488,16 @@ export function openHighlightNoteEditor(markIndex, anchorRect, existingNoteMarkd
   // `isActive()` on the registered target reads whether the editor is really on
   // screen.
   kit.attach();
-  // An existing note opens rendered — same as the rest of the app's notes,
-  // which you normally see rendered, not raw — so an image inside it (and
-  // its resize handle) is visible immediately instead of hiding behind a
-  // tap on "Preview" the reader has no reason to expect. A blank note opens
-  // in Write mode, since there's nothing yet to preview.
-  setMode(existingNoteMarkdown ? "preview" : "write");
+  // An existing note opens to be read — drawn whole, no caret in it and no
+  // keyboard over half of a phone — and a press anywhere in it writes there. A
+  // blank note opens ready to type: there is nothing yet to read.
+  kit.open({ focus: !existingNoteMarkdown });
 
+  placeNoteWindow(root, anchorRect);
+  if (kit.isLoading()) placeWhenLoaded = () => placeNoteWindow(root, anchorRect);
+}
+
+function placeNoteWindow(root, anchorRect) {
   if (styleMobileMedia?.matches) return; // full-width sheet, positioned by CSS alone
 
   // Where the reader last put it wins over where the mark happens to be. That

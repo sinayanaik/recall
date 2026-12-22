@@ -28,8 +28,17 @@
 //                             smallest change that turns one into the other,
 //                             so the caret and the scroll stay where they are.
 //
-// CodeMirror keeps no history of its own: Ctrl+Z is the Notes undo (main.js),
-// the same one Source uses, so the two editors share one history.
+// Over the Notes CodeMirror keeps no history of its own: Ctrl+Z is the Notes
+// undo (main.js), the same one Source uses, so the two editors share one
+// history.
+//
+// ── ...and over a highlight's note ────────────────────────────────────────
+//
+// The note window and the cards of the Highlights pane write a note in this
+// same editor, over a text box of their own (src/notes/note-editor-kit.js), and
+// one can be open while the Notes are being edited beside it. So every open
+// editor is a session kept by its text box, and what differs is asked for in
+// openLiveEditor's options, whose defaults are the Notes'.
 
 import { liveMarkdownParser } from "./live-language.js?v=__BUILD__";
 import { createLiveDecorations } from "./live-decorations.js?v=__BUILD__";
@@ -37,8 +46,8 @@ import { liveContinueMarkup, liveIndentListItem, liveMinimalChange } from "./liv
 import { setLiveNotesEditor } from "../notes-editor.js?v=__BUILD__";
 import { pushNotesUndo } from "../notes-history.js?v=__BUILD__";
 import { followNoteLink } from "../note-links.js?v=__BUILD__";
-import { closeNoteLinkPicker, isNoteLinkPickerOpen, updateNoteLinkPicker } from "../link-picker.js?v=__BUILD__";
-import { closeSlashMenu, isSlashMenuOpen, updateSlashMenu } from "../slash-menu.js?v=__BUILD__";
+import { closeNoteLinkPicker, isNoteLinkPickerOpen, noteLinkPickerIsFor, updateNoteLinkPicker } from "../link-picker.js?v=__BUILD__";
+import { closeSlashMenu, isSlashMenuOpen, slashMenuIsFor, updateSlashMenu } from "../slash-menu.js?v=__BUILD__";
 import { enhanceRenderedMarkdown } from "../../render/enhance.js?v=__BUILD__";
 import { hydrateLocalImages } from "../../images/outbox.js?v=__BUILD__";
 import { resolveStorageImages } from "../../cloud/storage-urls.js?v=__BUILD__";
@@ -55,7 +64,7 @@ import { toolbarFormatFn } from "../../editor/toolbar-actions.js?v=__BUILD__";
 // line, a picture in a sentence, a diagram's fence — found again at the moment
 // a control is used, from where the drawing sits in the editor now, so text
 // typed above it since it was drawn moves it rather than breaking it.
-function liveDrawnSurface(drawn, view, source) {
+function liveDrawnSurface(drawn, view, source, discreteEdit) {
   const range = () => {
     if (!drawn.isConnected) return null;
     let from;
@@ -75,7 +84,7 @@ function liveDrawnSurface(drawn, view, source) {
       if (!at) return;
       const change = liveMinimalChange(source, next);
       if (!change) return;
-      pushNotesUndo("Picture");
+      discreteEdit("Picture");
       view.dispatch({ changes: { from: at.from + change.from, to: at.from + change.to, insert: change.insert } });
     },
     // The new text redraws the drawing on its own.
@@ -83,9 +92,9 @@ function liveDrawnSurface(drawn, view, source) {
   };
 }
 
-function bindLiveDrawnControls(drawn, view, source) {
+function bindLiveDrawnControls(drawn, view, source, discreteEdit) {
   if (!drawn.querySelector(".diagram-shell")) return;
-  const surface = liveDrawnSurface(drawn, view, source);
+  const surface = liveDrawnSurface(drawn, view, source, discreteEdit);
   try {
     enhanceSurfaceImageControls(surface);
     enhanceSurfaceDiagramControls(surface);
@@ -116,11 +125,11 @@ export function loadLiveCodeMirror() {
   return liveCmPromise;
 }
 
-// ── The open editor ───────────────────────────────────────────────────────
-let liveSession = null;
+// ── The open editors, by text box ─────────────────────────────────────────
+const liveSessions = new Map();
 
-export function isLiveEditorOpen() {
-  return Boolean(liveSession);
+export function isLiveEditorOpen(textarea) {
+  return liveSessions.has(textarea);
 }
 
 const LIVE_TEXTAREA_PROTO = typeof HTMLTextAreaElement === "function" ? HTMLTextAreaElement.prototype : null;
@@ -129,14 +138,42 @@ const liveStartProp = LIVE_TEXTAREA_PROTO && Object.getOwnPropertyDescriptor(LIV
 const liveEndProp = LIVE_TEXTAREA_PROTO && Object.getOwnPropertyDescriptor(LIVE_TEXTAREA_PROTO, "selectionEnd");
 const LIVE_TWIN_KEYS = ["value", "selectionStart", "selectionEnd", "setSelectionRange", "focus"];
 
-// options: { textarea, host, pos, cm }
-export function openLiveEditor({ textarea, host, pos = 0, cm }) {
-  if (liveSession) return liveSession.view;
+// options:
+//   textarea, host, cm
+//   pos            where the caret starts
+//   label          what a screen reader calls the editor
+//   placeholder    shown while there is no text
+//   focus          whether opening takes the focus (true)
+//   revealOnlyFocused  the caret's line shows its Markdown only while the
+//                  editor has the focus, so a note opened to be read reads
+//   ownHistory     Ctrl+Z is this editor's own, typing and buttons alike, and
+//                  nothing done here is a step of the Notes' undo
+//   contained      no key pressed here reaches the page behind but Ctrl+E and
+//                  Ctrl+Enter, which belong to the window around the editor
+//   onEscape()     Escape in the text, when no menu and no search bar took it
+//   beforeFollow() a [[link]] is about to open another file
+export function openLiveEditor({
+  textarea,
+  host,
+  pos = 0,
+  cm,
+  label = "Notes — Live editing",
+  placeholder = "",
+  focus = true,
+  revealOnlyFocused = false,
+  ownHistory = false,
+  contained = false,
+  onEscape = null,
+  beforeFollow = null
+}) {
+  const already = liveSessions.get(textarea);
+  if (already) return already.view;
   const { EditorView, keymap } = cm.view;
   const { EditorState, EditorSelection, Annotation, Prec } = cm.state;
   const { Language, LanguageSupport, defineLanguageFacet, syntaxTree } = cm.language;
 
   const fromTwin = Annotation.define();
+  const discreteEdit = ownHistory ? () => {} : (what) => pushNotesUndo(what);
   const session = { textarea, host, view: null, echo: false, wrapper: textarea.closest(".highlight-textarea-wrapper") };
 
   const language = new Language(defineLanguageFacet(), liveMarkdownParser(cm.markdown), [], "markdown");
@@ -194,6 +231,16 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
     { key: "Mod-i", run: format("italic"), preventDefault: true },
     { key: "Mod-u", run: format("underline"), preventDefault: true },
     { key: "Mod-k", run: format("code"), preventDefault: true }
+  ];
+
+  // An editor in a window of its own (a highlight's note).
+  const ownKeys = [
+    // The search bar first, if it is open; then the window.
+    ...(onEscape ? [{ key: "Escape", run: (view) => cm.search.closeSearchPanel(view) || (onEscape(), true) }] : []),
+    // The window's Done, which it hears for itself — not a blank line first.
+    ...(contained ? [{ key: "Mod-Enter", run: () => true }] : []),
+    // Not the history keymap's Ctrl+U: that is Underline here.
+    ...(ownHistory ? cm.commands.historyKeymap.filter((binding) => binding.key !== "Mod-u") : [])
   ];
 
   // While the [[ picker or the / menu is open, the keys that drive it go to
@@ -277,8 +324,9 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
       setTimeout(() => {
         if (view.hasFocus) return;
         if (document.activeElement?.closest?.(".slash-menu, .note-link-picker")) return;
-        closeSlashMenu();
-        closeNoteLinkPicker();
+        // Another text box's, if one opened since: not this editor's to close.
+        if (slashMenuIsFor(textarea)) closeSlashMenu();
+        if (noteLinkPickerIsFor(textarea)) closeNoteLinkPicker();
       }, 150);
       return false;
     }
@@ -301,21 +349,25 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
     } else {
       // A caret moved by the arrows or a press: the popups' keyup and click
       // listeners are on the twin, which saw neither.
-      updateNoteLinkPicker();
-      updateSlashMenu();
+      updateNoteLinkPicker(textarea);
+      updateSlashMenu(textarea);
     }
   });
 
   const decorations = createLiveDecorations(cm, {
-    discreteEdit: (label) => pushNotesUndo(label),
-    followNoteLink: (anchor) => followNoteLink(anchor),
+    discreteEdit,
+    revealOnlyFocused,
+    followNoteLink: (anchor) => {
+      beforeFollow?.();
+      followNoteLink(anchor);
+    },
     enhance: async (container) => {
       await enhanceRenderedMarkdown(container, [container]);
       await hydrateLocalImages([container]);
       await resolveStorageImages([container]);
       await markBrokenImages([container]);
     },
-    controls: (drawn, view, source) => bindLiveDrawnControls(drawn, view, source)
+    controls: (drawn, view, source) => bindLiveDrawnControls(drawn, view, source, discreteEdit)
   });
 
   const doc = liveValueProp.get.call(textarea);
@@ -327,15 +379,17 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
       new LanguageSupport(language),
       EditorView.lineWrapping,
       EditorView.contentAttributes.of({
-        "aria-label": "Notes — Live editing",
+        "aria-label": label,
         spellcheck: "true",
         autocapitalize: "sentences",
         autocorrect: "on"
       }),
       EditorView.editorAttributes.of({ class: "notes-live-editor" }),
+      ...(placeholder ? [cm.view.placeholder(placeholder)] : []),
+      ...(ownHistory ? [cm.commands.history()] : []),
       cm.search.search({ top: true }),
       Prec.highest(popupKeys),
-      Prec.high(keymap.of(liveKeys)),
+      Prec.high(keymap.of([...liveKeys, ...ownKeys])),
       keymap.of([...cm.search.searchKeymap, ...cm.commands.defaultKeymap]),
       keyHandlers,
       decorations,
@@ -348,12 +402,29 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
   session.view = view;
   session.redrawEffect = decorations.redrawEffect;
 
+  // On the host, so it covers the search bar as well as the text, and hears a
+  // key the keymap has already used: Ctrl+Backspace here is a word of the note,
+  // not the Block picked up on the page behind.
+  if (contained) {
+    const contain = (event) => {
+      const chord = event.ctrlKey || event.metaKey;
+      if (chord && (event.key === "Enter" || event.key === "e" || event.key === "E")) return;
+      event.stopPropagation();
+    };
+    host.addEventListener("keydown", contain);
+    session.release = () => host.removeEventListener("keydown", contain);
+  }
+
   // The twin → Live editing.
   const pushValue = () => {
     if (session.echo || !session.view) return;
     const change = liveMinimalChange(view.state.doc.toString(), liveValueProp.get.call(textarea));
     if (!change) return;
-    view.dispatch({ changes: change, annotations: fromTwin.of(true) });
+    // A button's or a menu's edit, whole: one step of an editor's own undo,
+    // not run together with the typing either side of it.
+    const annotations = [fromTwin.of(true)];
+    if (ownHistory) annotations.push(cm.commands.isolateHistory.of("full"));
+    view.dispatch({ changes: change, annotations });
     // The twin's own caret went to the end on that write; give it the
     // editor's, until the writer sets one.
     const main = view.state.selection.main;
@@ -402,8 +473,10 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
   session.wrapper?.classList.add("is-live-twin");
   LIVE_TEXTAREA_PROTO.setSelectionRange.call(textarea, anchor, anchor);
 
-  setLiveNotesEditor({
+  setLiveNotesEditor(textarea, {
     view,
+    undo: ownHistory ? () => cm.commands.undo(view) : null,
+    redo: ownHistory ? () => cm.commands.redo(view) : null,
     surface: host,
     focus: () => view.focus(),
     readingOffset: (gap) => {
@@ -434,9 +507,9 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
       return rect ? { left: rect.left, top: rect.top, bottom: rect.bottom } : null;
     }
   });
-  liveSession = session;
+  liveSessions.set(textarea, session);
   view.dispatch({ effects: EditorView.scrollIntoView(anchor, { y: "center" }) });
-  view.focus();
+  if (focus) view.focus();
   return view;
 }
 
@@ -444,22 +517,23 @@ export function openLiveEditor({ textarea, host, pos = 0, cm }) {
 // or deleted (src/notes/callout-store.js), so a `[!recipe]` already on screen
 // takes its new logo and colour.
 export function refreshLiveDecorations() {
-  const session = liveSession;
-  if (!session?.view || !session.redrawEffect) return;
-  session.view.dispatch({ effects: session.redrawEffect.of(null) });
+  for (const session of liveSessions.values()) {
+    if (session.view && session.redrawEffect) session.view.dispatch({ effects: session.redrawEffect.of(null) });
+  }
 }
 
 // Back to the twin alone: the overrides come off, so the text box is an
 // ordinary text box again, holding the same text and selection.
-export function closeLiveEditor() {
-  const session = liveSession;
+export function closeLiveEditor(textarea) {
+  const session = liveSessions.get(textarea);
   if (!session) return null;
-  liveSession = null;
-  setLiveNotesEditor(null);
-  const { textarea, view, host } = session;
+  liveSessions.delete(textarea);
+  setLiveNotesEditor(textarea, null);
+  const { view, host } = session;
   const main = view.state.selection.main;
   for (const key of LIVE_TWIN_KEYS) delete textarea[key];
   session.view = null;
+  session.release?.();
   view.destroy();
   host.hidden = true;
   host.textContent = "";

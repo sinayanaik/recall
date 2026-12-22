@@ -26,6 +26,18 @@
 // undo ring, the two modes, the preview render and the image/diagram grips —
 // and the registration that makes the floating selection pill work over them.
 //
+// ── Two shapes of it ──────────────────────────────────────────────────────
+//
+// `live: true` — a highlight's note, in both its homes — is the Notes' own
+// editor: Live editing (src/notes/live/), the / menu and the [[ picker, and the
+// Live | Source switch with the reader's one remembered choice. There is no
+// Write/Preview pair, because Live editing is both at once. As over the Notes,
+// the text box stays underneath as the model, so everything that reads
+// `kit.textarea` or writes through `setValue` is the same either way.
+//
+// Without it — a Block on a page, the Make a card answer — it is the text box
+// with a Preview beside it, as it always was.
+//
 // ── The pill ──────────────────────────────────────────────────────────────
 //
 // Neither surface raised it before. A note about a highlight is a markdown
@@ -42,6 +54,10 @@ import { createToolbarHtml } from "../editor/toolbars.js?v=__BUILD__";
 import { clearRenderTarget, registerRenderTarget } from "../format/render-toolbar.js?v=__BUILD__";
 import { enhanceSurfaceDiagramControls, enhanceSurfaceImageControls } from "../images/surface-controls.js?v=__BUILD__";
 import { renderMarkdown } from "../render/block-cache.js?v=__BUILD__";
+import { createLiveSwitch } from "./live/live-switch.js?v=__BUILD__";
+import { closeNoteLinkPicker, installNoteLinkPicker, noteLinkPickerIsFor } from "./link-picker.js?v=__BUILD__";
+import { liveNotesEditor } from "./notes-editor.js?v=__BUILD__";
+import { forgetSlashMenu, installSlashMenu } from "./slash-menu.js?v=__BUILD__";
 import { NOTE_EDITOR_TARGET, hideNotesSelectionButton, scheduleNotesSelectionCheck, setNoteEditorSelectionTarget } from "./selection.js?v=__BUILD__";
 
 // How many steps back a note's own undo goes. A note is a sentence or two, not
@@ -52,6 +68,22 @@ export const NOTE_UNDO_DEPTH = 20;
 export const NOTE_EDITOR_PLACEHOLDER =
   "Write a note about this highlight… (Markdown supported — images, lists, bold, etc.)";
 
+// What an editor here opens over itself on document.body: the two caret popups,
+// the forms the / menu opens, the prompts behind "Create a new note", the
+// picture dialogs and the drawing sheet. The focus being in one of them is not
+// the reader leaving the note, and Escape in one is not Escape in the note.
+const NOTE_EDITOR_OVERLAYS =
+  ".note-link-picker, .confirm-modal, .category-choice-modal, .diagram-modal, .ink-sheet";
+
+export function noteEditorOverlayOpen() {
+  return [...document.querySelectorAll(NOTE_EDITOR_OVERLAYS)].some((node) => !node.hidden && node.getClientRects().length > 0);
+}
+
+// Not offered in the / menu of a note about a highlight: a cloze written there
+// would be listed and studied as one of the Notes' own. The pill leaves it out
+// for the same reason (src/notes/selection.js).
+const NOTE_SLASH_EXCLUDE = ["cloze"];
+
 // ── One kit ────────────────────────────────────────────────────────────────
 //
 // Returns the nodes for the caller to arrange, plus the verbs that act on them.
@@ -61,7 +93,12 @@ export const NOTE_EDITOR_PLACEHOLDER =
 export function createNoteEditorKit({
   placeholder = NOTE_EDITOR_PLACEHOLDER,
   onInput = () => {},
-  onModeChange = () => {}
+  // "write" / "preview", or in a live kit "live" / "source".
+  onModeChange = () => {},
+  live = false,
+  // Live kits only. Escape in the text, and a [[link]] about to be followed.
+  onEscape = null,
+  onFollowLink = null
 } = {}) {
   // ── Write / Preview ──────────────────────────────────────────────────────
   const modes = document.createElement("div");
@@ -114,7 +151,17 @@ export function createNoteEditorKit({
 
   const root = document.createElement("div");
   root.className = "note-editor-kit";
-  root.append(modes, toolbarWrap, textarea, rendered);
+  const liveHost = document.createElement("div");
+  if (live) {
+    liveHost.className = "notes-live note-live";
+    liveHost.hidden = true;
+    root.classList.add("is-live-kit");
+    // Where the focus waits while a note is open to be read — see `open`.
+    root.tabIndex = -1;
+    root.append(toolbarWrap, textarea, liveHost);
+  } else {
+    root.append(modes, toolbarWrap, textarea, rendered);
+  }
 
   // enableSyntaxHighlighting reparents `textarea` into its own wrapper/backdrop
   // in place, so it has to run AFTER the textarea has a real parent. It always
@@ -139,7 +186,10 @@ export function createNoteEditorKit({
   // memory spent on steps nobody takes.
   const undoRing = [];
   const redoRing = [];
+  // Live editing has a history of its own, typing and buttons alike.
+  const ownLive = () => (live ? liveNotesEditor(textarea) : null);
   const pushUndoSnapshot = () => {
+    if (ownLive()) return;
     const snapshot = { value: textarea.value, start: textarea.selectionStart, end: textarea.selectionEnd };
     // An unchanged value is not a step. Two buttons pressed in a row with
     // nothing in between would otherwise cost two presses of Ctrl+Z to get past.
@@ -168,7 +218,9 @@ export function createNoteEditorKit({
   // handler: the handler serves five surfaces and only this one keeps its own
   // history.
   toolbarWrap.addEventListener("pointerdown", (event) => {
-    if (event.target.closest("button")) pushUndoSnapshot();
+    if (!event.target.closest("button")) return;
+    placeCaretForEditing();
+    pushUndoSnapshot();
   }, true);
 
   // Toolbar dropdowns (font/colour/highlight) are not covered by the global
@@ -235,7 +287,67 @@ export function createNoteEditorKit({
     if (write) textarea.focus();
     else rendered.focus();
   };
-  const currentMode = () => (writeBtn.classList.contains("is-active") ? "write" : "preview");
+  const currentMode = () => (live || writeBtn.classList.contains("is-active") ? "write" : "preview");
+
+  // ── Live editing ─────────────────────────────────────────────────────────
+  let isOpen = false;
+  // Whether the caret has been put anywhere since the note was opened.
+  let caretPlaced = false;
+
+  const liveSwitch = live ? createLiveSwitch({
+    textarea: () => textarea,
+    host: () => liveHost,
+    toolbar: () => toolbar,
+    isOpen: () => isOpen && root.isConnected,
+    options: () => ({
+      label: "Note — Live editing",
+      placeholder,
+      revealOnlyFocused: true,
+      ownHistory: true,
+      contained: true,
+      onEscape,
+      beforeFollow: onFollowLink
+    }),
+    onKindChange: (kind) => onModeChange(kind)
+  }) : null;
+
+  // A note opened to be read has its caret nowhere in particular, and a button
+  // pressed then means "at the end", not "before the first word".
+  function placeCaretForEditing() {
+    if (!live || caretPlaced) return;
+    caretPlaced = true;
+    textarea.setSelectionRange(textarea.value.length, textarea.value.length);
+  }
+
+  // Open whichever editor the reader last chose.
+  //
+  // focus: false is a note opened to be READ: Live editing draws all of it, no
+  // line shows its Markdown, and no phone raises its keyboard, until it is
+  // pressed. The focus waits on the kit, so that Ctrl+E and Enter work.
+  const open = ({ caret = 0, focus = true } = {}) => {
+    isOpen = true;
+    caretPlaced = focus;
+    textarea.hidden = false;
+    try { textarea.setSelectionRange(caret, caret); } catch { /* detached */ }
+    if (focus) textarea.focus();
+    liveSwitch.openPreferred(caret, { focus });
+    if (!focus) root.focus({ preventScroll: true });
+  };
+
+  if (live) {
+    root.addEventListener("focusin", (event) => {
+      if (event.target === textarea || liveHost.contains(event.target)) caretPlaced = true;
+    });
+    root.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.target !== root || event.ctrlKey || event.metaKey) return;
+      event.preventDefault();
+      placeCaretForEditing();
+      textarea.focus();
+    });
+    // Picker first: it decides before the / menu does (see both wirings).
+    installNoteLinkPicker(textarea, { beforeEdit: () => pushUndoSnapshot() });
+    installSlashMenu(textarea, { beforeEdit: () => pushUndoSnapshot(), exclude: NOTE_SLASH_EXCLUDE });
+  }
 
   writeBtn.addEventListener("click", () => setMode("write"));
   previewBtn.addEventListener("click", () => setMode("preview"));
@@ -260,8 +372,8 @@ export function createNoteEditorKit({
 
   installMarkdownKeys(textarea, {
     scope: root,
-    undo: () => restore(undoRing, redoRing),
-    redo: () => restore(redoRing, undoRing),
+    undo: () => (ownLive() ? ownLive().undo?.() : restore(undoRing, redoRing)),
+    redo: () => (ownLive() ? ownLive().redo?.() : restore(redoRing, undoRing)),
     beforeFormat: pushUndoSnapshot
   });
 
@@ -297,7 +409,16 @@ export function createNoteEditorKit({
   const detach = () => {
     clearRenderTarget(NOTE_EDITOR_TARGET);
     setNoteEditorSelectionTarget(null);
+    if (!live) return;
+    isOpen = false;
+    liveSwitch.close();
+    if (noteLinkPickerIsFor(textarea)) closeNoteLinkPicker();
+    forgetSlashMenu(textarea);
   };
+
+  // Whether the focus being on `node` is still the reader in this editor.
+  // A form that is up without having taken the focus counts too.
+  const ownsFocus = (node) => Boolean(node && (root.contains(node) || node.closest?.(NOTE_EDITOR_OVERLAYS))) || noteEditorOverlayOpen();
 
   return {
     root,
@@ -316,7 +437,13 @@ export function createNoteEditorKit({
     // Bound by the caller and not here: the popup's Ctrl+E has to work with the
     // focus anywhere in its window, including on the header and the footer,
     // which are not inside this kit.
-    toggleMode: () => setMode(currentMode() === "write" ? "preview" : "write"),
+    toggleMode: () => (live ? liveSwitch.toggle() : setMode(currentMode() === "write" ? "preview" : "write")),
+    // Live kits only.
+    open,
+    isLive: () => Boolean(ownLive()),
+    // Live editing was asked for and has not arrived yet.
+    isLoading: () => Boolean(live && liveSwitch.isPending()),
+    ownsFocus,
     renderPreview,
     setValue,
     pushUndoSnapshot,

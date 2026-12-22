@@ -672,9 +672,9 @@ export const styleControlGroups = [
     title: "Note window",
     scope: "noteEditor",
     fields: [
-      pxField("noteEdTextSize", "Preview text size", "The note as it reads, in the window.", { auto: "0.88rem" }),
-      lineField("noteEdLineHeight", "Preview line spacing", "Line spacing of the preview.", { auto: "1.4" }),
-      pxField("noteEdRawFontSize", "Editor text size", "Markdown while writing the note."),
+      pxField("noteEdTextSize", "Live text size", "The note in Live editing, in the window.", { auto: "0.95rem" }),
+      lineField("noteEdLineHeight", "Live line spacing", "Line spacing in Live editing.", { auto: "1.45" }),
+      pxField("noteEdRawFontSize", "Source text size", "The note's Markdown, in Source."),
       { key: "noteEdWidth", label: "Width", type: "text", unit: "px", probe: "width", auto: "min(460px, 100vw - 24px)", hint: "How wide the window opens. Dragging its corner still sizes it; on a phone it is a sheet across the screen." },
       spacingField("noteEdPadding", "Padding", "Inside spacing of the window.", { auto: "12px", spacing: false }),
       radiusField("noteEdRadius", "Corners", "Roundness of the window.", { auto: "14px" })

@@ -353,6 +353,15 @@ The Notes are edited in one of two editors, and read in a third view:
 | **Custom callout** / **your own callouts** | A callout the reader made — a name, a **logo** (one emoji or symbol) and a colour — from **New callout…** in the `/` menu, then a row of its Callouts like the built-in ones; the ✎ on its row changes or deletes it. Written `> [!recipe]`; where it is not known it is drawn as a note | `src/render/callout-types.js` (`setCustomCalloutTypes`, `mergeCalloutTypes`), `src/notes/callout-store.js` (`recall:callout-types-v1`), `src/notes/callout-editor.js` (`#calloutEditorModal`), `src/cloud/callout-sync.js` (table `app_callout_types`) |
 | **Callout shape** | The Canvas's speech-bubble outline, "Callout" in the Shapes menu — not a Callout | shape type `callout`; `src/render/annot-shapes.js`, `src/documents/pdf-shapes.js` |
 
+A **highlight's note** is written in the same two editors, with the same `/`
+menu and `[[` picker, in both its homes: the **note window**
+(`src/notes/highlight-note-editor.js`) and a card of the Highlights pane
+(`src/panels/highlights-editor.js`). Both build `src/notes/note-editor-kit.js`
+with `live: true`; the Live | Source switch and its remembered choice are
+`createLiveSwitch` in `src/notes/live/live-switch.js`, shared with the Notes.
+There is no Write or Preview there. A Block's Full editor and the Make a card
+answer still have the text box with a Preview.
+
 Say "Live editing" and "Source", not "WYSIWYG", "rich text", "raw mode" or
 "preview" — the text box is still the model under both (`isNotesEditing()` is
 true in either), and the Markdown is never converted. Which one ✎ opens is

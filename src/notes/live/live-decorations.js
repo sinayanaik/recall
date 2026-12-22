@@ -97,6 +97,7 @@ export function clearLiveBlockCache() {
 // hooks: {
 //   discreteEdit(label)     before an edit made by a click (a to-do's box)
 //   followNoteLink(anchor)  a [[link]] was clicked
+//   revealOnlyFocused       the Markdown shows only while the editor has the focus
 //   enhance(container)      → Promise; the reading view's passes over a drawn block
 // }
 export function createLiveDecorations(cm, hooks) {
@@ -119,7 +120,6 @@ export function createLiveDecorations(cm, hooks) {
   // shown is decided by the selection from just before the press; when it
   // comes up, by the one the press made. A plain click looks the same.
   const livePress = StateEffect.define();
-  const pressChanged = (tr) => tr.effects.some((effect) => effect.is(livePress));
   const pressField = StateField.define({
     create: () => null,
     update(held, tr) {
@@ -128,15 +128,34 @@ export function createLiveDecorations(cm, hooks) {
       return held;
     }
   });
+  // Whether the editor has the focus — asked only by one that shows no
+  // Markdown without it (a highlight's note, opened to be read as often as to
+  // be written). Kept in the state because block widgets are decided there.
+  const focusChange = StateEffect.define();
+  const focusField = StateField.define({
+    create: () => false,
+    update(focused, tr) {
+      for (const effect of tr.effects) if (effect.is(focusChange)) focused = effect.value;
+      return focused;
+    }
+  });
+  const focusWatch = hooks.revealOnlyFocused
+    ? [focusField, EditorView.focusChangeEffect.of((_state, focused) => focusChange.of(focused))]
+    : [];
+  // What the caret is in, as far as showing Markdown goes: nothing, in an
+  // editor that is waiting to be pressed.
+  const ownRanges = (state) => (state.field(focusField, false) === false ? [] : state.selection.ranges);
   // The selection what is shown follows: the one from before the press while
   // the mouse is held, the real one otherwise.
-  const revealRanges = (state) => state.field(pressField, false) || state.selection.ranges;
+  const revealRanges = (state) => state.field(pressField, false) || ownRanges(state);
+  // Something other than the text or the selection decided what is shown.
+  const revealChanged = (tr) => tr.effects.some((effect) => effect.is(livePress) || effect.is(focusChange));
 
   const pressHandlers = EditorView.domEventHandlers({
     mousedown(event, view) {
       if (event.button !== 0 || event.altKey) return false;
       if (!view.state.field(pressField, false)) {
-        view.dispatch({ effects: livePress.of(view.state.selection.ranges) });
+        view.dispatch({ effects: livePress.of(ownRanges(view.state)) });
       }
       const win = view.dom.ownerDocument.defaultView || window;
       const release = () => {
@@ -588,7 +607,7 @@ export function createLiveDecorations(cm, hooks) {
       const selectionShows = update.selectionSet && !update.state.field(pressField, false);
       if (update.docChanged || update.viewportChanged || selectionShows
           || syntaxTree(update.state) !== syntaxTree(update.startState)
-          || update.transactions.some((tr) => wantsRedraw(tr) || pressChanged(tr))) {
+          || update.transactions.some((tr) => wantsRedraw(tr) || revealChanged(tr))) {
         this.decorations = buildInline(update.view);
       }
     }
@@ -609,7 +628,7 @@ export function createLiveDecorations(cm, hooks) {
     update(value, tr) {
       const selectionShows = tr.selection && !tr.state.field(pressField, false);
       if (tr.docChanged || selectionShows || syntaxTree(tr.state) !== syntaxTree(tr.startState)
-          || wantsRedraw(tr) || pressChanged(tr)) return buildBlocks(tr.state);
+          || wantsRedraw(tr) || revealChanged(tr)) return buildBlocks(tr.state);
       return value;
     },
     provide: (field) => EditorView.decorations.from(field)
@@ -630,7 +649,7 @@ export function createLiveDecorations(cm, hooks) {
     }
   });
 
-  const extensions = [pressField, headingField, pressHandlers, resizeWatch, inlinePlugin, blockField, linkClicks];
+  const extensions = [pressField, ...focusWatch, headingField, pressHandlers, resizeWatch, inlinePlugin, blockField, linkClicks];
   extensions.redrawEffect = redraw;
   return extensions;
 }

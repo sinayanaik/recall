@@ -205,6 +205,14 @@
   min-height: 160px;
 }
 
+/* Live editing (styles/b2-notes-live.css), which takes the same room and
+   scrolls inside it. */
+.highlight-note-editor .note-live {
+  min-height: 160px;
+  --note-live-size: var(--note-ed-text-size, 0.95rem);
+  --note-live-line: var(--note-ed-line-height, 1.45);
+}
+
 .note-editor-rendered {
   border: 1px solid var(--line);
   border-radius: 8px;

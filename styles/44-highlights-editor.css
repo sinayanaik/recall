@@ -416,7 +416,7 @@
 
 /* ── The editor, in the flow of the entry ──────────────────────────────────
    This was a lone <textarea> and is now the same kit the note popup builds
-   (src/notes/note-editor-kit.js): Write/Preview, the full formatting strip, the
+   (src/notes/note-editor-kit.js): Live editing and Source, the formatting strip, the
    syntax-highlight mirror, an undo ring, the image grips, and a floating
    selection pill over all of it. The rules the kit brings with it live in
    styles/27-highlight-notes.css; what is here is only what differs about being
@@ -440,12 +440,23 @@
   min-height: 96px;
 }
 
-/* The preview grows to its content here. In the popup it is the part that
+/* Live editing grows to its content here. In the popup it is the part that
    stretches and scrolls; a note in a list that scrolled inside its own box
    would be a second scroller inside a scroller. */
-.hl-note-editor .note-editor-rendered {
-  max-height: none;
-  overflow: visible;
+.hl-note-editor .notes-live.note-live {
+  --note-live-size: var(--hl-note-font-size, var(--notes-font-size));
+  --note-live-line: var(--notes-line-height);
+  /* The entry's own editor box is already drawn round it. */
+  border: 0;
+}
+
+.hl-note-editor .note-live .cm-editor {
+  height: auto;
+  min-height: 96px;
+}
+
+.hl-note-editor .note-live .cm-scroller {
+  overflow-y: visible;
 }
 
 /* ── Images, in a list rather than in the reading column ───────────────────
