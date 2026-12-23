@@ -268,7 +268,8 @@ export function loadDeckSnapshot(payload, titleHint = "", append = false, { keep
     // file. A deck whose only document is a notebook it wrote itself opens on
     // Write, by exactly the same argument — its pages are the deck. (A deck
     // still carrying its notebook in the old `pdf` slot counts as one; it is
-    // moved the moment that tab paints.) Every other deck opens on Notes.
+    // moved the moment that tab paints.) A deck of cards with nothing in its
+    // Notes opens on Cards; every other deck opens on Notes.
     // ── Which surface the reader ends up on ────────────────────────────────
     //
     // Not moved at all on a keepPlace refresh: the sync rewrote the deck under
@@ -295,8 +296,9 @@ export function loadDeckSnapshot(payload, titleHint = "", append = false, { keep
     // purpose over the previous deck — gives way to it. Not on a keepPlace
     // refresh: that is a sync rewriting the deck underneath, not a choice.
     if (!keepPlace) hideHome();
-    if (!keepPlace) setViewMode(documentTabForOpenDeck(state.meta, deckTabKey(state.deckId, deckKey)));
-    else if (documentWasShown && !hasDocSlot(activeDocSlot(), state.meta)) setViewMode(documentTabForOpenDeck(state.meta, deckTabKey(state.deckId, deckKey)));
+    const openOn = () => documentTabForOpenDeck(state.meta, deckTabKey(state.deckId, deckKey), { cardCount: state.masterCards.length, notes: state.notes });
+    if (!keepPlace) setViewMode(openOn());
+    else if (documentWasShown && !hasDocSlot(activeDocSlot(), state.meta)) setViewMode(openOn());
     // keepDocument, and this is the whole of "the pages blank and blink every
     // few minutes while I read". Painting the document surface from here asks
     // openDocumentView whether the paper is already open, and it answers by

@@ -1,4 +1,4 @@
-/* The phone selection bar: one compact row beside the selection
+/* The phone selection bar: one row of thumb-sized buttons beside the selection
  * Added after the 13-way split of styles.css, in a file of its own so that
  * split stays byte-for-byte verifiable — see POST_SPLIT in tools/split-css.mjs.
  *
@@ -9,17 +9,26 @@
  * rows of 36px chips — fourteen controls, over whatever the reader was about to
  * read next. It is now `.is-touch-bar`: placed by placeTouchSelectionBar
  * (src/notes/selection.js) just above the selection (or just below it when
- * there is no room above), and ONE row of the five things a reader actually
- * does to a passage:
+ * there is no room above), and ONE row of the things a reader actually does to
+ * a passage:
  *
- *     [■▾ highlight + colour]  [✎ highlight + note]  [+ card]  [copy]  [⋯]
+ *     [■ highlight] [▾ colour] [✎ highlight + note] [+ card] [copy] [⋯]
  *
- * ⋯ opens the second row, which holds everything else — cloze, pin, move into
- * its own note, bulletify, quote, Aa, share, search, delete, done. Every button
- * is the SAME element it always was, still inside its .sel-group in index.html;
- * the groups are `display: contents` here so their buttons can be ordered into
- * the two rows individually. No handler moved, and the desktop pill (which
- * never carries .is-touch-bar) is untouched by anything in this file.
+ * ⋯ opens two more rows, which hold everything else — cloze, pin, to the
+ * Canvas, make a PDF, move into its own note, bulletify, quote, Aa, share,
+ * search, delete, done. Every button is the SAME element it always was, still
+ * inside its .sel-group in index.html; the groups are `display: contents` here
+ * so their buttons can be ordered into the rows individually. No handler moved,
+ * and the desktop pill (which never carries .is-touch-bar) is untouched by
+ * anything in this file.
+ *
+ * ── 44px, and six across ────────────────────────────────────────────────────
+ * Every button and every colour is 44 × 44px, the size a thumb hits without
+ * looking. They were 34px, with a 16px ▾ between two of them and 22px colours.
+ * Six of them, five 2px gaps and the bar's own edge come to 282px, which fits
+ * the narrowest phone the app supports (320px) — so the bar is that wide on
+ * every phone and its rows always break in the same place. Held sideways, the
+ * rows behind ⋯ become one longer one (--bar-across, set by touchBarSizes).
  *
  * Everything is scoped to .is-touch-bar, and the older phone rules in
  * 16-mobile-reading.css, 31-touch-selection.css, 32-touch-select.css and
@@ -28,10 +37,13 @@
  */
 
 .selection-float.is-touch-bar {
+  --bar-cell: 44px;
+  --bar-width: calc(var(--bar-across, 6) * 46px + 6px);
   bottom: auto;
   translate: none;
+  box-sizing: border-box;
   width: max-content;
-  max-width: calc(100vw - 16px);
+  max-width: min(var(--bar-width), calc(100vw - 16px));
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -39,12 +51,19 @@
   gap: 2px;
   padding: 3px;
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
-  border-radius: 14px;
+  border-radius: 16px;
   background: var(--panel);
   box-shadow: 0 6px 22px rgba(0, 0, 0, 0.32);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   transition: opacity 110ms ease;
+}
+
+/* Above the selection, ⋯ opens its rows UPWARD: the first row stays under the
+   thumb that pressed it, next to the words, and the rest stack over it.
+   placeTouchSelectionBar sets this and moves the bar's top to match. */
+.selection-float.is-touch-bar.opens-up {
+  flex-wrap: wrap-reverse;
 }
 
 /* Stepping aside while the view scrolls (suspendSelectionBarForScroll), and
@@ -58,32 +77,39 @@
   transition: none;
 }
 
-/* The groups stop being boxes, so their buttons can be ordered into the two
-   rows one by one. (0,3,0) — above the "hide an empty group" rule in
+/* The groups stop being boxes, so their buttons can be ordered into the rows
+   one by one — and so do the two wrappers that hold a button and its menu, ▾'s
+   and Aa's. (0,3,0) — above the "hide an empty group" rule in
    22-selection-bar.css, which has nothing to do on a box that is not drawn. */
 .selection-float.is-touch-bar .sel-group,
-.selection-float.is-touch-bar .selection-float-format {
+.selection-float.is-touch-bar .selection-float-format,
+.selection-float.is-touch-bar .selection-float-highlight,
+.selection-float.is-touch-bar .render-split {
   display: contents;
 }
 
 /* ── The buttons: flat, quiet, one size ───────────────────────────────────
-   No per-button fills and no borders: on a bar this small, fourteen tinted
+   No per-button fills and no borders: on a bar this small, a dozen tinted
    chips read as a keyboard. The swatch is the one spot of colour, and it is
-   the colour the highlight will be. 34px is still comfortably above the
-   ~28px a thumb needs. */
+   the colour the highlight will be. */
 .selection-float.is-touch-bar .selection-float-btn,
 .selection-float.is-touch-bar .render-btn {
-  width: 34px;
-  min-width: 34px;
-  height: 34px;
+  flex: 0 0 auto;
+  width: var(--bar-cell);
+  min-width: var(--bar-cell);
+  height: var(--bar-cell);
   padding: 0;
   border: 0;
-  border-radius: 10px;
+  border-radius: 12px;
   background: transparent;
   color: var(--text);
-  font-size: 1rem;
+  font-size: 1.4rem;
   font-weight: 700;
   box-shadow: none;
+}
+
+.selection-float.is-touch-bar :is(.render-font-toggle, .render-text-style-menu .render-btn) {
+  font-size: 1.1rem;
 }
 
 .selection-float.is-touch-bar .selection-float-btn:active,
@@ -93,26 +119,23 @@
 
 .selection-float.is-touch-bar .selection-float-btn > .cz-ico,
 .selection-float.is-touch-bar .render-btn > .cz-ico {
-  width: 18px;
-  height: 18px;
-}
-
-.selection-float.is-touch-bar .selection-float-highlight {
-  gap: 0;
+  width: 22px;
+  height: 22px;
 }
 
 .selection-float.is-touch-bar .pill-swatch {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
 }
 
-/* The ▾ belongs to the swatch — narrow, and quieter than a peer. */
+.selection-float.is-touch-bar .pill-swatch.is-glyph {
+  font-size: 1.05rem;
+}
+
+/* The ▾ belongs to the swatch — as easy to hit as a peer, but quieter. */
 .selection-float.is-touch-bar .selection-float-btn.is-highlight-menu {
-  width: 16px;
-  min-width: 16px;
   color: var(--muted);
-  font-size: 0.7rem;
 }
 
 .selection-float.is-touch-bar .selection-float-btn.is-erase {
@@ -123,21 +146,35 @@
   color: var(--muted);
 }
 
-.selection-float.is-touch-bar .selection-float-btn.is-more[aria-expanded="true"] {
+.selection-float.is-touch-bar .selection-float-btn[aria-expanded="true"],
+.selection-float.is-touch-bar .render-font-toggle[aria-expanded="true"] {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
   color: var(--accent);
 }
 
 /* ── Row one ──────────────────────────────────────────────────────────── */
-.selection-float.is-touch-bar .selection-float-highlight { order: 1; }
-.selection-float.is-touch-bar #highlightAnnotateSelectionBtn { order: 2; }
-.selection-float.is-touch-bar #makeCardFromSelectionBtn { order: 3; }
-.selection-float.is-touch-bar #copySelectionBtn { order: 4; }
-.selection-float.is-touch-bar #selectionMoreBtn { order: 5; }
+.selection-float.is-touch-bar #highlightSelectionBtn { order: 1; }
+.selection-float.is-touch-bar #highlightSelectionMenuBtn { order: 2; }
+.selection-float.is-touch-bar #highlightAnnotateSelectionBtn { order: 3; }
+.selection-float.is-touch-bar #makeCardFromSelectionBtn { order: 4; }
+.selection-float.is-touch-bar #copySelectionBtn { order: 5; }
+.selection-float.is-touch-bar #selectionMoreBtn { order: 6; }
 
-/* ── Row two, behind ⋯ ────────────────────────────────────────────────────
+/* The bar grows to either side of row one when what is behind ⋯ is wider
+   (placeTouchSelectionBar); this holds row one where it was. */
+.selection-float.is-touch-bar.is-expanded #highlightSelectionBtn {
+  margin-left: var(--row-one-shift, 0px);
+}
+
+/* ── The rest, behind ⋯ ───────────────────────────────────────────────────
    A zero-height, full-width flex item is the line break: everything ordered
-   after it starts a row of its own, however much room row one had left. */
+   after it starts a row of its own, even where row one is a button short (the
+   Notes editor has no Highlight + note).
+
+   A button added to the bar needs an order here AND a place in the list below
+   it. One with neither gets order 0 and lands in FRONT of Highlight, which is
+   what happened to the Canvas and PDF buttons. tools/touch-selection-check.mjs
+   fails on it now. */
 .selection-float.is-touch-bar.is-expanded::after {
   content: "";
   order: 10;
@@ -147,18 +184,22 @@
 
 .selection-float.is-touch-bar #makeClozeFromSelectionBtn { order: 21; }
 .selection-float.is-touch-bar #pinQuickNoteFromSelectionBtn { order: 22; }
-.selection-float.is-touch-bar #extractNoteFromSelectionBtn { order: 23; }
-.selection-float.is-touch-bar .render-bulletify { order: 24; }
-.selection-float.is-touch-bar .render-blockquote { order: 25; }
-.selection-float.is-touch-bar .render-split[data-render-split="font"] { order: 26; }
-.selection-float.is-touch-bar #shareSelectionBtn { order: 27; }
-.selection-float.is-touch-bar #searchSelectionBtn { order: 28; }
-.selection-float.is-touch-bar #eraseNotesSelectionBtn { order: 29; }
-.selection-float.is-touch-bar #dismissSelectionBtn { order: 30; }
+.selection-float.is-touch-bar #canvasFromSelectionBtn { order: 23; }
+.selection-float.is-touch-bar #pdfFromSelectionBtn { order: 24; }
+.selection-float.is-touch-bar #extractNoteFromSelectionBtn { order: 25; }
+.selection-float.is-touch-bar .render-bulletify { order: 26; }
+.selection-float.is-touch-bar .render-blockquote { order: 27; }
+.selection-float.is-touch-bar .render-font-toggle { order: 28; }
+.selection-float.is-touch-bar #shareSelectionBtn { order: 29; }
+.selection-float.is-touch-bar #searchSelectionBtn { order: 30; }
+.selection-float.is-touch-bar #eraseNotesSelectionBtn { order: 31; }
+.selection-float.is-touch-bar #dismissSelectionBtn { order: 32; }
 
 .selection-float.is-touch-bar:not(.is-expanded) :is(
   #makeClozeFromSelectionBtn,
   #pinQuickNoteFromSelectionBtn,
+  #canvasFromSelectionBtn,
+  #pdfFromSelectionBtn,
   #extractNoteFromSelectionBtn,
   .render-bulletify,
   .render-blockquote,
@@ -172,7 +213,7 @@
 }
 
 /* "Done" is hidden off the pinned bar by 48-reading-chrome.css at (0,4,0); on
-   the expanded touch bar it is the last thing in row two. */
+   the expanded touch bar it is the last thing in the last row. */
 .selection-float.is-touch-bar.is-expanded .sel-group[data-sel-group="dismiss"] {
   display: contents;
 }
@@ -183,16 +224,13 @@
 }
 
 /* ── The menus hanging off it ─────────────────────────────────────────────
-   Anchored to the BAR rather than to the button that opened them, so a menu
-   opened from the right-hand end of the bar cannot run off the screen: their
-   wrappers stop being containing blocks, and the fixed bar becomes theirs.
-   Upward when placeTouchSelectionBar found room above (.menus-up), downward
-   otherwise. */
-.selection-float.is-touch-bar .selection-float-highlight,
-.selection-float.is-touch-bar .render-split {
-  position: static;
-}
+   Anchored to the BAR rather than to the button that opened them: their
+   wrappers are not boxes (above), so the fixed bar is what they are placed
+   against. placeTouchBarMenu (src/notes/selection.js) writes the top and left —
+   on the side away from the words when there is room for the menu there. The
+   values here are only what holds before it has run.
 
+   The same cells as the bar, so a menu lines up under or over it. */
 .selection-float.is-touch-bar .selection-float-menu,
 .selection-float.is-touch-bar .render-color-menu {
   top: calc(100% + 6px);
@@ -200,19 +238,96 @@
   left: 0;
   right: auto;
   transform: none;
-  max-width: calc(100vw - 16px);
+  box-sizing: border-box;
+  width: max-content;
+  min-width: 0;
+  max-width: min(282px, calc(100vw - 16px));
+  padding: 3px;
+  gap: 2px;
+  border-radius: 16px;
+  white-space: normal;
 }
 
-.selection-float.is-touch-bar.menus-up .selection-float-menu,
-.selection-float.is-touch-bar.menus-up .render-color-menu {
-  top: auto;
-  bottom: calc(100% + 6px);
+.selection-float.is-touch-bar :is(.pill-mark-row, .render-style-row, .render-style-swatches) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px;
 }
 
-/* The text-style menu's own buttons keep their menu look, not the bar's. */
+.selection-float.is-touch-bar .render-style-swatches {
+  padding-top: 3px;
+}
+
+/* On a phone held sideways there is width to spare and no height: the rows run
+   on beside each other instead of stacking. */
+@media (min-width: 640px) {
+  .selection-float.is-touch-bar .selection-float-menu,
+  .selection-float.is-touch-bar .render-color-menu {
+    max-width: min(626px, calc(100vw - 16px));
+  }
+
+  .selection-float.is-touch-bar .selection-float-menu.has-mark-rows {
+    flex-flow: row wrap;
+    column-gap: 14px;
+  }
+}
+
+/* Bold, italic and the rest share one row between them. They keep the menu's
+   look, not the bar's. */
 .selection-float.is-touch-bar .render-text-style-menu .render-btn {
-  width: auto;
-  flex: 1 1 auto;
+  flex: 1 1 var(--bar-cell);
   border: 1px solid var(--line);
-  border-radius: 8px;
+}
+
+/* The button is the 44px a thumb needs; the colour is a dot in the middle of
+   it. Filled to the edge, a row of these is a paint chart. */
+.selection-float.is-touch-bar :is(.pill-swatch-btn, .pill-swatch-clear, .pill-color-pick, .pill-style-btn, .render-swatch-btn) {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: var(--bar-cell);
+  min-width: var(--bar-cell);
+  height: var(--bar-cell);
+  padding: 0;
+  border-radius: 12px;
+}
+
+.selection-float.is-touch-bar :is(.pill-swatch-btn, .pill-swatch-clear, .pill-color-pick, .render-swatch-btn) {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
+
+.selection-float.is-touch-bar :is(.pill-swatch-btn, .render-swatch-btn)::before {
+  content: "";
+  box-sizing: border-box;
+  width: 30px;
+  height: 30px;
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent);
+  border-radius: 50%;
+  background: var(--sw);
+}
+
+.selection-float.is-touch-bar .pill-swatch-btn.is-small::before {
+  width: 26px;
+  height: 26px;
+}
+
+.selection-float.is-touch-bar .pill-swatch-btn.is-current::before {
+  box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent);
+}
+
+.selection-float.is-touch-bar :is(.pill-swatch-clear, .pill-color-pick, .pill-style-btn) {
+  font-size: 1.1rem;
+}
+
+.selection-float.is-touch-bar .render-swatch-clear {
+  flex: 1 0 auto;
+  min-width: var(--bar-cell);
+  height: var(--bar-cell);
+  padding: 0 12px;
+  border-radius: 12px;
+  font-size: 0.85rem;
 }

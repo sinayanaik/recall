@@ -11,11 +11,11 @@ import { makeClozeFromSelection } from "./cloze.js?v=__BUILD__";
 import { MARK_HIGHLIGHT_COLORS, MARK_HIGHLIGHT_DEFAULT, MARK_HIGHLIGHT_HEX } from "./highlight-colors.js?v=__BUILD__";
 import { makeHighlightFromSelection, selectionForRenderTarget } from "./highlight.js?v=__BUILD__";
 import { locateSelectionInSource, renderedSelectionStrings } from "./locate-selection.js?v=__BUILD__";
-import { applyFormatToTextarea, clozeTextareaSelection } from "./selection-tools.js?v=__BUILD__";
+import { applyFormatToTextarea, closePillHighlightMenu, clozeTextareaSelection } from "./selection-tools.js?v=__BUILD__";
 import { captureNotesAnchor, captureSourceAnchor } from "../notes/anchors.js?v=__BUILD__";
 import { createCardFromNotesSelection } from "../notes/frame-card.js?v=__BUILD__";
 import { enterNotesEditing, isNotesEditing, renderNotesViewPinned } from "../notes/notes-view.js?v=__BUILD__";
-import { activeEditingTarget, hideNotesSelectionButton, renderedSelectionStudyMarkdown } from "../notes/selection.js?v=__BUILD__";
+import { activeEditingTarget, hideNotesSelectionButton, placeTouchBarMenu, renderedSelectionStudyMarkdown } from "../notes/selection.js?v=__BUILD__";
 import { saveQuickNote } from "../quick-notes/board.js?v=__BUILD__";
 import { renderMarkdown } from "../render/block-cache.js?v=__BUILD__";
 import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
@@ -575,9 +575,12 @@ export function handleRenderToolbarAction(btn, toolbar) {
     const willOpen = menu && menu.hidden;
     closeAllRenderMenus();
     if (menu && willOpen) {
+      // One menu at a time: on a phone ▾'s opens in the same place as this one.
+      closePillHighlightMenu();
       menu.hidden = false;
       btn.setAttribute("aria-expanded", "true");
       setAnyRenderMenuOpen(true);
+      placeTouchBarMenu();
     }
     return;
   }

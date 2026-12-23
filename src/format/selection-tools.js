@@ -23,7 +23,7 @@ import { activeEditingTarget, activeRenderedTarget, ensurePillSelectionCapture, 
 import { noteLinkMarkupFor } from "../render/note-links.js?v=__BUILD__";
 import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
 import { showPromptModal, showToast } from "../ui/feedback.js?v=__BUILD__";
-import { styleMobileMedia } from "../ui/style-tokens.js?v=__BUILD__";
+import { prefersMobileStyleProfile } from "../ui/style-tokens.js?v=__BUILD__";
 
 // On a phone the bar sits beside the selection (placeTouchSelectionBar), so a
 // scroll moves the selection out from under it. It steps aside for the scroll
@@ -32,7 +32,7 @@ import { styleMobileMedia } from "../ui/style-tokens.js?v=__BUILD__";
 // nothing. Desktop keeps hiding it outright: its pill is placed afresh by the
 // next selection, and a mouse reader scrolling away has usually finished with it.
 export function hideNotesSelectionButtonUnlessPinned() {
-  if (styleMobileMedia?.matches) {
+  if (prefersMobileStyleProfile()) {
     suspendSelectionBarForScroll();
     return;
   }

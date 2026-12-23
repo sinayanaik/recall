@@ -8,16 +8,43 @@ import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
-import { setDeckAutosaveStorageFailed } from "../storage/quota.js?v=__BUILD__";
+import { deckStoreUnreadable, flushPendingDeckAutosaveSync, scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
+import { deckAutosaveStorageFailed, setDeckAutosaveStorageFailed } from "../storage/quota.js?v=__BUILD__";
 import { closeImportPanel, closeMyDecksPanel } from "../ui/deck-header.js?v=__BUILD__";
 import { setStatus, showConfirmModal, showPromptModal, showToast } from "../ui/feedback.js?v=__BUILD__";
+import { commitEditIfActive } from "../ui/edit-mode.js?v=__BUILD__";
 import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { hideHome } from "../ui/home-state.js?v=__BUILD__";
+
+// The open file's last edit, written down before the file is replaced. An
+// autosave waits 400ms after an edit (and 15s after a change of reading
+// position), and doCreate below empties `state` — so whatever was still waiting
+// used to be dropped, and the timer then fired on the new file instead.
+//
+// Synchronous on purpose: createNewDeck finishes in the tick it is called in,
+// and its callers go straight on to fill the new file.
+function saveOpenDeckBeforeReplacing() {
+  // A card still in its raw editor has its text only in the textarea.
+  if (commitEditIfActive()) scheduleDeckAutosave();
+  flushPendingDeckAutosaveSync();
+}
+
+// What New File asks when a file is open. It says the open file is saved only
+// when that is so, and warns only when it is not.
+function newDeckQuestion() {
+  const open = state.deckTitle ? `"${state.deckTitle}"` : "the open file";
+  if (deckAutosaveStorageFailed || deckStoreUnreadable) {
+    return `Create a new file? This device could not save your latest changes to ${open}, so they will be lost.`;
+  }
+  if (!state.localDeckId && !state.folderDeck) return "Create a new file?";
+  return `Create a new file? ${open[0].toUpperCase()}${open.slice(1)} is saved, and stays in My Files.`;
+}
 
 export function createNewDeck({ title = "New File", category = defaultDeckCategory, notesMode = false } = {}) {
   const name = String(title || "New File").trim() || "New File";
   const cat = normalizeDeckCategory(category);
   const doCreate = () => {
+    saveOpenDeckBeforeReplacing();
     setDeckAutosaveStorageFailed(false);
     state.deckId = null;
     // Detach from any previously-loaded library entry so this new deck saves as
@@ -50,7 +77,7 @@ export function createNewDeck({ title = "New File", category = defaultDeckCatego
     });
   };
   if (hasActiveDeck()) {
-    showConfirmModal("Create a new file? Unsaved local progress will be lost.", doCreate, { confirmLabel: "Create New" });
+    showConfirmModal(newDeckQuestion(), doCreate, { confirmLabel: "Create New" });
   } else {
     doCreate();
   }

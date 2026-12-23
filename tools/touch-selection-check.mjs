@@ -1570,6 +1570,8 @@ async function run() {
         secondary: {
           cloze: on("#makeClozeFromSelectionBtn"),
           pin: on("#pinQuickNoteFromSelectionBtn"),
+          canvas: on("#canvasFromSelectionBtn"),
+          pdf: on("#pdfFromSelectionBtn"),
           extract: on("#extractNoteFromSelectionBtn"),
           bulletify: on('[data-render-action="bulletify"]'),
           blockquote: on('[data-render-action="blockquote"]'),
@@ -1621,6 +1623,114 @@ async function run() {
         "...and ⋯ again folds it back to one row",
         `expanded: ${closed}, rows: ${again.rows}`);
     }
+
+    // ── ...with buttons a thumb can hit, that stay where they are ─────────
+    //
+    // They were 34px with a 16px ▾ between two of them and 22px colours, so
+    // reaching for ▾ marked the words instead. Two buttons added later were in
+    // neither row's list and landed in front of Highlight. And ⋯ pressed on a
+    // selection near the top of the screen threw the whole bar from above the
+    // words to below them, because the side was chosen for the height the bar
+    // had BEFORE it grew.
+    //
+    // So, on each screen: the first row is the everyday six in their order;
+    // every button and every colour is 44 × 44; ⋯ moves none of the first row;
+    // and each menu is on the screen in full. The narrowest phone, two common
+    // ones — one of them with the words near the top — and a phone held
+    // sideways, which is wider than the phone layout and used to get the
+    // desktop pill.
+    const readBar = () => page.evaluate(() => {
+      const pill = document.getElementById("selectionFloat");
+      if (!pill || pill.hidden) return null;
+      const seen = (node) => { const r = node.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+      const box = (node) => { const r = node.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom, width: r.width, height: r.height }; };
+      const menus = [...pill.querySelectorAll(".selection-float-menu, .render-color-menu")].filter(seen);
+      const buttons = [...pill.querySelectorAll("button, label")].filter(seen);
+      const name = (node) => (node.id || node.dataset.renderAction || node.title).replace(/Selection|Btn/g, "");
+      const inBar = buttons.filter((b) => !menus.some((m) => m.contains(b)))
+        .map((b) => ({ name: name(b), ...box(b) }))
+        .sort((a, b) => a.top - b.top || a.left - b.left);
+      const onScreen = (r) => r.left >= 0 && r.top >= 0 && r.right <= window.innerWidth && r.bottom <= window.innerHeight;
+      return {
+        touchBar: pill.classList.contains("is-touch-bar"),
+        inBar,
+        small: buttons.map((b) => ({ name: name(b), ...box(b) })).filter((b) => b.width < 43.5 || b.height < 43.5)
+          .map((b) => `${b.name} ${Math.round(b.width)}×${Math.round(b.height)}`),
+        onScreen: onScreen(box(pill)),
+        menus: menus.map((m) => ({ ...box(m), onScreen: onScreen(box(m)), scrolls: m.scrollHeight > m.clientHeight + 1, choices: m.querySelectorAll("button, label").length })),
+      };
+    });
+    const tapOn = async (selector) => {
+      const at = await page.evaluate((sel) => {
+        const r = document.querySelector(sel).getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      }, selector);
+      await touchStart(at.x, at.y);
+      await touchEnd();
+      await wait(200);
+    };
+    const ROW_ONE = ["highlight", "highlightMenu", "highlightAnnotate", "makeCardFrom", "copy", "selectionMore"];
+    for (const [width, height, near, label] of [
+      [320, 640, "middle", "320px"],
+      [360, 740, "middle", "360px"],
+      [390, 844, "top", "390px, words near the top"],
+      [740, 360, "middle", "held sideways"],
+    ]) {
+      await page.evaluate(() => window.getSelection().removeAllRanges());
+      await emulatePhone(page, { width, height, cpuThrottle: THROTTLE });
+      await wait(700);
+      await page.evaluate(() => window.__reveal("P0050"));
+      if (near === "top") {
+        // Room above for the first row, none for the rows behind ⋯.
+        await page.evaluate(() => {
+          const view = document.getElementById("notesView");
+          view.scrollTop += window.__wordRect("P0050", 2).top - view.getBoundingClientRect().top - 90;
+        });
+      }
+      await wait(400);
+      const word = await page.evaluate(() => window.__wordRect("P0050", 2));
+      await touchStart(word.x, word.y);
+      await wait(700);
+      await touchEnd();
+      await wait(700);
+      const row = await readBar();
+      if (!row) { fail(`${label}: the selection bar came up`, "it did not"); continue; }
+      check(row.touchBar && row.onScreen && !row.menus.length && row.inBar.map((b) => b.name).join() === ROW_ONE.join(),
+        `${label}: the first row is Highlight, ▾, Highlight + note, Make a card, Copy, ⋯`,
+        `${row.touchBar ? "" : "the desktop pill; "}${row.menus.length ? "a menu already open; " : ""}${row.inBar.map((b) => b.name).join(", ")}`);
+      await tapOn("#highlightSelectionMenuBtn");
+      const colours = await readBar();
+      // The two rows a PDF adds under the colours, which a note never shows.
+      await page.evaluate(() => {
+        const menu = document.getElementById("highlightSelectionMenu");
+        menu.classList.add("has-mark-rows");
+        menu.querySelectorAll("[data-pill-row]").forEach((r) => { r.hidden = false; });
+        window.__recall.api.placeTouchBarMenu?.();
+      });
+      const onPdf = await readBar();
+      await tapOn("#selectionMoreBtn");
+      const open = await readBar();
+      const moved = open.inBar.length ? row.inBar.filter((was) => {
+        const now = open.inBar.find((b) => b.name === was.name);
+        return !now || Math.abs(now.left - was.left) > 1 || Math.abs(now.top - was.top) > 1;
+      }).map((b) => b.name) : ["everything"];
+      check(open.inBar.length > 12 && !moved.length && open.onScreen && !open.menus.length,
+        `${label}: ⋯ opens the rest without moving the first row`,
+        `moved: ${moved.join(", ") || "none"}; ${open.inBar.length} buttons, on screen: ${open.onScreen}, menus left open: ${open.menus.length}`);
+      await tapOn('#selectionFloat [data-render-action="font-menu"]');
+      const style = await readBar();
+      const small = [...new Set([...row.small, ...colours.small, ...onPdf.small, ...open.small, ...style.small])];
+      check(!small.length, `${label}: every button and every colour is at least 44 × 44`, small.join(", "));
+      const menus = { "▾": colours, "▾ on a PDF": onPdf, Aa: style };
+      const bad = Object.entries(menus).filter(([, m]) => m.menus.length !== 1 || !m.menus[0].onScreen || m.menus[0].scrolls || m.menus[0].choices < 5)
+        .map(([k, m]) => `${k}: ${JSON.stringify(m.menus)}`);
+      check(!bad.length, `${label}: ▾ and Aa open in full, on the screen, one at a time`, bad.join("; "));
+      // Done with Aa open: the next selection's bar must not come up with it.
+      await tapOn("#dismissSelectionBtn");
+      await wait(200);
+    }
+    await emulatePhone(page, { width: 390, height: 844, cpuThrottle: THROTTLE });
+    await wait(700);
 
     // ── 6d. A SLOW slide inside the escape window keeps its selection ──────
     //

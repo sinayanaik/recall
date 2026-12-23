@@ -1,0 +1,40 @@
+/* Two things a small phone needs: a Cards screen no wider than the phone, and
+ * fields an iPhone does not zoom in on.
+ * Checked by tools/phone-fit-check.mjs.
+ */
+
+/* ── The Cards panel's one column ──────────────────────────────────────────
+   .quiz-panel is a grid with no columns of its own, so it had one `auto`
+   column, and an auto column is never narrower than the widest thing in it that
+   cannot wrap — here the row of file actions under the card, 355px. On a 360px
+   phone the whole screen was laid out to that width: Known was cut off at the
+   edge and Export, at the end of the row above, was off the screen.
+
+   minmax(0, 1fr) is the panel's own width and nothing else, so the rows shrink
+   to it, which they already know how to do. Notes, PDFs and Canvas
+   (.notes-mode) lay the panel out for themselves. */
+@media (max-width: 720px) {
+  .quiz-panel:not(.notes-mode) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ── No zoom when a field takes the focus, on an iPhone ────────────────────
+   Safari on an iPhone zooms the whole page in when a field with text under 16px
+   is tapped, and does not zoom back out. Search, sort, rename, sign-in and the
+   number boxes were all between 12 and 15.5px.
+
+   The property tested is one only Safari on iPhone and iPad knows, so nothing
+   changes on Android or a desktop. !important because these sizes are set all
+   over the other files, some of them with an id.
+
+   Not the text boxes the Notes, a card and a Block are written in: those are
+   16px or more already, or lie over a drawn copy of their own text and have to
+   stay its size (src/editor/highlight-mirror.js). */
+@supports (-webkit-touch-callout: none) {
+  input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]),
+  select,
+  textarea.prompt-modal-input {
+    font-size: 16px !important;
+  }
+}

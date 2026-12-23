@@ -717,6 +717,10 @@ const checks = [
     // every file under it rather than only the ones on screen — see the file's
     // header.
     ["my-files-b    ", ["node", ["tools/my-files-browser-check.mjs"], ROOT]],
+    // ...and whether the app fits a small phone at all: nothing on Cards cut
+    // off at 320 or 360px, New File keeping the edit made just before it, a
+    // file of cards opening on its cards, and no field an iPhone zooms in on.
+    ["phone-fit     ", ["node", ["tools/phone-fit-check.mjs"], ROOT]],
     // The two halves of handwriting a browser is the only instrument for.
     // tools/ink-check.mjs can ask whether a stroke survives being stored; it
     // cannot ask whether the line follows the nib. So: a stroke held still
