@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "c0-phone-fit.css":
+    "Small phones: the Cards panel's column kept to the panel's own width, so " +
+    "nothing on it is cut off at 360px, and 16px text in every field on an " +
+    "iPhone, where Safari zooms the page in on anything smaller.",
   "b7-my-files.css":
     "My Files (src/library/my-decks-*.js, folder-tree.js, deck-rows.js): the " +
     "list's column widths, the name and folder cells, selection, quieter folder " +

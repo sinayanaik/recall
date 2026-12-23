@@ -31,7 +31,7 @@ import { lineIndexAtOffset } from "./caret.js?v=__BUILD__";
 // whole of app.js.
 import { clearProgrammaticNotesSelection, isProgrammaticNotesSelection } from "./notes-view.js?v=__BUILD__";
 import { codeLanguageOrGeneric, inferCodeLanguage, normalizeCodeLanguage } from "../render/code-language.js?v=__BUILD__";
-import { styleMobileMedia } from "../ui/style-tokens.js?v=__BUILD__";
+import { prefersMobileStyleProfile } from "../ui/style-tokens.js?v=__BUILD__";
 import { activeDocSlot, DOC_SLOT_NOTEBOOK, onDocumentSurface } from "../documents/doc-slot.js?v=__BUILD__";
 import { isCardsShown, isNotesShown } from "../ui/split-parts.js?v=__BUILD__";
 import { liveNotesSurface, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
@@ -195,7 +195,7 @@ export function hideNotesSelectionButton() {
     el.selectionFloat.hidden = true;
     // Each selection opens on the one compact row — ⋯ is a choice made about
     // one selection, not a setting.
-    el.selectionFloat.classList.remove("is-expanded", "is-scrolling", "is-offscreen");
+    el.selectionFloat.classList.remove("is-expanded", "opens-up", "is-scrolling", "is-offscreen");
     el.selectionMoreBtn?.setAttribute("aria-expanded", "false");
   }
   if (el.makeCardFromSelectionBtn) el.makeCardFromSelectionBtn.dataset.selectionText = "";
@@ -1567,6 +1567,11 @@ const TOUCH_BAR_GAP_ABOVE = 10;
 // reach for it.
 const TOUCH_BAR_GAP_BELOW = 44;
 const TOUCH_BAR_EDGE = 8;
+// Buttons to a row — six is what a 320px phone has room for — and the width from
+// which a row may be longer than that. styles/70-selection-compact.css has the
+// same two numbers.
+const TOUCH_BAR_ACROSS = 6;
+const TOUCH_BAR_WIDE = 640;
 
 let touchBarRectsOf = null;
 let touchBarSurface = null;
@@ -1600,34 +1605,134 @@ export function placeTouchSelectionBar(button, rectsOf, surface = null) {
     return;
   }
   button.classList.remove("is-offscreen");
-  const btnRect = button.getBoundingClientRect();
+  const expanded = button.classList.contains("is-expanded");
+  const { row, full } = touchBarSizes(button, expanded);
+  const extra = full.height - row.height;
   const first = visible[0];
   const last = visible[visible.length - 1];
-  let top = first.top - btnRect.height - TOUCH_BAR_GAP_ABOVE;
-  let anchor = first;
-  if (top < band.top) {
-    top = last.bottom + TOUCH_BAR_GAP_BELOW;
-    anchor = last;
-    // Selected from top to bottom of the screen: nowhere beside it is left,
-    // and the bottom edge covers the least of what is being read.
-    if (top + btnRect.height > band.bottom) top = band.bottom - btnRect.height;
-  }
-  top = Math.max(band.top, top);
+
+  // ── Which side, and it is settled before ⋯ is ever pressed ───────────────
+  //
+  // The side is chosen for the bar with ⋯ OPEN, whether it is or not. Chosen
+  // for the height it has now, the row went above the words and then, on ⋯, no
+  // longer fitted there and jumped below them — from under the thumb that had
+  // just pressed it. Only when neither side has room for all of it does the
+  // first row settle for a side that has room for the row alone.
+  const rowAbove = first.top - TOUCH_BAR_GAP_ABOVE - row.height;
+  const rowBelow = last.bottom + TOUCH_BAR_GAP_BELOW;
+  let side = "none";
+  if (rowAbove - extra >= band.top) side = "above";
+  else if (rowBelow + full.height <= band.bottom) side = "below";
+  else if (rowAbove >= band.top) side = "above";
+  else if (rowBelow + row.height <= band.bottom) side = "below";
+  // Selected from top to bottom of the screen: nowhere beside it is left, and
+  // the bottom edge covers the least of what is being read.
+  const rowTop = side === "above" ? rowAbove : side === "below" ? rowBelow : band.bottom - row.height;
+
+  // ⋯'s rows open away from the words, and the first row stays where it is.
+  // Where there is no room that way they open over the words instead: this is
+  // the reader's own press, and covering them for a moment is less of a loss
+  // than the buttons moving.
+  const roomUp = rowTop - extra >= band.top;
+  const roomDown = rowTop + full.height <= band.bottom;
+  const opensUp = side === "below" ? roomUp && !roomDown : roomUp || !roomDown;
+  button.classList.toggle("opens-up", opensUp);
+  touchBarMenusUp = side !== "below";
+
+  const height = expanded ? full.height : row.height;
+  const top = Math.max(band.top, Math.min(rowTop - (expanded && opensUp ? extra : 0), band.bottom - height));
+  // Centred on the words. ⋯'s rows can be wider than the first one, and then the
+  // bar grows to either side of it and the first row is moved along inside by
+  // the difference — so it does not shift sideways either.
+  const anchor = side === "above" ? first : last;
   const anchorX = anchor.left + (anchor.right - anchor.left) / 2;
-  const left = Math.min(
-    Math.max(TOUCH_BAR_EDGE, anchorX - btnRect.width / 2),
-    Math.max(TOUCH_BAR_EDGE, window.innerWidth - btnRect.width - TOUCH_BAR_EDGE)
-  );
+  const leftFor = (width) => Math.round(Math.max(TOUCH_BAR_EDGE,
+    Math.min(anchorX - width / 2, window.innerWidth - width - TOUCH_BAR_EDGE)));
+  const rowLeft = leftFor(row.width);
+  const left = expanded ? Math.min(rowLeft, leftFor(full.width)) : rowLeft;
+  button.style.setProperty("--row-one-shift", `${rowLeft - left}px`);
   button.style.top = `${Math.round(top)}px`;
-  button.style.left = `${Math.round(left)}px`;
-  // The colour and text-style menus hang off the bar: upward when there is room
-  // for them in the reading band above it, downward otherwise, so neither ends
-  // up under the tab row or off the top of the screen.
-  button.classList.toggle("menus-up", top - band.top >= TOUCH_BAR_MENU_ROOM);
+  button.style.left = `${left}px`;
+  placeTouchBarMenu();
 }
 
-// Tall enough for the text-style menu, the larger of the two.
-const TOUCH_BAR_MENU_ROOM = 170;
+// The bar's size as one row and with ⋯ open. Measured rather than known: which
+// buttons a surface hides decides how many rows are behind ⋯. The class is put
+// back in the same tick, so the other size is never drawn.
+function touchBarSizes(button, expanded) {
+  const size = () => {
+    const { width, height } = button.getBoundingClientRect();
+    return { width, height };
+  };
+  const shown = () => [...button.querySelectorAll(".selection-float-btn, .render-btn")]
+    .filter((node) => !node.closest(".render-color-menu") && node.getClientRects().length).length;
+  button.style.removeProperty("--row-one-shift");
+  button.classList.remove("is-expanded");
+  const row = size();
+  const inRow = shown();
+  button.classList.add("is-expanded");
+  // A phone held sideways has width to spare and no height, so there what is
+  // behind ⋯ goes in one long row rather than two.
+  const across = window.innerWidth >= TOUCH_BAR_WIDE ? Math.max(TOUCH_BAR_ACROSS, shown() - inRow) : TOUCH_BAR_ACROSS;
+  button.style.setProperty("--bar-across", String(across));
+  const full = size();
+  button.classList.toggle("is-expanded", expanded);
+  return { row, full };
+}
+
+const TOUCH_BAR_MENU_GAP = 6;
+let touchBarMenusUp = true;
+
+// Place whichever of the bar's menus is open — ▾'s colours or Aa's text style —
+// by the height it really has. Called when one opens and whenever the bar moves.
+//
+// On the side of the bar away from the words when it fits there, on the other
+// side when it fits there instead. When it fits neither it is put against the
+// edge of the band, over as little of the bar as it can, so all of it can still
+// be reached; and only a menu taller than the band itself scrolls.
+export function placeTouchBarMenu() {
+  const button = el.selectionFloat;
+  if (!button || button.hidden || !button.classList.contains("is-touch-bar")) return;
+  const menu = openTouchBarMenu(button);
+  if (!menu) return;
+  clearTouchBarMenuPlacement(menu);
+  const bar = button.getBoundingClientRect();
+  const { width, height } = menu.getBoundingClientRect();
+  const band = touchBarBand();
+  const up = bar.top - TOUCH_BAR_MENU_GAP - height;
+  const down = bar.bottom + TOUCH_BAR_MENU_GAP;
+  const fitsUp = up >= band.top;
+  const fitsDown = down + height <= band.bottom;
+  let top;
+  if (fitsUp && (touchBarMenusUp || !fitsDown)) top = up;
+  else if (fitsDown) top = down;
+  else {
+    const moreRoomAbove = bar.top - band.top >= band.bottom - bar.bottom;
+    top = Math.max(band.top, moreRoomAbove ? band.top : band.bottom - height);
+    if (height > band.bottom - band.top) {
+      menu.style.maxHeight = `${Math.floor(band.bottom - band.top)}px`;
+      menu.style.overflowY = "auto";
+    }
+  }
+  const left = Math.max(TOUCH_BAR_EDGE, Math.min(bar.left, window.innerWidth - width - TOUCH_BAR_EDGE));
+  // From the bar's padding box, which is what an absolute child is placed in.
+  menu.style.top = `${Math.round(top - bar.top - button.clientTop)}px`;
+  menu.style.left = `${Math.round(left - bar.left - button.clientLeft)}px`;
+}
+
+function touchBarMenus(button) {
+  return [...button.querySelectorAll(".selection-float-menu, .render-color-menu")];
+}
+
+function openTouchBarMenu(button) {
+  return touchBarMenus(button).find((menu) => !menu.hidden && menu.offsetParent) || null;
+}
+
+// The desktop pill places its menus in CSS, so nothing written here may be left
+// on them — see positionNotesSelectionButton.
+function clearTouchBarMenuPlacement(menu) {
+  for (const property of ["top", "left", "max-height", "overflow-y"]) menu.style.removeProperty(property);
+}
 
 function rangeRectsOf(range) {
   return () => Array.from(range.getClientRects());
@@ -1667,7 +1772,7 @@ export function suspendSelectionBarForScroll() {
   }, TOUCH_BAR_SCROLL_QUIET_MS);
 }
 
-// ⋯ — the rest of the bar. One row by default; this opens the second.
+// ⋯ — the rest of the bar. One row by default; this opens the others.
 export function setSelectionBarExpanded(expanded) {
   const button = el.selectionFloat;
   if (!button) return;
@@ -1717,8 +1822,16 @@ export function positionNotesSelectionButton() {
     if (!button.hidden) hideNotesSelectionButton();
     return;
   }
-  const mobile = Boolean(styleMobileMedia?.matches);
-  if (!mobile) button.classList.remove("is-pinned-bottom", "is-touch-bar", "is-offscreen", "is-scrolling", "is-expanded");
+  // The phone, not the phone LAYOUT: held sideways almost every phone is wider
+  // than the 720px the stylesheets switch at, and it was given the desktop pill
+  // there — 26px buttons, under the same thumb.
+  const mobile = prefersMobileStyleProfile();
+  if (!mobile && button.classList.contains("is-touch-bar")) {
+    button.classList.remove("is-touch-bar", "opens-up", "is-offscreen", "is-scrolling", "is-expanded");
+    button.style.removeProperty("--row-one-shift");
+    touchBarMenus(button).forEach(clearTouchBarMenuPlacement);
+  }
+  if (!mobile) button.classList.remove("is-pinned-bottom");
   // Before any branch shows the bar: the swatch must say what a press on THIS
   // surface will apply, not what it said on the last one. A few DOM writes.
   try { paintPillSwatch(); } catch (_) { /* a stale swatch, never a missing bar */ }

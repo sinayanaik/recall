@@ -38,7 +38,7 @@ import { askExportTheme, chosenExportTheme, paintExportThemeOptions } from "./ex
 import { saveExportTheme } from "./export/themes.js?v=__BUILD__";
 import { eraseNotesSelection, makeClozeFromSelection } from "./format/cloze.js?v=__BUILD__";
 import { closeAllRenderMenus, handleRenderToolbarAction, initRenderToolbars, renderFormatDefaults, renderTargetConfig, setRenderDefault } from "./format/render-toolbar.js?v=__BUILD__";
-import { applyPillHighlight, applyPillMarkHex, applyPillMarkStyle, buildPillHighlightMenu, refreshPillHighlightMenu, refreshPillHighlightSwatch, clozeTextareaSelection, eraseTextareaSelection, extractSelectionToNote, hideNotesSelectionButtonUnlessPinned, pillActionTarget } from "./format/selection-tools.js?v=__BUILD__";
+import { applyPillHighlight, applyPillMarkHex, applyPillMarkStyle, buildPillHighlightMenu, closePillHighlightMenu, refreshPillHighlightMenu, refreshPillHighlightSwatch, clozeTextareaSelection, eraseTextareaSelection, extractSelectionToNote, hideNotesSelectionButtonUnlessPinned, pillActionTarget } from "./format/selection-tools.js?v=__BUILD__";
 import { markBrokenImages } from "./images/broken.js?v=__BUILD__";
 import { revokeLocalImageUrls } from "./images/outbox.js?v=__BUILD__";
 import { allImageFiles, dragContainsImage, animatedSourceUrlFromTransfer, insertTransferImages, ownPictureFromTransfer } from "./images/paste.js?v=__BUILD__";
@@ -87,7 +87,7 @@ import { initNotesResizeHold, noteSettledNotesPosition, scheduleSettledNotesCapt
 import { findRawOffsetForRenderedPoint } from "./notes/raw-offset.js?v=__BUILD__";
 import { flushReadingPositionSave } from "./notes/reading-position.js?v=__BUILD__";
 import { rawOffsetForCurrentNotesScroll, scheduleReadingAnchorCapture, setReadingAnchorCapturedHook } from "./notes/scroll-anchor.js?v=__BUILD__";
-import { beginSelectionGesture, currentNotesSelectionMarkdown, currentSelectionPlainText, endSelectionGesture, ensurePillSelectionCapture, hideNotesSelectionButton, noteSelectionChanged, pillSelectionCapture, scheduleNotesSelectionCheck, selectionGestureIsLive, setDocumentPillCaptureHook, setPillSwatchPaintHook, setSelectionBarExpanded, suspendSelectionBarForScroll } from "./notes/selection.js?v=__BUILD__";
+import { beginSelectionGesture, currentNotesSelectionMarkdown, currentSelectionPlainText, endSelectionGesture, ensurePillSelectionCapture, hideNotesSelectionButton, noteSelectionChanged, pillSelectionCapture, placeTouchBarMenu, scheduleNotesSelectionCheck, selectionGestureIsLive, setDocumentPillCaptureHook, setPillSwatchPaintHook, setSelectionBarExpanded, suspendSelectionBarForScroll } from "./notes/selection.js?v=__BUILD__";
 import { clearTouchSelection, initTouchSelection } from "./notes/touch-selection.js?v=__BUILD__";
 import { recordNotesTyping, redoNotes, undoNotes } from "./notes/notes-history.js?v=__BUILD__";
 import { closeMarkMenu, initMarkMenu, setMarkMenuActions } from "./notes/mark-menu.js?v=__BUILD__";
@@ -997,8 +997,11 @@ el.highlightSelectionMenuBtn?.addEventListener("pointerdown", (event) => {
   refreshPillHighlightMenu();
   refreshPillHighlightSwatch();
   const willOpen = el.highlightSelectionMenu.hidden;
+  // One menu at a time: on a phone the two open in the same place.
+  closeAllRenderMenus();
   el.highlightSelectionMenu.hidden = !willOpen;
   el.highlightSelectionMenuBtn.setAttribute("aria-expanded", String(willOpen));
+  if (willOpen) placeTouchBarMenu();
 });
 
 el.highlightSelectionMenu?.addEventListener("pointerdown", (event) => {
@@ -1236,11 +1239,14 @@ function dismissSelectionAfterUse() {
   try { window.getSelection()?.removeAllRanges(); } catch (_) { /* nothing selected */ }
 }
 
-// ⋯ — the second row of the phone bar. pointerdown and preventDefault like
+// ⋯ — the other rows of the phone bar. pointerdown and preventDefault like
 // every other button here, so the selection it is about survives the press.
 el.selectionMoreBtn?.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   event.stopPropagation();
+  // A menu left open would hang where the rows are about to be.
+  closeAllRenderMenus();
+  closePillHighlightMenu();
   setSelectionBarExpanded(!el.selectionFloat?.classList.contains("is-expanded"));
 });
 

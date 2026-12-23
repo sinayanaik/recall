@@ -400,14 +400,14 @@ export async function loadWebDeck(deckId) {
     state.notes = String(deckData.notes || "");
     state.sourceTitle = deckData.title || "";
     state.importTitleHint = deckData.title || "";
-    // A PDF deck opens on its PDF tab, a notebook on Write, everything else
-    // on Notes — or, if this device has opened this deck before, the tab it was
-    // left on. The same one answer loadDeckSnapshot uses, so the two routes into
+    // A PDF deck opens on its PDF tab, a notebook on Write, one with cards and
+    // no notes on Cards, everything else on Notes — or, if this device has
+    // opened this deck before, the tab it was left on. The same one answer loadDeckSnapshot uses, so the two routes into
     // a deck cannot land on different surfaces. deckTabKey rather than
     // currentDeckKey(): state.localDeckId is not assigned until saveDeckToLibrary
     // runs further down, so a composite key here would still carry the
     // PREVIOUS deck's local id. See its own comment.
-    setViewMode(documentTabForOpenDeck(state.meta, deckTabKey(state.deckId, null)));
+    setViewMode(documentTabForOpenDeck(state.meta, deckTabKey(state.deckId, null), { cardCount: state.masterCards.length, notes: state.notes }));
     syncResults();
     touchWebDeckAccess(deckData.id).catch((error) => console.error("Failed to touch deck access", error));
     closeAllCardsPanel();

@@ -7,7 +7,7 @@
 // overflow the storage it is protecting.
 
 import { state } from "../core/state.js?v=__BUILD__";
-import { deckHasNothingToSave, readLocalDeckIndex, saveDeckToLibrary } from "../library/local-library.js?v=__BUILD__";
+import { deckHasNothingToSave, readLocalDeckIndex, saveDeckToLibrary, saveDeckToLibrarySync } from "../library/local-library.js?v=__BUILD__";
 import { LOCAL_DECK_PREFIX } from "./keys.js?v=__BUILD__";
 import { deckAutosaveStorageFailed, deckAutosaveTimer, handleDeckStorageQuotaError, persistWorkingDeck, setDeckAutosaveTimer } from "./quota.js?v=__BUILD__";
 import { setSyncIndicator } from "../sync/indicator.js?v=__BUILD__";
@@ -930,6 +930,25 @@ export async function flushPendingDeckAutosave() {
   } catch (error) {
     // Never let a failed flush block the navigation the user asked for.
     console.error("Could not flush pending autosave before navigating", error);
+    setSyncIndicator("error");
+  }
+}
+
+// The same flush for a caller that replaces the open deck in the same tick and
+// so has nowhere to await: New File (src/cards/new-deck.js). Everything the
+// save needs is read from `state` before this returns, which is what lets the
+// next line of the caller overwrite it.
+export function flushPendingDeckAutosaveSync() {
+  if (!deckAutosaveTimer) return;
+  clearTimeout(deckAutosaveTimer);
+  setDeckAutosaveTimer(null);
+  deckAutosaveIsLazy = false;
+  persistWorkingDeck();
+  if (deckHasNothingToSave()) return;
+  try {
+    setSyncIndicator(saveDeckToLibrarySync({ silent: true }) ? "saved" : "error");
+  } catch (error) {
+    console.error("Could not flush pending autosave before replacing the open deck", error);
     setSyncIndicator("error");
   }
 }

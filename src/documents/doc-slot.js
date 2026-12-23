@@ -184,7 +184,12 @@ export function documentSurfaceShown() {
 // read here for the reason this module imports almost nothing — and because at
 // the moment the library loader asks, state.localDeckId has not been assigned
 // yet (see loadDeckSnapshot).
-export function documentTabForOpenDeck(meta = state.meta, deckKey = null) {
+//
+// `cardCount` and `notes` are the content being opened, passed in for the same
+// reason as deckKey. A file of cards with nothing written in its Notes opens on
+// the cards: Notes would be an empty page, which reads as a file that lost what
+// was in it. Left out, the answer is the one for a file with no cards.
+export function documentTabForOpenDeck(meta = state.meta, deckKey = null, { cardCount = 0, notes = "" } = {}) {
   const remembered = deckKey ? rememberedDeckTab(deckKey) : null;
   if (remembered === "cards" || remembered === "notes") return remembered;
   if (remembered === "document" && hasDocSlot(DOC_SLOT_DOC, meta)) return "document";
@@ -200,6 +205,7 @@ export function documentTabForOpenDeck(meta = state.meta, deckKey = null) {
   // has done nothing but open the deck. That conversion is safe and it is still
   // there; it happens when they press Write, which is where it was before.
   if (meta?.notebook || meta?.pdf?.notebook) return "handwriting";
+  if (cardCount > 0 && !String(notes || "").trim()) return "cards";
   return "notes";
 }
 

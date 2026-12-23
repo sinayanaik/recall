@@ -203,6 +203,7 @@
     <link rel="stylesheet" href="styles/b5-notes-map.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b6-heading-ink.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b7-my-files.css?v=__BUILD__">
+    <link rel="stylesheet" href="styles/c0-phone-fit.css?v=__BUILD__">
 
     <!-- ── Module preloads ────────────────────────────────────────────────
          The app is ~130 ES modules and the browser discovers them by PARSING
@@ -1924,8 +1925,9 @@
 
                  On a phone the bar is ONE row beside the selection: highlight
                  (with its colour ▾), highlight-and-note, make a card, copy. This
-                 opens the second row with everything else — cloze, pin, move
-                 into a note, bulletify, quote, Aa, share, search, delete, done.
+                 opens two more rows with everything else — cloze, pin, to the
+                 Canvas, make a PDF, move into a note, bulletify, quote, Aa,
+                 share, search, delete, done.
                  Nothing is removed; nothing moves between groups either, so
                  every handler in src/main.js is untouched. CSS decides which
                  buttons the collapsed row shows (styles/70-selection-compact.css).
@@ -2754,7 +2756,7 @@
           <section class="help-section">
             <h3 class="help-section-title">5. Edit &amp; Format Cards</h3>
             <p>Click the pencil icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">✏</button> on the question or answer face — or <strong>long-press the card with a mouse</strong> — to edit. Click the save icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">💾</button> to save. Edits are always committed when you navigate away. <em>On phones and tablets, long-press selects text — use the pencil icon to edit.</em></p>
-            <p><strong>Select some text</strong> — reading or editing, it makes no difference — and the formatting bar appears with it. There is no permanent toolbar any more: every one of these buttons needs a selection to act on, so they now show up only when you have made one, and go away with it. On a phone the bar is a single row; tap <kbd>⋯</kbd> to fold out the styling controls.</p>
+            <p><strong>Select some text</strong> — reading or editing, it makes no difference — and the formatting bar appears with it. There is no permanent toolbar any more: every one of these buttons needs a selection to act on, so they now show up only when you have made one, and go away with it. On a phone the bar is a single row — highlight, <kbd>▾</kbd> to choose the colour, highlight and write a note, make a card, copy — and <kbd>⋯</kbd> opens everything else, with bold, italic and text colour under <kbd>Aa</kbd>.</p>
             <table class="help-table">
               <tr><td><kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd> <kbd>S</kbd></td><td>Bold, Italic, Underline, Strikethrough</td></tr>
               <tr><td><kbd>&lt;/&gt;</kbd></td><td>Inline code</td></tr>
