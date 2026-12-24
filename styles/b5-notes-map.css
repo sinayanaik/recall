@@ -56,7 +56,8 @@
 /* One row, never wrapping (mapFitHead, src/notes/map-view.js). Too narrow for
    all of it, it is .is-tight — the counts go into ⋯ — then .is-compact — the
    tools marked data-map-more="1" too — then .is-narrowest — "2", Open all and Fit —
-   and narrower still it scrolls sideways rather than taking rows. */
+   then .is-tiny — "3", Fold all — and narrower still it scrolls sideways rather
+   than taking rows. */
 .map-head {
   display: flex;
   flex-wrap: nowrap;
@@ -93,7 +94,8 @@
 
 .map-head.is-tight .map-status,
 .map-head.is-compact [data-map-more="1"],
-.map-head.is-narrowest [data-map-more="2"] {
+.map-head.is-narrowest [data-map-more="2"],
+.map-head.is-tiny [data-map-more="3"] {
   display: none;
 }
 
@@ -110,6 +112,10 @@
   min-height: 26px;
   padding: 2px 8px;
   font-size: 0.78rem;
+}
+
+.map-head.is-narrowest .map-tool {
+  padding: 2px 6px;
 }
 
 /* Reading (👁): nothing to arrange — no link handles, no Reset layout. */
@@ -382,6 +388,14 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
 }
 
+/* The section being read in the Notes (mapMarkHere, src/notes/map-view.js): a
+   ring standing off the box, so it is not taken for the picked one's glow and
+   shows on a box that is both. */
+.map-node.is-here {
+  outline: 2.5px solid color-mix(in srgb, #22c55e 78%, var(--text));
+  outline-offset: 3px;
+}
+
 .map-node.is-link-target {
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 55%, transparent);
 }
@@ -510,6 +524,110 @@
 
 .map-world.has-lit .map-cross-edge.is-lit .map-edge-line {
   stroke-width: 2.6;
+}
+
+/* ── Find ──────────────────────────────────────────────────────────────── */
+
+/* Over the Map's top corner, taking no room from it; clear of the side panel's
+   ‹ handle on the right edge, as the row of tools is. */
+.map-find-dock {
+  position: relative;
+  z-index: 4;
+  flex: 0 0 auto;
+  height: 0;
+}
+
+.map-find {
+  position: absolute;
+  top: 8px;
+  right: 40px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  box-sizing: border-box;
+  max-width: calc(100% - 48px);
+  padding: 5px 6px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--panel, var(--card));
+  color: var(--text);
+  box-shadow: var(--shadow, 0 8px 24px rgba(0, 0, 0, 0.25));
+}
+
+.map-find[hidden] {
+  display: none;
+}
+
+.map-find input {
+  flex: 1 1 200px;
+  min-width: 0;
+  width: 200px;
+  box-sizing: border-box;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.86rem;
+}
+
+.map-find-count {
+  flex: 0 0 auto;
+  min-width: 8ch;
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.map-find .map-tool {
+  min-width: 28px;
+  padding: 3px 6px;
+}
+
+.map-find .map-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+/* A finger's size, and type an iPhone does not zoom the page in on. */
+@media (pointer: coarse) {
+  .map-find input {
+    font-size: 16px;
+  }
+
+  .map-find .map-tool {
+    min-width: 36px;
+    min-height: 36px;
+  }
+}
+
+.map-world.has-found .map-node:not(.is-found):not(.is-found-in) {
+  opacity: 0.3;
+}
+
+.map-world.has-found .map-cross-edge .map-edge-line,
+.map-world.has-found .map-edge-tree,
+.map-world.has-found .map-edge-label,
+.map-world.has-found .map-edge-label-bg {
+  opacity: 0.35;
+}
+
+.map-node.is-found {
+  border-color: #d97706;
+  box-shadow: 0 0 0 2px color-mix(in srgb, #d97706 45%, transparent);
+}
+
+.map-node.is-found-in {
+  border-style: dashed;
+  border-color: #d97706;
+}
+
+.map-node.is-found-now {
+  border-color: #d97706;
+  box-shadow: 0 0 0 5px color-mix(in srgb, #d97706 75%, transparent);
 }
 
 /* ── Empty, and the popover ────────────────────────────────────────────── */

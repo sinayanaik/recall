@@ -728,6 +728,7 @@ const APP_SHELL = [
   `./src/notes/map-inline.js?v=${STAMP}`,
   `./src/notes/map-layout.js?v=${STAMP}`,
   `./src/notes/map-edit.js?v=${STAMP}`,
+  `./src/notes/map-find.js?v=${STAMP}`,
   `./src/notes/map-view.js?v=${STAMP}`,
   `./src/notes/map-to-canvas.js?v=${STAMP}`,
   `./src/notes/live/live-language.js?v=${STAMP}`,

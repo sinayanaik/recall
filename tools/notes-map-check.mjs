@@ -19,6 +19,8 @@
 //   • keys stay put when the words around a heading change;
 //   • a link added from the Map is a [[#…]] link where the model finds it again,
 //     and taking it away gives back the text it was added to;
+//   • Find finds what a box shows, whatever its case and accents, and nothing it
+//     does not show; and a place in the Notes is in the last heading before it;
 //   • the layout overlaps no two boxes, keeps the sides even, and a nudge moves
 //     a whole branch.
 
@@ -29,6 +31,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const model = await import(pathToFileURL(path.join(ROOT, "src/notes/map-model.js")).href);
 const edit = await import(pathToFileURL(path.join(ROOT, "src/notes/map-edit.js")).href);
 const layout = await import(pathToFileURL(path.join(ROOT, "src/notes/map-layout.js")).href);
+const find = await import(pathToFileURL(path.join(ROOT, "src/notes/map-find.js")).href);
 
 let failures = 0;
 let ran = 0;
@@ -726,6 +729,59 @@ must("a cut never lands in a formula and closes what it left open", () => {
 must("a sentence does not end at a full stop inside maths", () => {
   const s = model.mapFirstSentenceMd("The value $x = 1.5$ is the start of it all. Then more.");
   return s === "The value $x = 1.5$ is the start of it all." || s;
+});
+
+// ── Find, and where a place is ──
+const FIND = `Opening words about entropy.
+
+# Résumé of Heat
+
+Warmth goes from hot to cold.
+
+- Conduction: through solids
+- **Convection** in air
+
+## Chain rule
+
+- first bullet
+- second bullet
+
+# Cold
+
+Nothing but heat missing.
+`;
+const found = (m, query, options) => find.mapFindMatches(m, query, options).map((key) => m.byKey.get(key).plain || "(root)");
+must("Find matches titles and summaries, whatever the case and accents, in the Map's order", () => {
+  const m = build(FIND);
+  const got = [found(m, "resume"), found(m, "HEAT"), found(m, "hot to")];
+  return JSON.stringify(got) === JSON.stringify([["Résumé of Heat"], ["Résumé of Heat", "Cold"], ["Résumé of Heat"]]) || JSON.stringify(got);
+});
+must("Find wants every word typed, in any order, and nothing for no words", () => {
+  const m = build(FIND);
+  const got = [found(m, "rule chain"), found(m, "rule bullet"), found(m, "  "), found(m, "zebra")];
+  return JSON.stringify(got) === JSON.stringify([["Chain rule"], [], [], []]) || JSON.stringify(got);
+});
+must("Find leaves a summary that repeats its items to the items, and finds it with Leaves off", () => {
+  const m = build(FIND);
+  const got = [found(m, "second bullet"), found(m, "first bullet", { leaves: false })];
+  return got[0].join() === "second bullet" && got[1].join() === "Chain rule" || JSON.stringify(got);
+});
+must("Find finds no summary with Summaries off, and the words the Notes open with at the centre", () => {
+  const m = build(FIND);
+  const got = [found(m, "warmth"), found(m, "warmth", { summaries: false }), found(m, "entropy")];
+  return JSON.stringify(got) === JSON.stringify([["Résumé of Heat"], [], ["(root)"]]) || JSON.stringify(got);
+});
+must("a match folded away is under the folds that have to be opened for it", () => {
+  const m = build(FIND);
+  const folds = new Set([keyOf(m, "Résumé of Heat"), keyOf(m, "Chain rule"), keyOf(m, "Cold")]);
+  const over = find.mapFoldsOver(m, folds, keyOf(m, "second bullet"));
+  return over.join() === [keyOf(m, "Chain rule"), keyOf(m, "Résumé of Heat")].join() && !find.mapFoldsOver(m, folds, keyOf(m, "Cold")).length || JSON.stringify(over);
+});
+must("a place in the Notes is in the last heading at or before it, else at the centre", () => {
+  const m = build(FIND);
+  const at = (words, by = 0) => m.byKey.get(find.mapSectionAt(m, FIND.indexOf(words) + by))?.plain;
+  const got = [at("Opening"), at("# Résumé"), at("# Résumé", -1), at("Conduction"), at("second"), at("# Cold"), at("missing")];
+  return JSON.stringify(got) === JSON.stringify(["", "Résumé of Heat", "", "Résumé of Heat", "Chain rule", "Cold", "Cold"]) || JSON.stringify(got);
 });
 
 console.log(`CHECK: ${ran} checks · ${failures} failed`);

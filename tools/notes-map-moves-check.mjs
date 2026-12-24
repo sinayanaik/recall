@@ -2,9 +2,11 @@
 // and an edit do to it. The Map itself — what is drawn, links, jumps, To the
 // Canvas — is tools/notes-map-browser-check.mjs; this is a second file so that
 // the two can run side by side. Every press and drag here is a real one, sent
-// through the browser's own input.
+// through the browser's own input. In two parts that need nothing of each other:
 //
 //   node tools/notes-map-moves-check.mjs
+//   node tools/notes-map-moves-check.mjs hand     (folds, drags, redraws, Fit)
+//   node tools/notes-map-moves-check.mjs reading  (Where you are, and Find)
 //   MAP_SHOTS=<dir> node tools/notes-map-moves-check.mjs   (pictures)
 
 import { spawn } from "node:child_process";
@@ -15,6 +17,7 @@ import { findChrome, launchChrome, connect, openPage } from "./cdp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const WATCHDOG_MS = 150000;
+const PART = process.argv[2] || "all";
 
 function serveOn(dir) {
   return new Promise((resolve, reject) => {
@@ -91,12 +94,14 @@ const longNote = (chapters, sections, items) => Array.from({ length: chapters },
   Array.from({ length: sections }, (_u, s) => `## Section ${c}.${s}\n\nA sentence opens section ${c}.${s} here.\n\n${
     Array.from({ length: items }, (_v, i) => `- item ${c}.${s}.${i}\n`).join("")}`).join("\n")}`).join("\n");
 
+const LONG = longNote(14, 8, 5);
+
 const SETUP_SRC = `async (notes) => {
   const paths = [
     "/src/ui/boot-screens.js?v=__BUILD__", "/src/cloud/supabase-client.js?v=__BUILD__", "/src/cards/new-deck.js?v=__BUILD__",
     "/src/boot.js?v=__BUILD__", "/src/core/state.js?v=__BUILD__", "/src/ui/view-mode.js?v=__BUILD__",
-    "/src/notes/notes-view.js?v=__BUILD__", "/src/notes/notes-history.js?v=__BUILD__", "/src/notes/map-view.js?v=__BUILD__",
-    "/src/ui/split-parts.js?v=__BUILD__"
+    "/src/notes/notes-view.js?v=__BUILD__", "/src/notes/scroll-anchor.js?v=__BUILD__", "/src/notes/notes-history.js?v=__BUILD__", "/src/notes/map-view.js?v=__BUILD__",
+    "/src/ui/split-parts.js?v=__BUILD__", "/src/notes/notes-editor.js?v=__BUILD__"
   ];
   const mods = await Promise.all(paths.map((p) => import(p)));
   const api = {};
@@ -247,6 +252,7 @@ try {
   await page.goto(`${server.base}/index.html`);
   await page.evaluate(SETUP_SRC, NOTES);
 
+  if (PART !== "reading") {
   // ── Folding ──
   const alone = await openAlone(NOTES);
   check("the Map is on its own", alone.mode === "map" && !alone.split, alone);
@@ -374,7 +380,6 @@ try {
   await snap("dragged.png");
 
   // ── Fit, and a long note ──
-  const LONG = longNote(14, 8, 5);
   await openAlone(LONG);
   keys = await drawn();
   check("a long note opens folded, and at least its first level shows", keys.length <= 121 && keys.length >= 15, keys.length);
@@ -422,6 +427,147 @@ try {
   })`);
   check("reading, a tap on a line lights that line and its two boxes only", line && lit.lines.length === 1 && lit.lines[0] === `${line.from}>${line.to}` && lit.boxes.join() === [line.from, line.to].sort().join(), { line, lit });
   await inApp("api.toggleMapReadMode();");
+
+  }
+  if (PART !== "hand") {
+  // ── Where you are ──
+  const para = (about) => Array.from({ length: 12 }, (_, i) => `Line ${i + 1} of what there is to say on ${about}, so that it scrolls.`).join(" ");
+  const READ = `# Book\n\n${para("the book")}\n\n${["Alpha", "Beta", "Gamma", "Delta"].map((name) => `## ${name}\n\n${para(name)}\n\n### ${name} detail\n\n${para(`${name} up close`)}\n\n${para(`${name} again`)}\n\n- ${name} one\n- ${name} two\n`).join("\n")}`;
+  const ringed = () => page.evaluate(`() => [...document.querySelectorAll("#notesMapStage .map-node.is-here")].map((n) => n.dataset.key).join()`);
+  await openAlone(READ);
+  const unread = await ringed();
+  await inApp(`api.setViewMode("notes"); api.commitNotesEditIfActive(); await api.renderNotesView(); await settle(500); api.openSplitPart("map"); await settle(900);`);
+  // Real wheel turns over the Notes, to where a heading is just above the line
+  // the reader's place is taken from.
+  const readTo = async (words) => {
+    const over = await page.evaluate(`() => { const r = document.getElementById("notesView").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }`);
+    const by = await page.evaluate(`(words) => {
+      const v = document.getElementById("notesView");
+      const h = [...v.querySelectorAll("h1, h2, h3")].find((n) => n.textContent.replace("▸", "").trim() === words);
+      return h.getBoundingClientRect().top - v.getBoundingClientRect().top - 20;
+    }`, words);
+    await page.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: over.x, y: over.y, deltaX: 0, deltaY: by, pointerType: "mouse" });
+    await settle(700);
+  };
+  const steps = [await ringed()];
+  for (const words of ["Beta", "Gamma detail", "Alpha"]) { await readTo(words); steps.push(await ringed()); }
+  check("reading, the box of the section on screen wears the ring", unread === "" && steps.join(" ") === "book beta gamma-detail alpha", { unread, steps });
+  await snap("here.png");
+  await inApp(`api.state.meta = { ...api.state.meta, notesMap: { v: 2, fold: ["gamma"] } }; api.notesMapForCheck.mapPaintMap(); await settle(200);`);
+  await readTo("Gamma detail");
+  check("...or, folded away, the box it is folded into", (await ringed()) === "gamma", await ringed());
+  // The Map moved off by hand: it stays there until the reader is back in the Notes.
+  const paper = await page.evaluate(`() => { const r = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect(); return { x: r.left + 30, y: r.bottom - 30, w: r.width, h: r.height }; }`);
+  await drag(paper, { x: paper.x + 1400, y: paper.y });
+  await settle(200);
+  const inPane = (key) => page.evaluate(`(key) => {
+    const v = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const r = [...document.querySelectorAll("#notesMapStage .map-node")].find((n) => n.dataset.key === key)?.getBoundingClientRect();
+    return Boolean(r && r.left >= v.left && r.right <= v.right && r.top >= v.top && r.bottom <= v.bottom);
+  }`, key);
+  await inApp(`document.getElementById("notesView").scrollTop = 0; await settle(500);`);
+  const left = { ringed: await ringed(), inPane: await inPane("book") };
+  await readTo("Delta");
+  const follows = { ringed: await ringed(), inPane: await inPane("delta") };
+  check("the Map moves to keep it in view, but not from under a hand that has just moved the Map", left.ringed === "book" && !left.inPane && follows.ringed === "delta" && follows.inPane, { left, follows });
+  // Writing: Live editing scrolls a surface of its own.
+  const writing = await inApp(`
+    api.enterNotesEditing(); await settle(600);
+    const live = api.isLiveNotesEditing?.();
+    const surface = (live && api.liveNotesSurface()) || document.getElementById("notesEdit");
+    const scroller = [surface, ...surface.querySelectorAll("*")].find((n) => n.scrollHeight > n.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(n).overflowY)) || surface;
+    scroller.scrollTop = 0; await settle(500);
+    const top = document.querySelector("#notesMapStage .map-node.is-here")?.dataset.key;
+    scroller.scrollTop = scroller.scrollHeight; await settle(500);
+    const end = document.querySelector("#notesMapStage .map-node.is-here")?.dataset.key;
+    api.commitNotesEditIfActive(); await settle(400);
+    return { live: Boolean(live), top, end };`);
+  check("writing, it follows the editor as it scrolls", writing.top === "book" && /^(delta|gamma)/.test(writing.end || ""), writing);
+  await readTo("Beta");
+  await settle(400);
+  await inApp(`api.closeSplitPart(); api.setViewMode("map"); await settle(900);`);
+  check("with the Map alone, it is where the Notes were left", (await ringed()) === "beta", await ringed());
+
+  // ── Find ──
+  await openAlone(LONG);
+  const typeIn = (words) => page.call("Input.insertText", { text: words });
+  const pressKey = async (key, { shift = false, code = key } = {}) => {
+    const text = key === "Enter" ? "\r" : key.length === 1 ? key : undefined;
+    const vk = { Enter: 13, Escape: 27, "/": 191 }[key];
+    await page.call("Input.dispatchKeyEvent", { type: text ? "keyDown" : "rawKeyDown", key, code, text, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 });
+    await page.call("Input.dispatchKeyEvent", { type: "keyUp", key, code, windowsVirtualKeyCode: vk, modifiers: shift ? 8 : 0 });
+    await settle(250);
+  };
+  const finding = () => page.evaluate(`() => {
+    const v = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+    const on = document.querySelector("#notesMapStage .map-node.is-found-now");
+    const r = on?.getBoundingClientRect();
+    return {
+      open: !document.querySelector("#notesMapStage .map-find").hidden, typing: document.activeElement === document.querySelector("#notesMapStage .map-find input"),
+      count: document.querySelector("#notesMapStage .map-find-count").textContent, on: on?.querySelector(".map-node-title")?.textContent || "",
+      off: r ? Math.round(Math.hypot(r.left + r.width / 2 - v.left - v.width / 2, r.top + r.height / 2 - v.top - v.height / 2)) : null,
+      dimmed: document.querySelector("#notesMapStage .map-world").classList.contains("has-found"), boxes: document.querySelectorAll("#notesMapStage .map-node").length,
+      picked: document.querySelector("#notesMapStage .map-node.is-picked .map-node-title")?.textContent || ""
+    };
+  }`);
+  const unfound = (await drawn()).length;
+  const metaBefore = JSON.stringify(await mapMeta());
+  await page.evaluate(`() => document.getElementById("notesMapStage").focus()`);
+  await pressKey("/", { code: "Slash" });
+  const opens = await finding();
+  await typeIn("ITEM .3.4");
+  await settle(400);
+  const first = await finding();
+  check("/ opens Find, and typing lights the first match, in the middle, its folded branch opened", opens.open && opens.typing && first.count === "1 of 14" && first.on === "item 0.3.4" && first.off <= 2 && first.dimmed && first.boxes > unfound, { opens, first });
+  await snap("find.png");
+  await pressKey("Enter");
+  const second = await finding();
+  await pressKey("Enter", { shift: true });
+  await pressKey("Enter", { shift: true });
+  const last = await finding();
+  check("Enter goes on, Shift+Enter back and round, one branch open at a time", second.on === "item 1.3.4" && last.on === "item 13.3.4" && last.count === "14 of 14" && last.off <= 2 && last.boxes === first.boxes, { second, last });
+  await pressKey("Escape");
+  const closed = await finding();
+  check("Esc closes it with the box picked, and nothing is written to the file", !closed.open && !closed.dimmed && closed.picked === "item 13.3.4" && JSON.stringify(await mapMeta()) === metaBefore, { closed, meta: await mapMeta() });
+  await tool("find");
+  await settle(200);
+  await typeIn("zebra");
+  await settle(400);
+  const none = await finding();
+  check("words that are on no box say so, and dim nothing", none.count === "Not on the Map" && !none.dimmed && !none.on, none);
+  await pressKey("Escape");
+  // A branch opened by hand afterwards is written; the one Find opened is not.
+  const folded = await inApp(`
+    api.notesMapForCheck.mapToggleFold("chapter-3"); await settle(200);
+    return api.state.meta.notesMap.fold;`);
+  check("...and a branch opened by hand after it is all the file is told of", !folded.includes("chapter-3") && folded.includes("chapter-13") && folded.length === 13, folded);
+
+  // ── A phone ──
+  await page.call("Emulation.setDeviceMetricsOverride", { width: 390, height: 800, deviceScaleFactor: 1, mobile: true });
+  await openAlone(NOTES);
+  await settle(300);
+  await tool("find");
+  await settle(200);
+  await typeIn("orbit");
+  await settle(400);
+  const phone = await page.evaluate(`() => {
+    const seen = (n) => { const r = n.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return r.left >= 0 && r.right <= innerWidth && (hit === n || n.contains(hit)); };
+    return { tool: seen(document.querySelector('#notesMapStage [data-map-action="find"]')), field: [...document.querySelectorAll("#notesMapStage .map-find input, #notesMapStage .map-find button")].map(seen), count: document.querySelector("#notesMapStage .map-find-count").textContent, wide: document.documentElement.scrollWidth };
+  }`);
+  check("on a phone Find is on the row, and its bar is all in reach", phone.tool && phone.field.length === 4 && phone.field.every(Boolean) && phone.count === "1 of 1" && phone.wide <= 390, phone);
+  await snap("find-phone.png");
+  const rows = {};
+  for (const width of [412, 390, 360]) {
+    await page.call("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: true });
+    await settle(400);
+    rows[width] = await page.evaluate(`() => [...document.querySelectorAll("#notesMapStage .map-head .map-tool")].filter((n) => n.offsetWidth).map((n) => {
+      const r = n.getBoundingClientRect();
+      return [n.textContent, [r.left + 3, r.right - 3].every((x) => x < innerWidth && n.contains(document.elementFromPoint(x, r.top + r.height / 2)))];
+    })`);
+  }
+  check("...and no tool on its row is under another, at any phone's width", Object.values(rows).every((row) => row.length >= 5 && row.every(([, clear]) => clear) && row.some(([name]) => name === "Find")), rows);
+  await pressKey("Escape");
+  }
 
   const errors = await page.evaluate("() => window.__errs");
   check("nothing threw", errors.filter((e) => !/does not touch the database|Failed to fetch/.test(e)).length === 0, errors);

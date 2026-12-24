@@ -19,6 +19,10 @@
 //                      a dashed one (a mention): Make it a link, Show in the Notes
 //   drag the paper     pans; the wheel pans, Ctrl+wheel or a pinch zooms
 //   F, +, −, 0         fit, zoom in, zoom out, reset the zoom
+//   /, or Find         finds words on the Map; Enter and Shift+Enter step
+//
+// With the Notes beside it, the box of the section being read wears a ring and
+// is kept in view (mapMarkHere).
 //
 // Kept for each file, in meta.notesMap: `off` (each dragged box's nudge), `side`
 // (which side of the centre the branches it was in hang on) and `fold` (the
@@ -26,6 +30,7 @@
 // (Leaves, Summaries, Mentions), recall:notes-map-v1.
 
 import { el } from "../core/dom.js?v=__BUILD__";
+import { notesAutoScrolling } from "../core/gesture.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
 import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
@@ -34,15 +39,20 @@ import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
 import { openSplitPart, setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
+import { textareaOffsetFromScroll } from "./caret.js?v=__BUILD__";
 import { revealNotesCaretAt } from "./caret-line.js?v=__BUILD__";
 import { isLiveNotesEditing, liveRevealAt, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
-import { findRenderedNoteRange, revealNoteAnchor, revealRenderedNoteRange } from "./anchors.js?v=__BUILD__";
+import { findRenderedNoteRange, resolveRawNoteIndex, revealNoteAnchor, revealRenderedNoteRange } from "./anchors.js?v=__BUILD__";
+import { activeChapterIndex } from "./paged-view.js?v=__BUILD__";
 import { NOTES_BLOCK_SELECTOR, notesBlockForRawOffset } from "./raw-offset.js?v=__BUILD__";
 import { rawEditorValueFor } from "./notes-edit-split.js?v=__BUILD__";
 import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
 import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
+import { newerReadingPosition, resumePositionForOpen } from "./reading-position.js?v=__BUILD__";
+import { currentDeckKey, currentReadingAnchor, currentReadingAnchorDeckKey, rawOffsetForCurrentNotesScroll } from "./scroll-anchor.js?v=__BUILD__";
 import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
 import { addMapLink, mapLinkAddress, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
+import { mapFindMatches, mapFoldsOver, mapSectionAt } from "./map-find.js?v=__BUILD__";
 import { mapInlineHtml } from "./map-inline.js?v=__BUILD__";
 import { layoutMap, routeCross, treePath } from "./map-layout.js?v=__BUILD__";
 import {
@@ -121,6 +131,11 @@ function mapFolds(model) {
   return new Set(mapSaved(model).fold || mapDefaultFolds(model, { leaves: mapPrefs.leaves }));
 }
 
+// The branches Find has opened to show what it found: open on the screen only,
+// and one match's at a time, so that looking for something changes nothing in
+// the file and does not leave the whole Map open behind it.
+let mapFindOpened = new Set();
+
 // Written to the file, the keys the Notes no longer have dropped.
 function mapWriteMapMeta(patch, model) {
   const saved = mapSaved(model);
@@ -155,6 +170,7 @@ const mapUi = {
   empty: null,
   status: null,
   popover: null,
+  find: null, // Find's own bar: { bar, input, count, back, next }
   head: null,
   more: null,
   toggles: {}
@@ -192,6 +208,7 @@ let mapRepaintTimer = 0;
 let mapRepaintPending = false; // the Notes changed under a hand: drawn once it lets go
 let mapWatchedNotes = null;
 let mapWatchedTitle = null;
+let mapWatchedChapter = 0;
 
 function mapDeckKey() {
   return `${state.deckId || ""}|${state.localDeckId || ""}`;
@@ -220,7 +237,8 @@ function mapButton(label, title, action, { toggle = null, more = 0 } = {}) {
   b.dataset.mapAction = action;
   // Folded into ⋯ when the row is too narrow for it (mapFitHead): tier 1 as
   // soon as it is, tier 2 (Open all, Fit) only when even that is not enough —
-  // a phone, which keeps Leaves to Fold all on the row and pinches to zoom.
+  // a phone, which keeps Leaves to Fold all on the row and pinches to zoom —
+  // and tier 3 (Fold all) on a phone narrower still, where Find stays.
   if (more) b.dataset.mapMore = String(more);
   if (toggle) {
     b.setAttribute("aria-pressed", mapPrefs[toggle] ? "true" : "false");
@@ -256,7 +274,8 @@ function mapBuildStage() {
   const tools2 = document.createElement("div");
   tools2.className = "map-tools";
   tools2.append(
-    mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all"),
+    mapButton("Find", "Find words on the Map (/)", "find"),
+    mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all", { more: 3 }),
     mapButton("Open all", "Open every folded branch", "open-all", { more: 2 }),
     mapButton("Fit", "Fit the whole Map on screen (F)", "fit", { more: 2 }),
     mapButton("−", "Zoom out (−)", "zoom-out", { more: 1 }),
@@ -303,11 +322,12 @@ function mapBuildStage() {
   mapUi.popover.className = "map-popover";
   mapUi.popover.hidden = true;
 
-  stage.append(head, mapUi.viewport, mapUi.empty, mapUi.popover);
+  stage.append(head, mapBuildFindBar(), mapUi.viewport, mapUi.empty, mapUi.popover);
 
   head.addEventListener("click", mapOnToolClick);
   mapWireViewport();
   stage.addEventListener("keydown", mapOnKeyDown);
+  mapWatchReading();
   return true;
 }
 
@@ -495,16 +515,19 @@ function mapPaintMap({ refit = false, keepAt = null } = {}) {
   const heldAt = keepAt && mapCurrent.layout?.pos.get(keepAt);
   const source = mapNotesBody();
   const model = mapCurrentModel();
-  const folds = mapFolds(model);
-  mapCurrent.folds = folds;
-  const visible = mapVisibilityFor(model, folds);
   if (mapView.deckKey !== mapDeckKey()) {
     mapView.deckKey = mapDeckKey();
     mapView.fitted = false;
     mapPickedKey = null;
     mapLinkFromKey = null;
     mapSides = {};
+    mapHereKey = null;
+    mapCloseFind({ forget: true });
   }
+  const folds = mapFolds(model);
+  mapFindOpened.forEach((key) => folds.delete(key));
+  mapCurrent.folds = folds;
+  const visible = mapVisibilityFor(model, folds);
   if (refit) mapSides = {};
   mapClosePopover();
 
@@ -531,6 +554,12 @@ function mapPaintMap({ refit = false, keepAt = null } = {}) {
   if (!sameLayout) mapPositionNodes();
   if (!sameEdges) mapPaintEdges();
   mapLightNode(elements.has(mapLitKey) ? mapLitKey : null);
+  mapShowHere();
+  mapScheduleHere();
+  if (mapFind.open) {
+    mapLookUp();
+    mapShowFound();
+  }
 
   const empty = model.nodes.length <= 1;
   mapUi.empty.hidden = !empty;
@@ -835,6 +864,7 @@ function mapOnViewportResize() {
   if (was && Math.abs(was.w - rect.width) < 1 && Math.abs(was.h - rect.height) < 1) return;
   if (mapView.fitMode) {
     mapFitView({ whole: mapView.fitMode === "whole" });
+    mapFollowHere();
     return;
   }
   if (was) {
@@ -895,7 +925,9 @@ function mapWireViewport() {
   vp.addEventListener("pointercancel", mapOnPointerCancel);
   vp.addEventListener("wheel", mapOnWheel, { passive: false });
   vp.addEventListener("pointerover", (event) => {
-    const box = event.target.closest?.(".map-node");
+    // Not while finding: the Map moves under a pointer that is standing still,
+    // and what it came to rest on would light instead of what was found.
+    const box = !mapFind.open && event.target.closest?.(".map-node");
     if (box) mapLightNode(box.dataset.key);
   });
   vp.addEventListener("pointerout", (event) => {
@@ -1133,14 +1165,20 @@ function mapOnKeyDown(event) {
   if (event.target.matches?.("input, textarea")) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key;
+  // A tool with the keyboard on it is pressed by these, whatever box is picked.
+  if ((key === "Enter" || key === " ") && event.target.closest?.("button")) return;
   if (key === "Escape") {
     if (!mapUi.popover.hidden) mapClosePopover();
     else if (mapLinkFromKey) mapCancelLinkMode();
+    else if (mapFind.open) mapCloseFind();
     else mapPick(null);
     event.preventDefault();
     event.stopPropagation();
   } else if (key === "f" || key === "F") {
     mapFitView({ whole: true });
+    event.preventDefault();
+  } else if (key === "/") {
+    mapOpenFind();
     event.preventDefault();
   } else if (key === "+" || key === "=") {
     mapZoomAt(1.2);
@@ -1199,6 +1237,257 @@ function mapLightEdge(index) {
   mapUi.world.classList.add("has-lit");
   mapUi.world.querySelector(`.map-cross-edge[data-edge="${index}"]`)?.classList.add("is-lit");
   [edge.drawnFrom, edge.drawnTo].forEach((k) => mapCurrent.elements?.get(k)?.classList.add("is-lit"));
+}
+
+// ── Where you are ─────────────────────────────────────────────────────────
+//
+// The box of the section being read (or, writing, the one at the top of the
+// editor) wears a ring, so that the Map says where in the whole the reader is;
+// folded away, the box it is folded into does. It follows the Notes as they
+// scroll, and the Map moves to keep it in view — by no more than it must, and
+// only while the reader's last touch was outside the Map: one who has just
+// moved the Map, or pressed a box on it, is looking at what they chose. With
+// the Map alone it is the place the Notes would reopen at.
+
+// Finding the place costs a hit test and a search of the text round it
+// (rawOffsetForCurrentNotesScroll), so ten times a second and not every frame —
+// and once a second while the teleprompter moves the Notes, where a late frame
+// is a hitch in the moving text.
+const MAP_HERE_MS = 100;
+const MAP_HERE_TELEPROMPTER_MS = 1000;
+const MAP_IN_VIEW_PAD = 24;
+let mapHereKey = null;
+let mapHereTimer = 0;
+let mapHandHere = false;
+
+function mapWatchReading() {
+  el.notesView?.addEventListener("scroll", mapScheduleHere, { passive: true });
+  // Live editing passes its own scrolling on to the text box behind it.
+  el.notesEdit?.addEventListener("scroll", mapScheduleHere, { passive: true });
+  ["pointerdown", "wheel", "keydown"].forEach((kind) => document.addEventListener(kind, (event) => {
+    mapHandHere = mapUi.stage.contains(event.target);
+  }, { capture: true, passive: true }));
+}
+
+function mapScheduleHere() {
+  if (mapHereTimer || !isPartShown("map")) return;
+  mapHereTimer = setTimeout(() => {
+    mapHereTimer = 0;
+    mapMarkHere();
+  }, notesAutoScrolling() ? MAP_HERE_TELEPROMPTER_MS : MAP_HERE_MS);
+}
+
+function mapReadingOffset() {
+  if (isPartShown("notes")) return isNotesEditing() && el.notesEdit ? textareaOffsetFromScroll(el.notesEdit) : rawOffsetForCurrentNotesScroll();
+  const key = currentDeckKey();
+  const place = newerReadingPosition(currentReadingAnchorDeckKey === key ? currentReadingAnchor : null, resumePositionForOpen(state.meta, key));
+  return place ? resolveRawNoteIndex(place) ?? place.offset : null;
+}
+
+function mapMarkHere() {
+  if (!isPartShown("map") || !mapCurrent.model) return;
+  const offset = mapReadingOffset();
+  if (offset == null) return;
+  const key = mapSectionAt(mapCurrent.model, offset);
+  if (key === mapHereKey) return;
+  mapHereKey = key;
+  mapShowHere();
+  mapFollowHere();
+}
+
+function mapHereBox() {
+  const { model, visible } = mapCurrent;
+  return mapHereKey && model?.byKey.has(mapHereKey) ? mapDrawnAncestor(model, visible, mapHereKey) : null;
+}
+
+function mapShowHere() {
+  const here = mapHereBox();
+  mapCurrent.elements?.forEach((box, key) => {
+    if (box.classList.contains("is-here") === (key === here)) return;
+    box.classList.toggle("is-here", key === here);
+    if (key === here) box.setAttribute("aria-current", "location");
+    else box.removeAttribute("aria-current");
+  });
+}
+
+function mapFollowHere() {
+  const at = mapCurrent.layout?.pos.get(mapHereBox());
+  const rect = mapUi.viewport.getBoundingClientRect();
+  if (!at || !rect.width || !rect.height || mapHandHere || mapHandBusy() || mapFind.open) return;
+  const { scale } = mapView;
+  // How far one axis has to move for the box to be inside it; a box too big for
+  // the pane shows its start.
+  const intoView = (from, size, room) => {
+    if (from >= 0 && from + size <= room) return 0;
+    const pad = Math.max(0, Math.min(MAP_IN_VIEW_PAD, (room - size) / 2));
+    return from < 0 || size > room ? pad - from : room - pad - size - from;
+  };
+  const dx = intoView(mapView.tx + at.x * scale, at.w * scale, rect.width);
+  const dy = intoView(mapView.ty + at.y * scale, at.h * scale, rect.height);
+  if (!dx && !dy) return;
+  mapView.tx += dx;
+  mapView.ty += dy;
+  mapApplyView();
+}
+
+// ── Find ──────────────────────────────────────────────────────────────────
+//
+// A bar over the Map's corner: what is typed lights the boxes that hold it, the
+// rest step back, and the one it is on — "3 of 12" — is brought to the middle.
+// Enter and Shift+Enter go on and back. A match in a folded branch opens that
+// branch while it is the one shown (mapFindOpened), never in the file. Closing
+// leaves the box it was on picked, for Enter to take the Notes to it.
+
+const MAP_FIND_WAIT_MS = 120;
+const mapFind = { open: false, matches: [], at: -1 };
+let mapFindTimer = 0;
+
+function mapBuildFindBar() {
+  const bar = document.createElement("div");
+  bar.className = "map-find";
+  bar.setAttribute("role", "search");
+  bar.hidden = true;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "Find on the Map";
+  input.setAttribute("aria-label", "Find on the Map");
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.enterKeyHint = "search";
+  const count = document.createElement("span");
+  count.className = "map-find-count";
+  count.setAttribute("aria-live", "polite");
+  const key = (sign, title, run) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "map-tool";
+    b.textContent = sign;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", run);
+    return b;
+  };
+  const back = key("↑", "Previous match (Shift+Enter)", () => mapStepFind(-1));
+  const next = key("↓", "Next match (Enter)", () => mapStepFind(1));
+  input.addEventListener("input", () => {
+    clearTimeout(mapFindTimer);
+    mapFindTimer = setTimeout(mapRunFind, MAP_FIND_WAIT_MS);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      // Enter before the wait is over is for the words as they are now.
+      if (mapFindTimer) mapRunFind();
+      else mapStepFind(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      mapCloseFind();
+    }
+  });
+  bar.append(input, count, back, next, key("×", "Close Find (Esc)", () => mapCloseFind()));
+  mapUi.find = { bar, input, count, back, next };
+  // Of no height itself, so that the Map does not move when the bar comes up.
+  const dock = document.createElement("div");
+  dock.className = "map-find-dock";
+  dock.appendChild(bar);
+  return dock;
+}
+
+function mapOpenFind() {
+  mapClosePopover();
+  if (mapLinkFromKey) mapCancelLinkMode();
+  mapFind.open = true;
+  mapUi.find.bar.hidden = false;
+  mapUi.stage.querySelector('[data-map-action="find"]')?.setAttribute("aria-pressed", "true");
+  mapLightNode(null);
+  mapUi.find.input.focus({ preventScroll: true });
+  mapUi.find.input.select();
+  mapRunFind();
+}
+
+// `forget`: another file is open, and the words were for the last one.
+function mapCloseFind({ forget = false } = {}) {
+  clearTimeout(mapFindTimer);
+  mapFindTimer = 0;
+  if (forget) {
+    mapFindOpened = new Set();
+    if (mapUi.find) mapUi.find.input.value = "";
+  }
+  if (!mapFind.open) return;
+  const on = mapFind.matches[mapFind.at];
+  Object.assign(mapFind, { open: false, matches: [], at: -1 });
+  mapUi.find.bar.hidden = true;
+  mapUi.stage.querySelector('[data-map-action="find"]')?.setAttribute("aria-pressed", "false");
+  mapShowFound();
+  if (forget) return;
+  if (on) mapPick(on);
+  mapUi.stage.focus({ preventScroll: true });
+}
+
+// The matches there are now, staying on the one it was on if it is still one.
+function mapLookUp() {
+  const on = mapFind.matches[mapFind.at];
+  mapFind.matches = mapFindMatches(mapCurrent.model, mapUi.find.input.value, mapPrefs);
+  mapFind.at = Math.max(mapFind.matches.indexOf(on), mapFind.matches.length ? 0 : -1);
+}
+
+function mapRunFind() {
+  clearTimeout(mapFindTimer);
+  mapFindTimer = 0;
+  mapLookUp();
+  mapGoToFound();
+}
+
+function mapStepFind(by) {
+  const { matches } = mapFind;
+  if (!matches.length) return;
+  mapFind.at = (mapFind.at + by + matches.length) % matches.length;
+  mapGoToFound();
+}
+
+function mapGoToFound() {
+  const key = mapFind.matches[mapFind.at];
+  if (!key) { mapShowFound(); return; }
+  const { model } = mapCurrent;
+  const over = new Set(mapFoldsOver(model, mapFolds(model), key));
+  if (over.size !== mapFindOpened.size || [...over].some((k) => !mapFindOpened.has(k))) {
+    mapFindOpened = over;
+    mapPaintMap(); // shows what is found as well
+  } else {
+    mapShowFound();
+  }
+  mapCentreOn(key);
+}
+
+function mapCentreOn(key) {
+  const at = mapCurrent.layout?.pos.get(key);
+  const rect = mapUi.viewport.getBoundingClientRect();
+  if (!at || !rect.width || !rect.height) return;
+  mapView.scale = Math.max(mapView.scale, MAP_READABLE_SCALE);
+  mapView.tx = rect.width / 2 - (at.x + at.w / 2) * mapView.scale;
+  mapView.ty = rect.height / 2 - (at.y + at.h / 2) * mapView.scale;
+  mapView.fitted = true;
+  mapView.fitMode = null;
+  mapApplyView();
+}
+
+function mapShowFound() {
+  const { matches, at, open } = mapFind;
+  const { model, visible, elements } = mapCurrent;
+  const found = new Set(matches);
+  // A match folded away lights the box it is folded into, more faintly.
+  const holds = new Set(matches.filter((key) => !visible(key)).map((key) => mapDrawnAncestor(model, visible, key)));
+  mapUi.world.classList.toggle("has-found", matches.length > 0);
+  elements.forEach((box, key) => {
+    box.classList.toggle("is-found", found.has(key));
+    box.classList.toggle("is-found-in", !found.has(key) && holds.has(key));
+    box.classList.toggle("is-found-now", key === matches[at]);
+  });
+  const { input, count, back, next } = mapUi.find;
+  count.textContent = !open || !input.value.trim() ? "" : matches.length ? `${at + 1} of ${matches.length}` : "Not on the Map";
+  back.disabled = next.disabled = !matches.length;
 }
 
 // ── Picking, folding, going to the Notes ──────────────────────────────────
@@ -1270,6 +1559,7 @@ function mapOpenMoreMenu() {
   caption.className = "map-popover-title";
   caption.textContent = mapUi.status?.textContent || "";
   menu.appendChild(caption);
+  if (mapUi.head?.classList.contains("is-tiny")) menu.appendChild(mapMenuButton("Fold all", () => mapFoldAll(true)));
   if (mapUi.head?.classList.contains("is-narrowest")) {
     menu.append(
       mapMenuButton("Open all", () => mapFoldAll(false)),
@@ -1305,12 +1595,14 @@ function mapFitHead() {
   const head = mapUi.head;
   if (!head || !head.clientWidth) return;
   const over = () => head.scrollWidth > head.clientWidth + 1;
-  head.classList.remove("is-tight", "is-compact", "is-narrowest");
+  head.classList.remove("is-tight", "is-compact", "is-narrowest", "is-tiny");
   if (!over()) return;
   head.classList.add("is-tight");
   if (!over()) return;
   head.classList.add("is-compact");
-  if (over()) head.classList.add("is-narrowest");
+  if (!over()) return;
+  head.classList.add("is-narrowest");
+  if (over()) head.classList.add("is-tiny");
 }
 
 // ── Read (👁) or arrange (✎) ──────────────────────────────────────────────
@@ -1364,9 +1656,10 @@ export function paintMapEditPill() {
 function mapToggleFold(key) {
   const node = mapCurrent.model?.byKey.get(key);
   if (!node || !node.children.length) return;
-  const folds = new Set(mapCurrent.folds);
-  if (folds.has(key)) folds.delete(key);
+  const folds = mapFolds(mapCurrent.model); // the file's, not what Find has open
+  if (mapCurrent.folds.has(key)) folds.delete(key);
   else folds.add(key);
+  mapFindOpened.delete(key);
   mapWriteMapMeta({ fold: [...folds] }, mapCurrent.model);
   mapPaintMap({ keepAt: key });
 }
@@ -1406,6 +1699,7 @@ function mapFoldAll(fold) {
     // Not the centre itself: folding that would leave one box and nothing else.
     ? model.nodes.filter((node) => node.kind === MAP_KIND_HEADING && node.children.length && node.key !== model.centerKey).map((node) => node.key)
     : [];
+  mapFindOpened.clear();
   mapWriteMapMeta({ fold: keys }, model);
   mapPaintMap({ refit: true });
 }
@@ -1824,6 +2118,7 @@ function mapOnToolClick(event) {
     return;
   }
   if (action === "more") { mapOpenMoreMenu(); return; }
+  if (action === "find") { if (mapFind.open) mapCloseFind(); else mapOpenFind(); return; }
   if (action === "fold-all") mapFoldAll(true);
   else if (action === "open-all") mapFoldAll(false);
   else if (action === "fit") mapFitView({ whole: true });
@@ -1882,6 +2177,9 @@ function mapWatchNotes() {
       if (!isPartShown("map")) clearInterval(mapWatchTimer);
       return;
     }
+    // Turned into another chapter of one page: nothing scrolled to say so.
+    if (activeChapterIndex !== mapWatchedChapter) mapScheduleHere();
+    mapWatchedChapter = activeChapterIndex;
     if (state.notes === mapWatchedNotes && state.deckTitle === mapWatchedTitle && mapView.deckKey === mapDeckKey()) return;
     mapWatchedNotes = state.notes;
     mapWatchedTitle = state.deckTitle;
@@ -1908,8 +2206,10 @@ export function notesMapSnapshot() {
   return {
     nodes: [...(mapCurrent.elements?.keys() || [])],
     edges: mapCurrent.edges.map((edge) => ({ kind: edge.kind, from: edge.from, to: edge.to, label: edge.label || "" })),
-    view: { ...mapView }
+    view: { ...mapView },
+    here: mapHereKey,
+    found: [...mapFind.matches]
   };
 }
 
-export const notesMapForCheck = { mapMakeLink, removeLink: (edge) => mapWriteNotesBody(removeMapLink(mapNotesBody(), edge), "Delete link"), mapPaintMap, mapRevealInNotes };
+export const notesMapForCheck = { mapMakeLink, removeLink: (edge) => mapWriteNotesBody(removeMapLink(mapNotesBody(), edge), "Delete link"), mapPaintMap, mapRevealInNotes, mapToggleFold };

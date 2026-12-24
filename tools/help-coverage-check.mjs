@@ -53,6 +53,7 @@ const FEATURES = [
   ["Section lines in Notes", "src/notes/section-lines.js", ["Section lines"]],
   ["One colour for every heading", "styles/b6-heading-ink.css", ["Heading colour", "Headings → Colour", "By level"]],
   ["The Map of the Notes", "src/notes/map-view.js", ["◇ Map", "beside the Notes", "Reset layout", "Leaves", "Summaries", "Mentions", "coloured, underlined or highlighted", "go round the boxes", "Just reading?", "Show in the Notes", "its place lights up for a moment"]],
+  ["Find on the Map, and where you are", "src/notes/map-find.js", ["Where am I?", "green ring", "looks for words in the boxes", "A long note opens folded"]],
   ["Links drawn on the Map", "src/notes/map-edit.js", ["[[#Heading]]", "→ handle", "Make it a link", "Delete link"]],
   ["The Map to the Canvas", "src/notes/map-to-canvas.js", ["The Map, to draw on", "To the Canvas", "a page that grows to hold it", "square-cornered"]],
   ["The × that closes side by side", "src/ui/view-mode.js", ["closes the one you are not working in"]],
