@@ -378,6 +378,78 @@ must("removing a link in prose keeps the prose", () => {
   return edit.removeMapLink(text, e) === "# A\n\nSee for more.\n\n# B\n" || JSON.stringify(edit.removeMapLink(text, e));
 });
 
+const REPEATED = "# A\n\n## Example\n\nfirst\n\n# B\n\n## Example\n\nsecond\n\n# C\n\nwords\n";
+
+must("a link to the second of two headings with the same words goes to the second", () => {
+  const m = build(REPEATED);
+  const second = m.nodes.filter((n) => n.plain === "Example")[1];
+  const added = edit.addMapLink(REPEATED, m, keyOf(m, "C"), second.key, "see");
+  if (!added || !added.text.includes("→ see [[#Example|#toc-example-2]]")) return JSON.stringify(added);
+  const e = edgesOf(build(added.text), "link")[0];
+  return e.to === second.key && e.label === "see" && edit.removeMapLink(added.text, e) === REPEATED || JSON.stringify(e);
+});
+must("...and one to the first is written by its words alone", () => {
+  const m = build(REPEATED);
+  return edit.addMapLink(REPEATED, m, keyOf(m, "C"), m.nodes.find((n) => n.plain === "Example").key).text.includes("→ [[#Example]]");
+});
+must("a link to an item another box's words name first is refused, not sent to that box", () => {
+  const text = "# A\n\n- Same\n\n# B\n\n- Same\n\n# C\n\nx\n";
+  const m = build(text);
+  const items = m.nodes.filter((n) => n.plain === "Same");
+  return items.length === 2 && edit.addMapLink(text, m, keyOf(m, "C"), items[0].key) !== null && edit.addMapLink(text, m, keyOf(m, "C"), items[1].key) === null;
+});
+
+// ── What is not the note's own words ──
+
+must("a link or bold words shown as code are not a line or a box", () => {
+  const m = build("# A\n\nWrite `[[#B]]` to link and `**bold**` for bold; [[#C]] is one.\n\n# B\n\nx\n\n# C\n");
+  return pairs(m, "link").join() === "A>C" && !m.nodes.some((n) => n.plain === "bold") || JSON.stringify(m.nodes.map((n) => n.plain));
+});
+must("a # or a - inside block maths or a comment is no heading and no item", () => {
+  const m = build("# A\n\n$$\n- a\n# b\n$$\n\n<!--\n# hidden\n\n- gone\n-->\n\nReal words.\n\n\\[\n# c\n\\]\n\n## Real\n\n- d\n");
+  return m.nodes.map((n) => n.plain).join() === ",A,Real,d" && node(m, "A").summary === "Real words." || JSON.stringify(m.nodes.map((n) => [n.plain, n.summary]));
+});
+must("maths or a comment never closed hides nothing", () => {
+  const m = build("# A\n\n$$\n\n## B\n\n<!-- never closed\n\n## C\n");
+  return m.nodes.map((n) => n.plain).join() === ",A,B,C" || JSON.stringify(m.nodes.map((n) => n.plain));
+});
+
+// ── Keys in every script ──
+
+const BENGALI = "# তাপ\n\n## শক্তি\n\n- এক\n\n## কাজ\n";
+must("a heading in another script keeps its key when one is added above it", () => {
+  const before = keyOf(build(BENGALI), "কাজ");
+  const after = keyOf(build(BENGALI.replace("## শক্তি", "## নতুন\n\n## শক্তি")), "কাজ");
+  return before === after && before !== "section-3" || JSON.stringify([before, after]);
+});
+must("...and says the key it had before, for what a file saved under it", () => {
+  const m = build(BENGALI);
+  return node(m, "তাপ").oldKey === "section" && node(m, "শক্তি").oldKey === "section-2" && node(m, "এক").oldKey === "section-2/item:section" && node(m, "কাজ").oldKey === "section-3" || JSON.stringify(m.nodes.map((n) => [n.key, n.oldKey]));
+});
+must("a title in a–z has the key it always had", () => build(NOTE).nodes.every((n) => n.oldKey === undefined || n.oldKey === ""));
+
+// ── What a big Map opens at ──
+
+const bigNote = (chapters, sections, items) => Array.from({ length: chapters }, (_, c) => `# Ch ${c}\n\n${Array.from({ length: sections }, (_u, s) => `## S ${c}.${s}\n\n${Array.from({ length: items }, (_v, i) => `- i ${c}.${s}.${i}\n`).join("")}`).join("\n")}`).join("\n");
+const openCount = (m, folds, leaves = true) => {
+  const hidden = new Set(folds.flatMap((k) => model.mapSubtreeKeys(m, k).slice(1)));
+  return m.nodes.filter((n) => !hidden.has(n.key) && n.key !== MAP_ROOT_KEY && (leaves || n.kind === "heading")).length;
+};
+must("a short note opens with nothing folded", () => model.mapDefaultFolds(build(NOTE)).length === 0);
+must("a long note opens at the deepest level that shows no more than fits", () => {
+  const m = build(bigNote(10, 8, 6)); // 10 chapters, 80 sections, 480 items
+  const n = openCount(m, model.mapDefaultFolds(m));
+  return n === 90 || n;
+});
+must("...with Leaves off, by its headings alone", () => {
+  const m = build(bigNote(10, 8, 6));
+  return model.mapDefaultFolds(m, { leaves: false }).length === 0;
+});
+must("...and always its first level, however wide", () => {
+  const m = build(bigNote(200, 1, 1));
+  return openCount(m, model.mapDefaultFolds(m)) === 200;
+});
+
 // ── Layout ──
 
 const sizesFor = (m, w = 100, h = 30) => new Map(m.nodes.map((n) => [n.key, { w, h }]));
@@ -437,6 +509,29 @@ must("a nudge moves the box and its branch, and nothing else", () => {
     const b = moved.get(k);
     return branch.has(k) ? b.x === a.x + 40 && b.y === a.y : b.x === a.x && b.y === a.y;
   }) || "the nudge moved the wrong boxes";
+});
+
+must("a branch keeps its side whatever is written, when the sides are handed back", () => {
+  let seed = 11;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  const noteOf = (counts) => `# Top\n\n${counts.map((k, i) => `## Section ${i}\n\n${Array.from({ length: k }, (_, j) => `- item ${i} ${j}\n`).join("")}`).join("\n")}`;
+  const sizeUp = (m) => new Map(m.nodes.map((n) => [n.key, n.kind === "heading" ? { w: 160, h: 46 } : { w: 100, h: 27 }]));
+  for (let t = 0; t < 200; t += 1) {
+    const counts = Array.from({ length: 5 + rnd(6) }, () => 1 + rnd(6));
+    const a = build(noteOf(counts));
+    const first = layout.layoutMap(a, sizeUp(a), { rootKey: a.centerKey });
+    counts[rnd(counts.length)] += 1 + rnd(4);
+    const b = build(noteOf(counts));
+    const { sides } = layout.layoutMap(b, sizeUp(b), { rootKey: b.centerKey, sides: first.sides });
+    if (Object.keys(first.sides).some((k) => sides[k] !== first.sides[k])) return `trial ${t} threw a branch across`;
+  }
+  return true;
+});
+
+must("...a new branch goes to the shorter side", () => {
+  const m = build("# Top\n\n## A\n\n- 1\n- 2\n- 3\n\n## B\n\n- 4\n\n## New\n");
+  const { sides, pos } = layout.layoutMap(m, sizesFor(m), { rootKey: m.centerKey, sides: { a: 1, b: -1 } });
+  return sides.new === -1 && pos.get("new").x < pos.get("top").x || JSON.stringify(sides);
 });
 
 const overlapIn = (pos) => {

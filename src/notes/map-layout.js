@@ -34,12 +34,15 @@ const MAP_LEFT = -1;
 // `visible`: (key) → whether the box is drawn (folded branches and hidden
 //            leaves are not; their place goes to the rest).
 // `offsets`: { key: [dx, dy] }.
+// `sides`: { key: 1 | -1 }, the side a top-level branch is held to, right or
+//          left; one not named goes where it evens the two out.
 // Answers { pos: Map key → { x, y, w, h, side, depth } (x, y the box's
-// top-left corner), bounds: { minX, minY, maxX, maxY } }.
-export function layoutMap(model, sizes, { visible = () => true, offsets = {}, rootKey = "root" } = {}) {
+// top-left corner), bounds: { minX, minY, maxX, maxY }, sides: { key: 1 | -1 }
+// — which side every top-level branch went }.
+export function layoutMap(model, sizes, { visible = () => true, offsets = {}, sides = {}, rootKey = "root" } = {}) {
   const pos = new Map();
   const root = model.byKey.get(rootKey);
-  if (!root || !sizes.has(rootKey)) return { pos, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 } };
+  if (!root || !sizes.has(rootKey)) return { pos, bounds: { minX: 0, minY: 0, maxX: 0, maxY: 0 }, sides: {} };
   const kids = (key) => (model.byKey.get(key)?.children || []).filter((k) => visible(k) && sizes.has(k));
   const isLeaf = (key) => {
     const node = model.byKey.get(key);
@@ -65,19 +68,30 @@ export function layoutMap(model, sizes, { visible = () => true, offsets = {}, ro
   const branches = new Map(top.map((k) => [k, branch(k, 1)]));
 
   // The sides: the branches in order, the first ones right, until the right
-  // holds half the height.
-  const total = top.reduce((sum, k) => sum + branches.get(k).height, 0);
-  const right = [];
-  const left = [];
-  let acc = 0;
-  top.forEach((k, i) => {
-    if (top.length === 1 || acc < total / 2 || i === 0) {
-      right.push(k);
-      acc += branches.get(k).height;
-    } else {
-      left.push(k);
-    }
-  });
+  // holds half the height. That is worked out afresh from the heights, so on its
+  // own one bullet more could tip a whole branch over to the other side — and
+  // every box moved by hand in it then moved the wrong way. So the caller hands
+  // back the sides it was given (`sides`), and once any branch is held to one, a
+  // branch that is not goes to the shorter side.
+  const heightOf = (list) => list.reduce((sum, k) => sum + branches.get(k).height, 0);
+  const held = (k) => (sides[k] === MAP_RIGHT || sides[k] === MAP_LEFT ? sides[k] : 0);
+  const sideOf = {};
+  if (top.some(held)) {
+    const tall = { [MAP_RIGHT]: heightOf(top.filter((k) => held(k) === MAP_RIGHT)), [MAP_LEFT]: heightOf(top.filter((k) => held(k) === MAP_LEFT)) };
+    top.forEach((k) => {
+      sideOf[k] = held(k) || (tall[MAP_RIGHT] <= tall[MAP_LEFT] ? MAP_RIGHT : MAP_LEFT);
+      if (!held(k)) tall[sideOf[k]] += branches.get(k).height;
+    });
+  } else {
+    const total = heightOf(top);
+    let acc = 0;
+    top.forEach((k, i) => {
+      sideOf[k] = top.length === 1 || acc < total / 2 || i === 0 ? MAP_RIGHT : MAP_LEFT;
+      if (sideOf[k] === MAP_RIGHT) acc += branches.get(k).height;
+    });
+  }
+  const right = top.filter((k) => sideOf[k] === MAP_RIGHT);
+  const left = top.filter((k) => sideOf[k] === MAP_LEFT);
 
   const rootSize = sizes.get(rootKey);
   pos.set(rootKey, { x: -rootSize.w / 2, y: -rootSize.h / 2, w: rootSize.w, h: rootSize.h, side: 0, depth: 0 });
@@ -110,7 +124,7 @@ export function layoutMap(model, sizes, { visible = () => true, offsets = {}, ro
   shiftBranch(rootKey, 0, 0);
   settleOverlaps(pos, rootKey);
 
-  return { pos, bounds: mapBounds(pos) };
+  return { pos, bounds: mapBounds(pos), sides: sideOf };
 }
 
 // Branches (each in its own frame) stacked top to bottom, each one as high as

@@ -16,17 +16,33 @@
 // undo (pushNotesUndo, src/notes/notes-history.js).
 
 import {
-  MAP_ARROW_LINE_RE, MAP_KIND_HEADING, MAP_KIND_ITEM, MAP_KIND_MARK, MAP_KIND_ROOT, MAP_KIND_TERM, mapLinkTargetText
+  MAP_ARROW_LINE_RE, MAP_KIND_HEADING, MAP_KIND_ITEM, MAP_KIND_MARK, MAP_KIND_ROOT, MAP_KIND_TERM, mapFragmentTarget,
+  mapLinkTargetText
 } from "./map-model.js?v=__BUILD__";
 
 function mapCleanLabel(label) {
   return String(label || "").replace(/[[\]|\n]+/g, " ").replace(/\s+/g, " ").trim();
 }
 
+// What goes inside the [[ ]] for a link to `target`, or "" when no link can say
+// that box and no other. Its words, when they name it: "#Heat". A heading whose
+// words name an earlier one — the second "Example" of a note — is named by its
+// id as well, "#Example|#toc-example-2", which the Notes and the Map both go by
+// before the words; without it the link went to the first "Example". An item or
+// a term has no id, so one with the same words as another box before it cannot
+// be linked to.
+export function mapLinkAddress(model, target) {
+  const words = mapLinkTargetText(target);
+  if (!words || !model?.nodes) return "";
+  if (mapFragmentTarget(model.nodes, words) === target) return `#${words}`;
+  if (target.kind === MAP_KIND_HEADING && target.tocId && mapFragmentTarget(model.nodes, target.tocId) === target) return `#${words}|#${target.tocId}`;
+  return "";
+}
+
 // The link's own words: "→ label [[#Target]]" or "→ [[#Target]]".
-export function mapLinkMarkup(target, label = "") {
+export function mapLinkMarkup(address, label = "") {
   const words = mapCleanLabel(label);
-  return `→ ${words ? `${words} ` : ""}[[#${mapLinkTargetText(target)}]]`;
+  return `→ ${words ? `${words} ` : ""}[[${address}]]`;
 }
 
 function mapLineBounds(text, offset) {
@@ -67,15 +83,17 @@ function mapNextHeadingStart(model, node) {
 }
 
 // The Notes with a link from box `fromKey` to box `toKey` added, or null when
-// it cannot be (no such boxes, or the same box). Answers { text, at, end }:
+// it cannot be (no such boxes, the same box, or one no link can name —
+// mapLinkAddress). Answers { text, at, end }:
 // the new text and where the link's own words sit in it.
 export function addMapLink(text, model, fromKey, toKey, label = "") {
   const source = String(text || "");
   const from = model?.byKey?.get(fromKey);
   const to = model?.byKey?.get(toKey);
   if (!from || !to || from.key === to.key || to.kind === MAP_KIND_ROOT) return null;
-  if (!mapLinkTargetText(to)) return null;
-  const markup = mapLinkMarkup(to, label);
+  const address = mapLinkAddress(model, to);
+  if (!address) return null;
+  const markup = mapLinkMarkup(address, label);
   let at;
   let before;
   let after = "";

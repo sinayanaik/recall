@@ -80,10 +80,9 @@ export const MAP_MENTION_MAX_WORDS = 6;
 export const MAP_MENTION_COMMON_SHARE = 0.4;
 export const MAP_MENTION_TOTAL_CAP = 400;
 
-// A Map this many boxes or more opens folded (src/notes/map-view.js): leaves
-// hidden and only the first MAP_BIG_OPEN_LEVELS levels of headings open.
-export const MAP_BIG_NODES = 300;
-export const MAP_BIG_OPEN_LEVELS = 3;
+// A Map of more boxes than this opens folded to the depth that fits it
+// (mapDefaultFolds).
+export const MAP_OPEN_MAX_BOXES = 120;
 
 // Titles that every note has and that therefore say nothing when another
 // section uses the word.
@@ -238,6 +237,17 @@ function mapMdAtoms(md) {
   return atoms;
 }
 
+// Where a line is code or maths, [start, end) each: marks and [[links]] in there
+// are characters, not marks and links.
+function mapLiteralSpans(text) {
+  if (!/[`$\\]/.test(text)) return [];
+  return mapMdAtoms(text).filter(([, , kind]) => kind === "code" || kind === "math");
+}
+
+function mapInSpans(spans, at) {
+  return spans.some(([start, end]) => at >= start && at < end);
+}
+
 // `md` with every atom's characters put out of the way — "x" for words, a
 // private character for a closing tag — at the same length, so that a regex
 // for a sentence or a lead finds only the writer's own punctuation.
@@ -322,8 +332,17 @@ export function mapFirstSentenceMd(md) {
   return mapCutMd(sentence ? value.slice(0, sentence[1].length) : value, MAP_SUMMARY_MAX);
 }
 
-// The same slug the fold keys use (foldKeyFor, src/notes/chapters.js).
+// A box's words as its key: letters and digits of every script. It used to keep
+// a–z only, so in a note written in Bengali or Greek every heading was
+// "section", "section-2", … — and one added above another took its folds and
+// its nudge.
 export function mapSlug(text) {
+  return String(text || "").toLowerCase().replace(/[^\p{L}\p{M}\p{N}_\s-]/gu, "").trim().replace(/\s+/g, "-") || "section";
+}
+
+// The key the same words had before that: what a file folded or arranged back
+// then has in meta.notesMap. Kept on the node as `oldKey` where it differs.
+function mapOldSlug(text) {
   return String(text || "").toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s+/g, "-") || "section";
 }
 
@@ -358,16 +377,45 @@ function mapMentionWords(text) {
 
 // ── Lines ─────────────────────────────────────────────────────────────────
 
+// Where a block that is not the note's own words ends, when one opens at `at`
+// (the first character of a line that is not a space): maths written as a block
+// — $$…$$, \[…\], a bare environment — or an HTML comment. -1 when none does, or
+// it is never closed. By the Notes' own rule for maths (mathSpanAt), so a "# b"
+// or a "- a" inside a formula is no more a heading here than it is there.
+function mapHiddenBlockEnd(text, at) {
+  if (text.startsWith("<!--", at)) {
+    const close = text.indexOf("-->", at + 4);
+    return close === -1 ? -1 : close + 3;
+  }
+  if (!text.startsWith("$$", at) && !text.startsWith("\\[", at) && !text.startsWith("\\begin{", at)) return -1;
+  const span = mathSpanAt(text, at);
+  return span ? span[1] : -1;
+}
+
 // Every line with where it starts and ends, and whether it is inside a code
-// fence (where nothing is a heading, an item, a term or a link).
+// fence, a block of maths or a comment (where nothing is a heading, an item, a
+// term or a link). A formula or comment all on one line is left to be read as a
+// line, but for a comment, which is no words of the note.
 function mapScanLines(text) {
   const lines = [];
   let start = 0;
   let fence = null;
+  let hiddenTo = -1;
   while (start <= text.length) {
     let end = text.indexOf("\n", start);
     if (end === -1) end = text.length;
     const raw = text.slice(start, end).replace(/\r$/, "");
+    if (!fence && start >= hiddenTo) {
+      const at = start + raw.length - raw.trimStart().length;
+      const to = at < end ? mapHiddenBlockEnd(text, at) : -1;
+      if (to > end || (to !== -1 && text[at] === "<")) hiddenTo = to;
+    }
+    if (!fence && start < hiddenTo) {
+      lines.push({ start, end, text: raw, fence: true });
+      if (end === text.length) break;
+      start = end + 1;
+      continue;
+    }
     const open = MAP_FENCE_RE.exec(raw);
     let inFence = Boolean(fence);
     if (fence) {
@@ -442,14 +490,35 @@ export function sameNoteFragment(title, target, selfNames = []) {
   return t.slice(hash + 1).trim() || null;
 }
 
-// Whether `fragment` names this heading, in any of the three forms a link is
-// written in (matchesHeadingFragment, src/notes/note-links.js): the rendered
-// id, the id without its "toc-", or the words of the heading.
-function mapHeadingMatchesFragment(node, fragment) {
-  const f = fragment.trim();
-  if (!f) return false;
-  if (node.tocId === f || node.tocId === `toc-${f}`) return true;
-  return node.plain.toLowerCase() === f.toLowerCase();
+// The box a [[#fragment]] goes to: the first heading it names, as the Notes go
+// to the first that answers (revealNoteHeading, src/notes/note-links.js), else
+// the first item, term or highlight with those words. A heading is named in any
+// of the three forms a link is written in (matchesHeadingFragment, same file):
+// its rendered id, that id without "toc-", or its words. Looked up in an index
+// made once for a model's boxes, not by going through them for every link.
+const mapFragmentIndexes = new WeakMap();
+
+export function mapFragmentTarget(nodes, fragment) {
+  let index = mapFragmentIndexes.get(nodes);
+  if (!index) {
+    index = { ids: new Map(), headings: new Map(), leaves: new Map() };
+    const first = (map, key, node) => { if (key && !map.has(key)) map.set(key, node); };
+    nodes.forEach((node) => {
+      if (node.kind === MAP_KIND_HEADING) {
+        first(index.ids, node.tocId, node);
+        first(index.headings, node.plain.toLowerCase(), node);
+      } else if (MAP_LEAF_KINDS.includes(node.kind)) {
+        first(index.leaves, node.plain.toLowerCase(), node);
+      }
+    });
+    mapFragmentIndexes.set(nodes, index);
+  }
+  const f = String(fragment || "").trim();
+  if (!f) return null;
+  const words = f.toLowerCase();
+  const headings = [index.ids.get(f), index.ids.get(`toc-${f}`), index.headings.get(words)].filter(Boolean);
+  if (headings.length) return headings.reduce((a, b) => (b.headingIndex < a.headingIndex ? b : a));
+  return index.leaves.get(words) || null;
 }
 
 // The label of a link: the words between an arrow and the link on its line,
@@ -495,6 +564,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
   const lines = mapScanLines(text);
   const headings = mapScanHeadings(lines);
   const usedKeys = new Set([MAP_ROOT_KEY]);
+  const usedOldKeys = new Set([MAP_ROOT_KEY]);
   const usedToc = new Set();
   const nodes = [];
   const byKey = new Map();
@@ -504,6 +574,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     byKey.set(node.key, node);
     return node;
   };
+  const oldKeyOf = (node) => node.oldKey || node.key;
 
   // The file's name: only to know [[This file#X]] for a link to this note.
   const rootTitle = String(title || "").trim() || "Notes";
@@ -521,8 +592,11 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     while (stack.length && stack[stack.length - 1].level >= h.level) stack.pop();
     const parent = stack.length ? stack[stack.length - 1] : root;
     const plain = mapPlainText(h.raw);
+    const key = mapUniqueKey(mapSlug(plain), usedKeys);
+    const oldKey = mapUniqueKey(mapOldSlug(plain), usedOldKeys);
     const node = add({
-      key: mapUniqueKey(mapSlug(plain), usedKeys),
+      key,
+      oldKey: oldKey === key ? "" : oldKey,
       kind: MAP_KIND_HEADING,
       level: h.level,
       parent: parent.key,
@@ -566,8 +640,11 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     const kept = leaves.slice(0, MAP_LEAVES_PER_SECTION);
     section.moreLeaves = leaves.length - kept.length;
     const addLeaf = (leaf, parent) => {
+      const key = mapUniqueKey(`${parent.key}/${leaf.kind}:${mapSlug(leaf.plain).slice(0, 40)}`, usedKeys);
+      const oldKey = mapUniqueKey(`${oldKeyOf(parent)}/${leaf.kind}:${mapOldSlug(leaf.plain).slice(0, 40)}`, usedOldKeys);
       const node = add({
-        key: mapUniqueKey(`${parent.key}/${leaf.kind}:${mapSlug(leaf.plain).slice(0, 40)}`, usedKeys),
+        key,
+        oldKey: oldKey === key ? "" : oldKey,
         kind: leaf.kind,
         level: parent.level + 1,
         parent: parent.key,
@@ -608,24 +685,19 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
   });
 
   // ── Links ──
-  const headingNodes = nodes.filter((node) => node.kind === MAP_KIND_HEADING);
-  const leafNodes = nodes.filter((node) => MAP_LEAF_KINDS.includes(node.kind));
   const names = [rootTitle, ...(selfNames || [])];
-  const resolveFragment = (fragment) => {
-    const heading = headingNodes.find((node) => mapHeadingMatchesFragment(node, fragment));
-    if (heading) return heading;
-    const wanted = fragment.trim().toLowerCase();
-    return leafNodes.find((node) => node.plain.toLowerCase() === wanted) || null;
-  };
   const linked = new Set();
   lines.forEach((line, lineIndex) => {
     if (line.fence || !line.text.includes("[[")) return;
+    // A link shown as code (`[[#X]]`) is words about links, not a link.
+    const literal = mapLiteralSpans(line.text);
     MAP_LINK_RE.lastIndex = 0;
     let m;
     while ((m = MAP_LINK_RE.exec(line.text))) {
+      if (mapInSpans(literal, m.index)) continue;
       const fragment = sameNoteFragment(m[1], m[2], names);
       if (!fragment) continue;
-      const target = resolveFragment(fragment);
+      const target = mapFragmentTarget(nodes, fragment);
       if (!target) continue;
       const arrowLine = MAP_ARROW_LINE_RE.test(line.text);
       const leaves = arrowLine ? [] : (leafOfLine.get(lineIndex) || []);
@@ -665,7 +737,7 @@ export function buildMapModel(text, { title = "", selfNames = [] } = {}) {
     ? topHeadings[0]
     : MAP_ROOT_KEY;
 
-  const model = { nodes, edges, byKey, centerKey, big: nodes.length >= MAP_BIG_NODES, headingCount: headings.length };
+  const model = { nodes, edges, byKey, centerKey, headingCount: headings.length };
   return model;
 }
 
@@ -793,8 +865,9 @@ function mapQuoteSummary(lines, from, to, how = {}) {
 // The same words set apart twice (bold AND coloured) are one, with both.
 function mapEmphasisOn(text, from = 0) {
   const found = [];
+  const literal = mapLiteralSpans(text);
   const take = (kind, at, raw, extra = {}) => {
-    if (at < from) return;
+    if (at < from || mapInSpans(literal, at)) return;
     // "**Work:**" is the term Work.
     const words = raw.trim().replace(/[:：]$/, "").trim();
     const plain = mapPlainText(words);
@@ -1058,9 +1131,32 @@ export function mapSubtreeKeys(model, key) {
   return out;
 }
 
-// The text a [[#…]] link to `node` is written with: the heading's words, or the
-// leaf's. sanitizeNoteLinkLabel's rule (src/notes/link-picker.js): no brackets,
-// no pipes, no line breaks.
+// The branches a Map opens folded at when its reader has folded none by hand: a
+// Map of up to MAP_OPEN_MAX_BOXES boxes none; a bigger one every branch at the
+// deepest level — counted from the centre, not by the headings' own #s — that
+// leaves no more than that many on screen, and always at least the first level.
+// `leaves`: whether items, terms and highlights are drawn at all.
+export function mapDefaultFolds(model, { leaves = true } = {}) {
+  const depths = new Map();
+  const perDepth = [];
+  const walk = (key, depth) => {
+    const node = model.byKey.get(key);
+    if (!node || (!leaves && MAP_LEAF_KINDS.includes(node.kind))) return;
+    depths.set(key, depth);
+    perDepth[depth] = (perDepth[depth] || 0) + 1;
+    node.children.forEach((child) => walk(child, depth + 1));
+  };
+  walk(model.centerKey, 0);
+  if (depths.size <= MAP_OPEN_MAX_BOXES) return [];
+  let open = 1;
+  let shown = perDepth[0] + (perDepth[1] || 0);
+  while (perDepth[open + 1] && shown + perDepth[open + 1] <= MAP_OPEN_MAX_BOXES) {
+    open += 1;
+    shown += perDepth[open];
+  }
+  return [...depths].filter(([key, depth]) => depth === open && model.byKey.get(key).children.some((child) => depths.has(child))).map(([key]) => key);
+}
+
 // Whether a box's summary is drawn. A summary that is the section's opening
 // list says again what its item boxes beside it already say, so it is left off
 // while they are drawn; with the leaves hidden it is the section's words.
@@ -1070,6 +1166,9 @@ export function mapSummaryShown(node, model, visible) {
   return !(node.children || []).some((key) => model.byKey.get(key)?.kind === MAP_KIND_ITEM && visible(key));
 }
 
+// The text a [[#…]] link to `node` is written with: the heading's words, or the
+// leaf's. sanitizeNoteLinkLabel's rule (src/notes/link-picker.js): no brackets,
+// no pipes, no line breaks.
 export function mapLinkTargetText(node) {
   return String(node?.plain || "").replace(/[[\]|\n]+/g, " ").replace(/\s+/g, " ").trim();
 }
