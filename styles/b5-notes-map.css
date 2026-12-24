@@ -114,6 +114,10 @@
   font-size: 0.78rem;
 }
 
+.map-head.is-narrowest {
+  gap: 4px;
+}
+
 .map-head.is-narrowest .map-tool {
   padding: 2px 6px;
 }

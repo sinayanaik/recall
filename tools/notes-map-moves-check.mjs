@@ -565,7 +565,7 @@ try {
       return [n.textContent, [r.left + 3, r.right - 3].every((x) => x < innerWidth && n.contains(document.elementFromPoint(x, r.top + r.height / 2)))];
     })`);
   }
-  check("...and no tool on its row is under another, at any phone's width", Object.values(rows).every((row) => row.length >= 5 && row.every(([, clear]) => clear) && row.some(([name]) => name === "Find")), rows);
+  check("...and no tool on its row is under another, at any phone's width", Object.values(rows).every((row) => row.length >= 5 && row.every(([, clear]) => clear) && row.some(([name]) => name === "Find")) && rows[412].some(([name]) => name === "Fold all"), rows);
   await pressKey("Escape");
   }
 
