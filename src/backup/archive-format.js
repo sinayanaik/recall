@@ -236,8 +236,9 @@ export const BACKED_UP_META_KEYS = {
     "LEGACY. The same, for boxes.",
   notesMap:
     "The Map's own choices for this file (src/notes/map-view.js): `off`, where "
-    + "the reader dragged a box from the place the Map gives it, and `fold`, the "
-    + "branches folded. Everything else on the Map is made again from the Notes, "
+    + "the reader dragged a box from the place the Map gives it, `side`, which side "
+    + "of the centre those boxes' branches hang on (1 right, -1 left), and `fold`, "
+    + "the branches folded. Everything else on the Map is made again from the Notes, "
     + "so this is all that would be lost — and a Map laid out by hand is work."
 };
 

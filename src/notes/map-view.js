@@ -19,12 +19,18 @@
 //                      a dashed one (a mention): Make it a link, Show in the Notes
 //   drag the paper     pans; the wheel pans, Ctrl+wheel or a pinch zooms
 //   F, +, −, 0         fit, zoom in, zoom out, reset the zoom
+//   /, or Find         finds words on the Map; Enter and Shift+Enter step
 //
-// Kept for each file, in meta.notesMap: `off` (each dragged box's nudge) and
-// `fold` (the folded branches). Kept on this device: which boxes are drawn
+// With the Notes beside it, the box of the section being read wears a ring and
+// is kept in view (mapMarkHere).
+//
+// Kept for each file, in meta.notesMap: `off` (each dragged box's nudge), `side`
+// (which side of the centre the branches it was in hang on) and `fold` (the
+// folded branches). Kept on this device: which boxes are drawn
 // (Leaves, Summaries, Mentions), recall:notes-map-v1.
 
 import { el } from "../core/dom.js?v=__BUILD__";
+import { notesAutoScrolling } from "../core/gesture.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { readerNotesBody } from "../format/notes-fence.js?v=__BUILD__";
 import { renderTargetConfig } from "../format/render-toolbar.js?v=__BUILD__";
@@ -33,26 +39,35 @@ import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
 import { openSplitPart, setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
+import { textareaOffsetFromScroll } from "./caret.js?v=__BUILD__";
 import { revealNotesCaretAt } from "./caret-line.js?v=__BUILD__";
 import { isLiveNotesEditing, liveRevealAt, liveSelectionRect } from "./notes-editor.js?v=__BUILD__";
-import { findRenderedNoteRange, revealNoteAnchor, revealRenderedNoteRange } from "./anchors.js?v=__BUILD__";
+import { findRenderedNoteRange, resolveRawNoteIndex, revealNoteAnchor, revealRenderedNoteRange } from "./anchors.js?v=__BUILD__";
+import { activeChapterIndex } from "./paged-view.js?v=__BUILD__";
 import { NOTES_BLOCK_SELECTOR, notesBlockForRawOffset } from "./raw-offset.js?v=__BUILD__";
 import { rawEditorValueFor } from "./notes-edit-split.js?v=__BUILD__";
 import { pushNotesUndo, undoNotes } from "./notes-history.js?v=__BUILD__";
 import { isNotesEditing } from "./notes-view.js?v=__BUILD__";
+import { newerReadingPosition, resumePositionForOpen } from "./reading-position.js?v=__BUILD__";
+import { currentDeckKey, currentReadingAnchor, currentReadingAnchorDeckKey, rawOffsetForCurrentNotesScroll } from "./scroll-anchor.js?v=__BUILD__";
 import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
-import { addMapLink, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
+import { addMapLink, mapLinkAddress, relabelMapLink, removeMapLink } from "./map-edit.js?v=__BUILD__";
+import { mapFindMatches, mapFoldsOver, mapSectionAt } from "./map-find.js?v=__BUILD__";
 import { mapInlineHtml } from "./map-inline.js?v=__BUILD__";
 import { layoutMap, routeCross, treePath } from "./map-layout.js?v=__BUILD__";
 import {
-  MAP_BIG_OPEN_LEVELS, MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ITEM,
-  MAP_KIND_MARK, MAP_KIND_ROOT, MAP_KIND_TERM, MAP_LEAF_KINDS, MAP_ROOT_KEY, mapJumpNeedles, mapJumpWordEnd,
+  MAP_EDGE_LINK, MAP_EDGE_MENTION, MAP_EDGE_TREE, MAP_KIND_HEADING, MAP_KIND_ITEM,
+  MAP_KIND_MARK, MAP_KIND_ROOT, MAP_KIND_TERM, MAP_LEAF_KINDS, MAP_ROOT_KEY, mapDefaultFolds, mapJumpNeedles, mapJumpWordEnd,
   mapSubtreeKeys, mapSummaryShown, notesMapModel
 } from "./map-model.js?v=__BUILD__";
 
 const MAP_PREFS_KEY = "recall:notes-map-v1";
 const MAP_SVG_NS = "http://www.w3.org/2000/svg";
 const MAP_MIN_SCALE = 0.12;
+// Fit goes as far out as the whole Map needs, however long the note, and the
+// zooms then reach as far (mapWholeScale). It used to stop at MAP_MIN_SCALE, and
+// Fit left most of a long note off the screen.
+const MAP_FIT_MIN_SCALE = 0.005;
 const MAP_MAX_SCALE = 2.5;
 const MAP_DRAG_SLOP = 4;
 const MAP_WATCH_MS = 400;
@@ -94,33 +109,45 @@ function mapMeta() {
   return raw && typeof raw === "object" ? raw : null;
 }
 
-function mapOffsets() {
-  const off = mapMeta()?.off;
-  return off && typeof off === "object" ? off : {};
+// What the file has, by the boxes' keys as they are now: { off, side, fold },
+// `fold` null when no branch was ever folded by hand. A file saved before v 2
+// has the keys boxes had then (a node's `oldKey`, src/notes/map-model.js), which
+// differ only where a title is not in a–z; the next write puts them right.
+const MAP_META_VERSION = 2;
+
+function mapSaved(model) {
+  const meta = mapMeta() || {};
+  const table = (value) => (value && typeof value === "object" && !Array.isArray(value) ? value : {});
+  const saved = { off: table(meta.off), side: table(meta.side), fold: Array.isArray(meta.fold) ? meta.fold : null };
+  if (Number(meta.v) >= MAP_META_VERSION || !model) return saved;
+  const now = new Map(model.nodes.map((node) => [node.oldKey || node.key, node.key]));
+  const renamed = (value) => Object.fromEntries(Object.entries(value).map(([key, v]) => [now.get(key) || key, v]));
+  return { off: renamed(saved.off), side: renamed(saved.side), fold: saved.fold && saved.fold.map((key) => now.get(key) || key) };
 }
 
-// The folded branches: the file's own, or — a Map never folded by hand — the
-// deep ones of a big Map.
+// The folded branches: the file's own, or — a Map never folded by hand — what a
+// big Map opens folded at.
 function mapFolds(model) {
-  const fold = mapMeta()?.fold;
-  if (Array.isArray(fold)) return new Set(fold);
-  if (!model.big) return new Set();
-  return new Set(model.nodes
-    .filter((node) => node.kind === MAP_KIND_HEADING && node.level >= MAP_BIG_OPEN_LEVELS
-      && node.children.some((k) => model.byKey.get(k)?.kind === MAP_KIND_HEADING))
-    .map((node) => node.key));
+  return new Set(mapSaved(model).fold || mapDefaultFolds(model, { leaves: mapPrefs.leaves }));
 }
+
+// The branches Find has opened to show what it found: open on the screen only,
+// and one match's at a time, so that looking for something changes nothing in
+// the file and does not leave the whole Map open behind it.
+let mapFindOpened = new Set();
 
 // Written to the file, the keys the Notes no longer have dropped.
 function mapWriteMapMeta(patch, model) {
-  const known = model ? new Set(model.nodes.map((node) => node.key)) : null;
-  const next = { v: 1, ...(mapMeta() || {}), ...patch };
-  if (known && next.off) {
-    next.off = Object.fromEntries(Object.entries(next.off).filter(([key, value]) => known.has(key)
-      && Array.isArray(value) && (Math.round(value[0]) || Math.round(value[1]))).map(([key, value]) => [key, [Math.round(value[0]), Math.round(value[1])]]));
-    if (!Object.keys(next.off).length) delete next.off;
-  }
-  if (known && Array.isArray(next.fold)) next.fold = next.fold.filter((key) => known.has(key));
+  const saved = mapSaved(model);
+  const known = new Set(model.nodes.map((node) => node.key));
+  const next = { ...(mapMeta() || {}), ...saved, ...patch, v: MAP_META_VERSION };
+  next.off = Object.fromEntries(Object.entries(next.off).filter(([key, value]) => known.has(key)
+    && Array.isArray(value) && (Math.round(value[0]) || Math.round(value[1]))).map(([key, value]) => [key, [Math.round(value[0]), Math.round(value[1])]]));
+  next.side = Object.fromEntries(Object.entries(next.side).filter(([key, value]) => known.has(key) && (value === 1 || value === -1)));
+  if (!Object.keys(next.off).length) delete next.off;
+  if (!Object.keys(next.side).length) delete next.side;
+  if (next.fold) next.fold = next.fold.filter((key) => known.has(key));
+  else delete next.fold;
   state.meta = { ...(state.meta || {}), notesMap: next };
   // The app's own autosave, not a timer of the Map's: that one is flushed
   // before a file is left, before a sync reads the library and on pagehide. A
@@ -143,6 +170,7 @@ const mapUi = {
   empty: null,
   status: null,
   popover: null,
+  find: null, // Find's own bar: { bar, input, count, back, next }
   head: null,
   more: null,
   toggles: {}
@@ -153,22 +181,34 @@ const mapUi = {
 // what a change in the pane's size does (mapOnViewportResize).
 const mapView = { scale: 1, tx: 0, ty: 0, deckKey: "", fitted: false, fitMode: null };
 
+// `layoutKey`, `edgesKey`: what the layout and the lines on screen were made
+// from, so that a paint does again only what has changed (mapPaintMap).
 let mapCurrent = {
   source: null,
   model: null,
   layout: null,
   sizes: new Map(),
+  elements: new Map(),
   visible: () => true,
   edges: [],
-  folds: new Set()
+  folds: new Set(),
+  layoutKey: "",
+  edgesKey: ""
 };
+
+// The side every top-level branch is on, kept while the file is open so that an
+// edit never throws one across the centre (layoutMap's `sides`). Let go when the
+// Map is laid out afresh: on opening, Fold all, Open all, Reset layout.
+let mapSides = {};
 
 let mapPickedKey = null;
 let mapLinkFromKey = null; // L pressed: the next box pressed is where the link goes
 let mapWatchTimer = 0;
 let mapRepaintTimer = 0;
+let mapRepaintPending = false; // the Notes changed under a hand: drawn once it lets go
 let mapWatchedNotes = null;
 let mapWatchedTitle = null;
+let mapWatchedChapter = 0;
 
 function mapDeckKey() {
   return `${state.deckId || ""}|${state.localDeckId || ""}`;
@@ -197,7 +237,8 @@ function mapButton(label, title, action, { toggle = null, more = 0 } = {}) {
   b.dataset.mapAction = action;
   // Folded into ⋯ when the row is too narrow for it (mapFitHead): tier 1 as
   // soon as it is, tier 2 (Open all, Fit) only when even that is not enough —
-  // a phone, which keeps Leaves to Fold all on the row and pinches to zoom.
+  // a phone, which keeps Leaves to Fold all on the row and pinches to zoom —
+  // and tier 3 (Fold all) on a phone narrower still, where Find stays.
   if (more) b.dataset.mapMore = String(more);
   if (toggle) {
     b.setAttribute("aria-pressed", mapPrefs[toggle] ? "true" : "false");
@@ -233,7 +274,8 @@ function mapBuildStage() {
   const tools2 = document.createElement("div");
   tools2.className = "map-tools";
   tools2.append(
-    mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all"),
+    mapButton("Find", "Find words on the Map (/)", "find"),
+    mapButton("Fold all", "Fold every branch to its headings' first level", "fold-all", { more: 3 }),
     mapButton("Open all", "Open every folded branch", "open-all", { more: 2 }),
     mapButton("Fit", "Fit the whole Map on screen (F)", "fit", { more: 2 }),
     mapButton("−", "Zoom out (−)", "zoom-out", { more: 1 }),
@@ -280,11 +322,12 @@ function mapBuildStage() {
   mapUi.popover.className = "map-popover";
   mapUi.popover.hidden = true;
 
-  stage.append(head, mapUi.viewport, mapUi.empty, mapUi.popover);
+  stage.append(head, mapBuildFindBar(), mapUi.viewport, mapUi.empty, mapUi.popover);
 
   head.addEventListener("click", mapOnToolClick);
   mapWireViewport();
   stage.addEventListener("keydown", mapOnKeyDown);
+  mapWatchReading();
   return true;
 }
 
@@ -332,60 +375,123 @@ function mapHiddenCount(model, visible, key) {
     && (mapPrefs.leaves || !MAP_LEAF_KINDS.includes(model.byKey.get(k)?.kind))).length;
 }
 
-function mapNodeElement(node, model, visible) {
+// What a box shows, in words: everything it is drawn from but its place. Two
+// boxes with the same `key` are the same box, so one already drawn is kept.
+function mapNodeFace(node, model, visible) {
+  const root = node.kind === MAP_KIND_ROOT;
+  const summary = mapPrefs.summaries && node.summary && (root || mapSummaryShown(node, model, visible)) ? node.summaryMd || node.summary : "";
+  const folded = !root && mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
+  const more = root ? 0 : (mapPrefs.leaves ? node.moreLeaves : 0) + folded;
+  const face = {
+    cls: `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}${node.key === model.centerKey ? " is-center" : ""}`,
+    title: node.title,
+    summary,
+    color: node.color,
+    ink: node.ink,
+    badge: more ? (folded ? `+${more}` : `+${more} more`) : "",
+    badgeTitle: more ? (folded ? `${more} folded — double-press to open` : `${more} more in the Notes`) : ""
+  };
+  // Maths drawn before KaTeX was here is its source, and is drawn again after.
+  face.key = JSON.stringify([...Object.values(face), Boolean(window.katex)]);
+  return face;
+}
+
+function mapNodeElement(node, face) {
   const box = document.createElement("div");
-  box.className = `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}`;
+  box.className = face.cls;
   box.dataset.key = node.key;
-  if (node.key === model.centerKey) box.classList.add("is-center");
-  if (node.color) box.dataset.color = node.color;
+  if (face.color) box.dataset.color = face.color;
   // Coloured words: the box wears their colour.
-  if (node.ink) {
+  if (face.ink) {
     box.classList.add("has-ink");
-    box.style.setProperty("--map-ink", node.ink);
+    box.style.setProperty("--map-ink", face.ink);
   }
   if (node.kind === MAP_KIND_ROOT) {
     // The hub the top headings meet at: the Notes' opening sentence if they
     // have one, else a dot. Never the file's name (src/notes/map-model.js).
-    const words = mapPrefs.summaries ? node.summary : "";
-    box.classList.toggle("is-hub-dot", !words);
+    box.classList.toggle("is-hub-dot", !face.summary);
     box.title = "The start of the Notes";
-    if (words) {
-      const summary = document.createElement("div");
-      summary.className = "map-node-summary";
-      summary.innerHTML = mapBoxWordsHtml(node.summaryMd || words);
-      box.appendChild(summary);
-    }
-    if (node.key === mapPickedKey) box.classList.add("is-picked");
-    return box;
+  } else {
+    const title = document.createElement("div");
+    title.className = "map-node-title";
+    title.innerHTML = mapBoxWordsHtml(face.title, node.kind === MAP_KIND_MARK);
+    box.appendChild(title);
   }
-  const title = document.createElement("div");
-  title.className = "map-node-title";
-  title.innerHTML = mapBoxWordsHtml(node.title, node.kind === MAP_KIND_MARK);
-  box.appendChild(title);
-  if (mapPrefs.summaries && mapSummaryShown(node, model, visible)) {
+  if (face.summary) {
     const summary = document.createElement("div");
     summary.className = "map-node-summary";
-    summary.innerHTML = mapBoxWordsHtml(node.summaryMd || node.summary);
+    summary.innerHTML = mapBoxWordsHtml(face.summary);
     box.appendChild(summary);
   }
-  const folded = mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
-  const more = (mapPrefs.leaves ? node.moreLeaves : 0) + folded;
-  if (more) {
+  if (face.badge) {
     const badge = document.createElement("span");
     badge.className = "map-node-more";
-    badge.textContent = folded ? `+${more}` : `+${more} more`;
-    badge.title = folded ? `${more} folded — double-press to open` : `${more} more in the Notes`;
+    badge.textContent = face.badge;
+    badge.title = face.badgeTitle;
     box.appendChild(badge);
   }
-  // Every box can be where a link starts.
-  const handle = document.createElement("span");
-  handle.className = "map-node-link";
-  handle.title = "Drag onto another box to link them";
-  handle.setAttribute("aria-hidden", "true");
-  handle.textContent = "→";
-  box.appendChild(handle);
-  if (node.key === mapPickedKey) box.classList.add("is-picked");
+  if (node.kind !== MAP_KIND_ROOT) {
+    // Every box can be where a link starts.
+    const handle = document.createElement("span");
+    handle.className = "map-node-link";
+    handle.title = "Drag onto another box to link them";
+    handle.setAttribute("aria-hidden", "true");
+    handle.textContent = "→";
+    box.appendChild(handle);
+  }
   return box;
+}
+
+// Each box on screen: what it was drawn from, the size it has, where it was put.
+const mapDrawnBoxes = new WeakMap();
+
+// The boxes to draw, in the layer: the ones already there that would come out
+// the same are left alone — every edit used to throw all of them away, build
+// them again and have the browser lay every one out — and only a new or changed
+// one is made and measured. Answers whether any was, or any was taken away.
+function mapPaintBoxes(model, visible) {
+  const layer = mapUi.nodeLayer;
+  const before = mapCurrent.elements;
+  const elements = new Map();
+  let changed = false;
+  model.nodes.forEach((node) => {
+    if (!visible(node.key)) return;
+    const face = mapNodeFace(node, model, visible);
+    let box = before.get(node.key);
+    if (!box || mapDrawnBoxes.get(box)?.key !== face.key) {
+      box = mapNodeElement(node, face);
+      mapDrawnBoxes.set(box, { key: face.key, size: null, x: null, y: null });
+      changed = true;
+    }
+    box.classList.toggle("is-picked", node.key === mapPickedKey);
+    elements.set(node.key, box);
+  });
+  before.forEach((box, key) => {
+    if (elements.get(key) === box) return;
+    mapSizeWatcher?.unobserve(box);
+    box.remove();
+    changed = true;
+  });
+  // In the order they are written, moving none that is in its place already.
+  let next = layer.firstChild;
+  elements.forEach((box) => {
+    if (box === next) next = next.nextSibling;
+    else layer.insertBefore(box, next);
+  });
+  // Every new one is in the layer before the first is measured, so that they
+  // are all laid out at once.
+  const sizes = new Map();
+  elements.forEach((box, key) => {
+    const drawn = mapDrawnBoxes.get(box);
+    if (!drawn.size) {
+      // Nothing is a size while the Map is off the screen: measured when it is on.
+      const size = { w: box.offsetWidth, h: box.offsetHeight };
+      if (size.w && size.h) drawn.size = size;
+      mapWatchSize(box);
+    }
+    sizes.set(key, drawn.size || { w: 120, h: 28 });
+  });
+  return { elements, sizes, changed };
 }
 
 // "32 headings · 54 items and terms · 3 links · 2 mentions".
@@ -400,36 +506,60 @@ function mapStatusText(model, links, mentions) {
   ].filter(Boolean).join(" · ");
 }
 
-function mapPaintMap({ refit = false } = {}) {
+// `refit`: laid out afresh and fitted. `keepAt`: a box to keep where it is on the
+// screen — the one whose branch was just folded or opened, so that what was
+// pressed does not move from under the press.
+function mapPaintMap({ refit = false, keepAt = null } = {}) {
   if (!mapBuildStage()) return;
+  mapRepaintPending = false;
+  const heldAt = keepAt && mapCurrent.layout?.pos.get(keepAt);
   const source = mapNotesBody();
   const model = mapCurrentModel();
-  const folds = mapFolds(model);
-  mapCurrent.folds = folds;
-  const visible = mapVisibilityFor(model, folds);
   if (mapView.deckKey !== mapDeckKey()) {
     mapView.deckKey = mapDeckKey();
     mapView.fitted = false;
     mapPickedKey = null;
     mapLinkFromKey = null;
+    mapSides = {};
+    mapHereKey = null;
+    mapCloseFind({ forget: true });
   }
+  const folds = mapFolds(model);
+  mapFindOpened.forEach((key) => folds.delete(key));
+  mapCurrent.folds = folds;
+  const visible = mapVisibilityFor(model, folds);
+  if (refit) mapSides = {};
   mapClosePopover();
 
-  // The boxes, then their sizes as drawn.
-  mapUi.nodeLayer.replaceChildren();
-  const elements = new Map();
-  model.nodes.forEach((node) => {
-    if (!visible(node.key)) return;
-    const box = mapNodeElement(node, model, visible);
-    elements.set(node.key, box);
-    mapUi.nodeLayer.appendChild(box);
-  });
-  const sizes = new Map();
-  elements.forEach((box, key) => sizes.set(key, { w: box.offsetWidth || 120, h: box.offsetHeight || 28 }));
-  const layout = layoutMap(model, sizes, { visible, offsets: mapOffsets(), rootKey: model.centerKey });
-  mapCurrent = { source, model, layout, sizes, visible, folds, edges: [], elements };
-  mapPositionNodes();
-  mapPaintEdges();
+  // The boxes and their sizes; where they go; the lines. Each only as far as
+  // what it is made from has changed since the last paint: writing in the Notes
+  // paints the Map at every pause, and most of what is written changes nothing
+  // on it. The model is always the new one, for a link's place in the Notes
+  // moves with every letter written above it.
+  const { elements, sizes, changed } = mapPaintBoxes(model, visible);
+  const saved = mapSaved(model);
+  const layoutKey = JSON.stringify([model.centerKey, saved.off, saved.side, [...sizes].map(([key, { w, h }]) => [key, model.byKey.get(key).parent, w, h])]);
+  const sameLayout = !changed && !refit && layoutKey === mapCurrent.layoutKey;
+  const layout = sameLayout ? mapCurrent.layout
+    : layoutMap(model, sizes, { visible, offsets: saved.off, sides: { ...mapSides, ...saved.side }, rootKey: model.centerKey });
+  mapSides = { ...mapSides, ...layout.sides };
+  const { edges, edgesKey } = mapEdgesToDraw(model, visible);
+  const sameEdges = sameLayout && edgesKey === mapCurrent.edgesKey;
+  mapCurrent = { source, model, layout, sizes, visible, folds, edges, elements, layoutKey, edgesKey, lines: mapCurrent.lines };
+  const heldNow = heldAt && layout.pos.get(keepAt);
+  if (heldNow) {
+    mapView.tx += (heldAt.x + heldAt.w / 2 - heldNow.x - heldNow.w / 2) * mapView.scale;
+    mapView.ty += (heldAt.y + heldAt.h / 2 - heldNow.y - heldNow.h / 2) * mapView.scale;
+  }
+  if (!sameLayout) mapPositionNodes();
+  if (!sameEdges) mapPaintEdges();
+  mapLightNode(elements.has(mapLitKey) ? mapLitKey : null);
+  mapShowHere();
+  mapScheduleHere();
+  if (mapFind.open) {
+    mapLookUp();
+    mapShowFound();
+  }
 
   const empty = model.nodes.length <= 1;
   mapUi.empty.hidden = !empty;
@@ -446,14 +576,45 @@ function mapPaintMap({ refit = false } = {}) {
   else mapApplyView();
 }
 
+// The boxes put where the layout has them; one already there is not touched.
+// Answers how far each one moved, for the lines to follow (mapDragLines).
 function mapPositionNodes() {
   const { layout, elements } = mapCurrent;
+  const moved = new Map();
   elements.forEach((box, key) => {
     const p = layout.pos.get(key);
-    if (!p) { box.hidden = true; return; }
+    const drawn = mapDrawnBoxes.get(box);
+    if (box.hidden !== !p) box.hidden = !p;
+    if (!p || (drawn.x === p.x && drawn.y === p.y)) return;
+    moved.set(key, [p.x - drawn.x, p.y - drawn.y]);
+    drawn.x = p.x;
+    drawn.y = p.y;
     box.style.left = `${p.x}px`;
     box.style.top = `${p.y}px`;
   });
+  return moved;
+}
+
+// The boxes' sizes, watched: a box is laid out at the size it had when it was
+// drawn, and its maths may still be in a stand-in font then — once KaTeX's own
+// arrives the box is taller, and lay on the one under it. The same for a change
+// of the app's font or type size.
+let mapSizeWatcher = null;
+
+function mapWatchSize(box) {
+  if (typeof ResizeObserver !== "function") return;
+  mapSizeWatcher ||= new ResizeObserver((entries) => {
+    let grown = false;
+    entries.forEach(({ target }) => {
+      const drawn = mapDrawnBoxes.get(target);
+      if (!drawn?.size || !target.offsetWidth || (target.offsetWidth === drawn.size.w && target.offsetHeight === drawn.size.h)) return;
+      drawn.size = null;
+      grown = true;
+    });
+    if (grown) mapScheduleRepaint(0);
+  });
+  // The whole box, borders and all: that is the size it is laid out at.
+  mapSizeWatcher.observe(box, { box: "border-box" });
 }
 
 const MAP_ARC_ROOM = 220;
@@ -467,17 +628,69 @@ function mapSvgEl(name, attrs) {
 // A label's size before it is drawn, for routeCross to find it a clear place:
 // measured in the label's own type (.map-edge-label, 11px, 600).
 let mapMeasureCtx = null;
+const MAP_LABEL_H = 16;
+
 function mapLabelSize(words) {
-  if (!mapMeasureCtx) {
-    mapMeasureCtx = document.createElement("canvas").getContext("2d");
-    if (mapMeasureCtx) mapMeasureCtx.font = `600 11px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
-  }
   const w = mapMeasureCtx ? mapMeasureCtx.measureText(words).width : words.length * 6.5;
-  return { w: Math.ceil(w) + 8, h: 16 };
+  return { w: Math.ceil(w) + 8, h: MAP_LABEL_H };
+}
+
+function mapReadyLabelType() {
+  mapMeasureCtx ||= document.createElement("canvas").getContext("2d");
+  if (mapMeasureCtx) mapMeasureCtx.font = `600 11px ${getComputedStyle(mapUi.stage).fontFamily || "sans-serif"}`;
+}
+
+// The links and mentions that are drawn, and between which boxes: an end that is
+// folded away goes to the box it is folded into, once for each such pair.
+// `edgesKey` is everything the lines are drawn from but where the boxes are.
+function mapEdgesToDraw(model, visible) {
+  const edges = [];
+  const seen = new Set();
+  let edgesKey = "";
+  model.edges.forEach((edge) => {
+    if (edge.kind === MAP_EDGE_TREE) {
+      if (visible(edge.to) && visible(edge.from)) edgesKey += `${edge.from}\u0000${edge.to}\n`;
+      return;
+    }
+    if (edge.kind === MAP_EDGE_MENTION && !mapPrefs.mentions) return;
+    const from = mapDrawnAncestor(model, visible, edge.from);
+    const to = mapDrawnAncestor(model, visible, edge.to);
+    if (!from || !to || from === to) return;
+    const via = from !== edge.from || to !== edge.to;
+    const pairKey = `${edge.kind}\u0000${from}\u0000${to}`;
+    if (via && seen.has(pairKey)) return;
+    seen.add(pairKey);
+    edges.push({ ...edge, drawnFrom: from, drawnTo: to, via });
+    edgesKey += `${pairKey}\u0000${edge.label || ""}\u0000${via}\n`;
+  });
+  return { edges, edgesKey };
+}
+
+// Every box drawn, for the lines to go round and the labels to keep off.
+function mapDrawnRects() {
+  const boxes = [];
+  mapCurrent.layout.pos.forEach((p, key) => { if (mapCurrent.visible(key)) boxes.push(p); });
+  return boxes;
+}
+
+const mapPairOf = (edge) => (edge.drawnFrom < edge.drawnTo ? `${edge.drawnFrom}\u0000${edge.drawnTo}` : `${edge.drawnTo}\u0000${edge.drawnFrom}`);
+
+// One link or mention, put along `routed`, its label where that found room.
+function mapPlaceLine(line, routed) {
+  line.cubic = routed.cubic;
+  line.shift = [0, 0];
+  [line.group, line.text, line.back].forEach((part) => part?.removeAttribute("transform"));
+  line.group.querySelectorAll("path").forEach((path) => path.setAttribute("d", routed.d));
+  if (!line.text) return;
+  const [x, y] = routed.label || routed.mid;
+  line.text.setAttribute("x", String(x));
+  line.text.setAttribute("y", String(y));
+  line.back.setAttribute("x", String(x - line.size.w / 2));
+  line.back.setAttribute("y", String(y - line.size.h / 2));
 }
 
 function mapPaintEdges() {
-  const { model, layout, visible } = mapCurrent;
+  const { model, layout, visible, edges } = mapCurrent;
   const { minX, minY, maxX, maxY } = layout.bounds;
   const x0 = minX - MAP_ARC_ROOM;
   const y0 = minY - MAP_ARC_ROOM;
@@ -491,75 +704,98 @@ function mapPaintEdges() {
     svg.setAttribute("height", String(h));
     [...svg.querySelectorAll(":scope > g")].forEach((g) => g.remove());
   });
-  // Every box drawn, for the lines to go round and the labels to keep off.
-  const boxes = [];
-  layout.pos.forEach((p, key) => { if (visible(key)) boxes.push(p); });
-  const placedLabels = [];
-  const routedPairs = new Map();
   const tree = mapSvgEl("g", { class: "map-tree" });
   const cross = mapSvgEl("g", { class: "map-cross" });
   const labels = mapSvgEl("g", { class: "map-labels" });
-  const drawn = [];
-  const seen = new Set();
+  const branches = [];
   model.edges.forEach((edge) => {
-    if (edge.kind === MAP_EDGE_TREE) {
-      if (!visible(edge.to) || !visible(edge.from)) return;
-      const a = layout.pos.get(edge.from);
-      const b = layout.pos.get(edge.to);
-      if (!a || !b) return;
-      const node = model.byKey.get(edge.to);
-      tree.appendChild(mapSvgEl("path", {
-        d: treePath(a, b),
-        class: `map-edge-tree${MAP_LEAF_KINDS.includes(node?.kind) ? " is-leaf" : ""}`,
-        "data-from": edge.from,
-        "data-to": edge.to
-      }));
-      return;
-    }
-    if (edge.kind === MAP_EDGE_MENTION && !mapPrefs.mentions) return;
-    // An end that is folded away goes to the box it is folded into.
-    const from = mapDrawnAncestor(model, visible, edge.from);
-    const to = mapDrawnAncestor(model, visible, edge.to);
-    if (!from || !to || from === to) return;
-    const via = from !== edge.from || to !== edge.to;
-    const pairKey = `${edge.kind}\u0000${from}\u0000${to}`;
-    if (via && seen.has(pairKey)) return;
-    seen.add(pairKey);
-    const a = layout.pos.get(from);
-    const b = layout.pos.get(to);
+    if (edge.kind !== MAP_EDGE_TREE || !visible(edge.to) || !visible(edge.from)) return;
+    const a = layout.pos.get(edge.from);
+    const b = layout.pos.get(edge.to);
     if (!a || !b) return;
-    const index = drawn.length;
-    drawn.push({ ...edge, drawnFrom: from, drawnTo: to, via });
-    const labelled = edge.kind === MAP_EDGE_LINK && edge.label;
-    const pair = from < to ? `${from}\u0000${to}` : `${to}\u0000${from}`;
-    const avoid = routedPairs.get(pair) || [];
-    const routed = routeCross(a, b, { boxes, labels: placedLabels, labelSize: labelled ? mapLabelSize(edge.label) : null, avoid });
-    routedPairs.set(pair, [...avoid, routed.cubic]);
-    const { d } = routed;
-    const mid = routed.label || routed.mid;
-    const cls = `map-edge-${edge.kind}${via ? " is-via" : ""}`;
-    const group = mapSvgEl("g", { class: `map-cross-edge ${cls}`, "data-edge": index, "data-from": from, "data-to": to });
-    group.appendChild(mapSvgEl("path", { d, class: "map-edge-hit" }));
-    group.appendChild(mapSvgEl("path", { d, class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) }));
-    cross.appendChild(group);
-    if (labelled) {
-      const text = mapSvgEl("text", { x: mid[0], y: mid[1], class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "middle" });
-      text.textContent = edge.label;
-      labels.appendChild(text);
-    }
+    const path = mapSvgEl("path", {
+      d: treePath(a, b),
+      class: `map-edge-tree${MAP_LEAF_KINDS.includes(model.byKey.get(edge.to)?.kind) ? " is-leaf" : ""}`,
+      "data-from": edge.from,
+      "data-to": edge.to
+    });
+    tree.appendChild(path);
+    branches.push({ from: edge.from, to: edge.to, path });
   });
-  mapCurrent.edges = drawn;
+  mapReadyLabelType();
+  const lines = edges.map((edge, index) => {
+    const group = mapSvgEl("g", { class: `map-cross-edge map-edge-${edge.kind}${edge.via ? " is-via" : ""}`, "data-edge": index, "data-from": edge.drawnFrom, "data-to": edge.drawnTo });
+    group.append(
+      mapSvgEl("path", { class: "map-edge-hit" }),
+      mapSvgEl("path", { class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) })
+    );
+    cross.appendChild(group);
+    const line = { edge, group, size: null, text: null, back: null, rect: null, cubic: null, shift: [0, 0] };
+    if (edge.kind === MAP_EDGE_LINK && edge.label) {
+      // A label's backing: a box behind its words, so the line under it does not
+      // strike them through — the size its place was found for.
+      line.size = mapLabelSize(edge.label);
+      line.back = mapSvgEl("rect", { width: line.size.w, height: line.size.h, rx: 4, class: "map-edge-label-bg", "data-edge": index });
+      line.text = mapSvgEl("text", { class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "central" });
+      line.text.textContent = edge.label;
+      labels.append(line.back, line.text);
+    }
+    return line;
+  });
+  mapCurrent.lines = { branches, lines };
+  mapRouteLines(lines);
   mapUi.svg.append(tree);
   mapUi.svgOver.append(cross, labels);
-  // A label's backing: a box behind its words, so the line under it does not
-  // strike them through. Measured after they are in the document.
-  labels.querySelectorAll("text").forEach((text) => {
-    try {
-      const b = text.getBBox();
-      const rect = mapSvgEl("rect", { x: b.x - 4, y: b.y - 1, width: b.width + 8, height: b.height + 2, rx: 4, class: "map-edge-label-bg", "data-edge": text.dataset.edge });
-      labels.insertBefore(rect, text);
-    } catch { /* not laid out */ }
+}
+
+// Finds a way for each of `wanted`, round the boxes as they are now, clear of
+// the labels of the lines that are not being routed and of any other line
+// between the same two boxes.
+function mapRouteLines(wanted) {
+  const { layout, lines: { lines } } = mapCurrent;
+  const again = new Set(wanted);
+  const boxes = mapDrawnRects();
+  const labels = [];
+  const byPair = new Map();
+  const keep = (line) => {
+    const pair = mapPairOf(line.edge);
+    byPair.set(pair, [...(byPair.get(pair) || []), line.cubic]);
+  };
+  lines.forEach((line) => {
+    if (again.has(line)) return;
+    if (line.rect) labels.push(line.rect);
+    keep(line);
   });
+  wanted.forEach((line) => {
+    const a = layout.pos.get(line.edge.drawnFrom);
+    const b = layout.pos.get(line.edge.drawnTo);
+    if (!a || !b) return;
+    const routed = routeCross(a, b, { boxes, labels, labelSize: line.size, avoid: byPair.get(mapPairOf(line.edge)) || [] });
+    line.rect = line.size ? labels[labels.length - 1] : null;
+    mapPlaceLine(line, routed);
+    keep(line);
+  });
+}
+
+// The lines, under a drag: `moved` is how far each box went since they were last
+// drawn. A line with neither end moved is left alone; one with both ends moved
+// alike goes along as it is; only one that is stretched is routed again. Letting
+// go routes them all once, round where everything came to rest (mapDropBox).
+function mapDragLines(moved) {
+  const { layout, lines: { branches, lines } } = mapCurrent;
+  branches.forEach(({ from, to, path }) => {
+    if (moved.has(from) || moved.has(to)) path.setAttribute("d", treePath(layout.pos.get(from), layout.pos.get(to)));
+  });
+  const stretched = [];
+  lines.forEach((line) => {
+    const a = moved.get(line.edge.drawnFrom);
+    const b = moved.get(line.edge.drawnTo);
+    if (!a && !b) return;
+    if (!a || !b || Math.abs(a[0] - b[0]) > 0.5 || Math.abs(a[1] - b[1]) > 0.5) { stretched.push(line); return; }
+    line.shift = [line.shift[0] + a[0], line.shift[1] + a[1]];
+    [line.group, line.text, line.back].forEach((part) => part?.setAttribute("transform", `translate(${line.shift[0]} ${line.shift[1]})`));
+  });
+  if (stretched.length) mapRouteLines(stretched);
 }
 
 // ── Pan and zoom ──────────────────────────────────────────────────────────
@@ -574,14 +810,21 @@ function mapApplyView() {
 // centre instead, to be moved round. Fit (F) still shows the whole of it.
 const MAP_READABLE_SCALE = 0.8;
 
+// The zoom the whole Map fits its pane at.
+const MAP_FIT_PAD = 32;
+
+function mapWholeScale(rect) {
+  const { minX, minY, maxX, maxY } = mapCurrent.layout?.bounds || { minX: 0, minY: 0, maxX: 0, maxY: 0 };
+  return Math.max(MAP_FIT_MIN_SCALE, Math.min(1.1, (rect.width - MAP_FIT_PAD * 2) / Math.max(1, maxX - minX), (rect.height - MAP_FIT_PAD * 2) / Math.max(1, maxY - minY)));
+}
+
 function mapFitView({ whole = false } = {}) {
   const rect = mapUi.viewport.getBoundingClientRect();
   const { minX, minY, maxX, maxY } = mapCurrent.layout?.bounds || { minX: 0, minY: 0, maxX: 0, maxY: 0 };
   const bw = Math.max(1, maxX - minX);
   const bh = Math.max(1, maxY - minY);
   if (!rect.width || !rect.height) { mapApplyView(); return; }
-  const pad = 32;
-  const scale = Math.max(MAP_MIN_SCALE, Math.min(1.1, (rect.width - pad * 2) / bw, (rect.height - pad * 2) / bh));
+  const scale = mapWholeScale(rect);
   const centerKey = mapCurrent.model?.centerKey;
   const at = centerKey && mapCurrent.layout?.pos.get(centerKey);
   if (!whole && scale < MAP_READABLE_SCALE && at) {
@@ -621,6 +864,7 @@ function mapOnViewportResize() {
   if (was && Math.abs(was.w - rect.width) < 1 && Math.abs(was.h - rect.height) < 1) return;
   if (mapView.fitMode) {
     mapFitView({ whole: mapView.fitMode === "whole" });
+    mapFollowHere();
     return;
   }
   if (was) {
@@ -644,7 +888,7 @@ function mapZoomAt(factor, clientX = null, clientY = null) {
   const rect = mapUi.viewport.getBoundingClientRect();
   const px = clientX == null ? rect.width / 2 : clientX - rect.left;
   const py = clientY == null ? rect.height / 2 : clientY - rect.top;
-  const next = Math.max(MAP_MIN_SCALE, Math.min(MAP_MAX_SCALE, mapView.scale * factor));
+  const next = Math.max(Math.min(MAP_MIN_SCALE, mapWholeScale(rect)), Math.min(MAP_MAX_SCALE, mapView.scale * factor));
   const k = next / mapView.scale;
   mapView.tx = px - (px - mapView.tx) * k;
   mapView.ty = py - (py - mapView.ty) * k;
@@ -665,6 +909,7 @@ function mapToWorld(clientX, clientY) {
 let mapGesture = null;
 const mapPointers = new Map();
 let mapLastPress = null;
+let mapJumpWait = 0;
 const MAP_DOUBLE_PRESS_MS = 380;
 
 function mapNodeKeyAt(clientX, clientY) {
@@ -680,7 +925,9 @@ function mapWireViewport() {
   vp.addEventListener("pointercancel", mapOnPointerCancel);
   vp.addEventListener("wheel", mapOnWheel, { passive: false });
   vp.addEventListener("pointerover", (event) => {
-    const box = event.target.closest?.(".map-node");
+    // Not while finding: the Map moves under a pointer that is standing still,
+    // and what it came to rest on would light instead of what was found.
+    const box = !mapFind.open && event.target.closest?.(".map-node");
     if (box) mapLightNode(box.dataset.key);
   });
   vp.addEventListener("pointerout", (event) => {
@@ -694,6 +941,7 @@ function mapWireViewport() {
 
 function mapOnPointerDown(event) {
   if (event.button !== 0 && event.button !== 1) return;
+  clearTimeout(mapJumpWait);
   mapClosePopover();
   mapPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
   if (mapPointers.size === 2) {
@@ -720,7 +968,7 @@ function mapOnPointerDown(event) {
     return;
   }
   if (box && event.button === 0) {
-    mapGesture = { kind: "box", key: box.dataset.key, x: event.clientX, y: event.clientY, moved: false, start: [...(mapOffsets()[box.dataset.key] || [0, 0])] };
+    mapGesture = { kind: "box", key: box.dataset.key, x: event.clientX, y: event.clientY, moved: false, start: [...(mapSaved(mapCurrent.model).off[box.dataset.key] || [0, 0])] };
     return;
   }
   if (edge && event.button === 0) {
@@ -757,18 +1005,66 @@ function mapOnPointerMove(event) {
     mapApplyView();
     mapUi.viewport.classList.add("is-panning");
   } else if (mapGesture.kind === "box") {
-    const offsets = { ...mapOffsets(), [mapGesture.key]: [mapGesture.start[0] + dx / mapView.scale, mapGesture.start[1] + dy / mapView.scale] };
-    mapCurrent.layout = layoutMap(mapCurrent.model, mapCurrent.sizes, { visible: mapCurrent.visible, offsets, rootKey: mapCurrent.model.centerKey });
-    mapGesture.offsets = offsets;
-    mapPositionNodes();
-    mapPaintEdges();
+    mapGesture.by = [dx / mapView.scale, dy / mapView.scale];
     mapUi.viewport.classList.add("is-dragging");
+    mapDragFrame ||= requestAnimationFrame(() => mapDragBox());
   } else if (mapGesture.kind === "link") {
     mapDrawLinkGhost(mapGesture.from, event.clientX, event.clientY);
   }
 }
 
+// A dragged box and all it takes with it, put where the hand is — once a frame,
+// however many moves the pointer reports in it (a gaming mouse sends a dozen).
+let mapDragFrame = 0;
+
+function mapDragBox() {
+  cancelAnimationFrame(mapDragFrame);
+  mapDragFrame = 0;
+  const g = mapGesture;
+  if (g?.kind !== "box" || !g.by) return;
+  const { model, sizes, visible } = mapCurrent;
+  g.offsets = { ...mapSaved(model).off, [g.key]: [g.start[0] + g.by[0], g.start[1] + g.by[1]] };
+  mapCurrent.layout = layoutMap(model, sizes, { visible, offsets: g.offsets, sides: mapSides, rootKey: model.centerKey });
+  mapCurrent.layoutKey = "";
+  mapDragLines(mapPositionNodes());
+}
+
 function mapOnPointerUp(event) {
+  // The last move, if its frame has not come yet.
+  if (mapDragFrame) mapDragBox();
+  mapFinishGesture(event);
+  mapPaintIfPending();
+}
+
+// A box let go. Its nudge is kept, and the side its top-level branch is on with
+// it, for a nudge is only right on the side it was made. A top-level branch let
+// go on the far side of the centre changes sides: before, it hung there still
+// growing the old way, back over the centre. Its nudge is then what holds it
+// where it was let go, and those of the boxes in it are turned round.
+function mapDropBox(key, offsets) {
+  const { model, layout, sizes, visible } = mapCurrent;
+  let top = model.byKey.get(key);
+  while (top && top.parent !== model.centerKey) top = model.byKey.get(top.parent);
+  const at = layout.pos.get(key);
+  const centre = layout.pos.get(model.centerKey);
+  const side = { ...mapSaved(model).side };
+  let off = offsets;
+  if (top && at && centre) {
+    const now = top.key === key ? (at.x + at.w / 2 >= centre.x + centre.w / 2 ? 1 : -1) : at.side;
+    side[top.key] = now;
+    if (now !== at.side) {
+      mapSides = { ...mapSides, [key]: now };
+      off = { ...offsets, [key]: [0, 0] };
+      mapSubtreeKeys(model, key).slice(1).forEach((k) => { if (off[k]) off[k] = [-off[k][0], off[k][1]]; });
+      const bare = layoutMap(model, sizes, { visible, offsets: off, sides: mapSides, rootKey: model.centerKey }).pos.get(key);
+      off[key] = [at.x - bare.x, at.y - bare.y];
+    }
+  }
+  mapWriteMapMeta({ off, side }, model);
+  mapPaintMap();
+}
+
+function mapFinishGesture(event) {
   mapPointers.delete(event.pointerId);
   const g = mapGesture;
   if (!g) return;
@@ -780,7 +1076,7 @@ function mapOnPointerUp(event) {
   mapUi.viewport.classList.remove("is-panning", "is-dragging");
   if (g.kind === "box") {
     if (g.moved) {
-      mapWriteMapMeta({ off: g.offsets }, mapCurrent.model);
+      mapDropBox(g.key, g.offsets);
       return;
     }
     // A second press on the same box soon after is a double-press: it folds.
@@ -827,8 +1123,7 @@ function mapOnPointerUp(event) {
   }
   if (g.kind === "pan" && !g.moved && g.edge != null) {
     // Reading: a tap on a line lights it and what it joins, and that is all.
-    const edge = mapCurrent.edges[g.edge];
-    mapLightNode(edge ? edge.drawnFrom : null);
+    mapLightEdge(g.edge);
     return;
   }
   if (g.kind === "pan" && !g.moved) {
@@ -840,9 +1135,15 @@ function mapOnPointerUp(event) {
 
 function mapOnPointerCancel(event) {
   mapPointers.delete(event.pointerId);
+  const moved = mapGesture?.kind === "box" && mapGesture.moved;
+  cancelAnimationFrame(mapDragFrame);
+  mapDragFrame = 0;
   mapGesture = null;
   mapRemoveLinkGhost();
   mapUi.viewport.classList.remove("is-panning", "is-dragging");
+  // A drag taken away half done was never kept: the box goes back.
+  if (moved) mapRepaintPending = true;
+  mapPaintIfPending();
 }
 
 function mapOnWheel(event) {
@@ -864,14 +1165,20 @@ function mapOnKeyDown(event) {
   if (event.target.matches?.("input, textarea")) return;
   if (event.ctrlKey || event.metaKey || event.altKey) return;
   const key = event.key;
+  // A tool with the keyboard on it is pressed by these, whatever box is picked.
+  if ((key === "Enter" || key === " ") && event.target.closest?.("button")) return;
   if (key === "Escape") {
     if (!mapUi.popover.hidden) mapClosePopover();
     else if (mapLinkFromKey) mapCancelLinkMode();
+    else if (mapFind.open) mapCloseFind();
     else mapPick(null);
     event.preventDefault();
     event.stopPropagation();
   } else if (key === "f" || key === "F") {
     mapFitView({ whole: true });
+    event.preventDefault();
+  } else if (key === "/") {
+    mapOpenFind();
     event.preventDefault();
   } else if (key === "+" || key === "=") {
     mapZoomAt(1.2);
@@ -896,9 +1203,15 @@ function mapOnKeyDown(event) {
 
 // ── Lighting what a box is tied to ────────────────────────────────────────
 
+// The box that is lit, to light again when the Map is drawn anew under it. Its
+// element is a new one then, no pointer ever leaves the old one, and the whole
+// Map stayed dimmed round a box that was gone.
+let mapLitKey = null;
+
 function mapLightNode(key) {
   const world = mapUi.world;
   if (!world) return;
+  mapLitKey = key;
   world.classList.toggle("has-lit", Boolean(key));
   world.querySelectorAll(".is-lit").forEach((node) => node.classList.remove("is-lit"));
   if (!key) return;
@@ -914,6 +1227,267 @@ function mapLightNode(key) {
     if (path.dataset.from === key || path.dataset.to === key) path.classList.add("is-lit");
   });
   tied.forEach((k) => mapCurrent.elements?.get(k)?.classList.add("is-lit"));
+}
+
+// One line, and the two boxes it joins.
+function mapLightEdge(index) {
+  mapLightNode(null);
+  const edge = mapCurrent.edges[index];
+  if (!edge) return;
+  mapUi.world.classList.add("has-lit");
+  mapUi.world.querySelector(`.map-cross-edge[data-edge="${index}"]`)?.classList.add("is-lit");
+  [edge.drawnFrom, edge.drawnTo].forEach((k) => mapCurrent.elements?.get(k)?.classList.add("is-lit"));
+}
+
+// ── Where you are ─────────────────────────────────────────────────────────
+//
+// The box of the section being read (or, writing, the one at the top of the
+// editor) wears a ring, so that the Map says where in the whole the reader is;
+// folded away, the box it is folded into does. It follows the Notes as they
+// scroll, and the Map moves to keep it in view — by no more than it must, and
+// only while the reader's last touch was outside the Map: one who has just
+// moved the Map, or pressed a box on it, is looking at what they chose. With
+// the Map alone it is the place the Notes would reopen at.
+
+// Finding the place costs a hit test and a search of the text round it
+// (rawOffsetForCurrentNotesScroll), so ten times a second and not every frame —
+// and once a second while the teleprompter moves the Notes, where a late frame
+// is a hitch in the moving text.
+const MAP_HERE_MS = 100;
+const MAP_HERE_TELEPROMPTER_MS = 1000;
+const MAP_IN_VIEW_PAD = 24;
+let mapHereKey = null;
+let mapHereTimer = 0;
+let mapHandHere = false;
+
+function mapWatchReading() {
+  el.notesView?.addEventListener("scroll", mapScheduleHere, { passive: true });
+  // Live editing passes its own scrolling on to the text box behind it.
+  el.notesEdit?.addEventListener("scroll", mapScheduleHere, { passive: true });
+  ["pointerdown", "wheel", "keydown"].forEach((kind) => document.addEventListener(kind, (event) => {
+    mapHandHere = mapUi.stage.contains(event.target);
+  }, { capture: true, passive: true }));
+}
+
+function mapScheduleHere() {
+  if (mapHereTimer || !isPartShown("map")) return;
+  mapHereTimer = setTimeout(() => {
+    mapHereTimer = 0;
+    mapMarkHere();
+  }, notesAutoScrolling() ? MAP_HERE_TELEPROMPTER_MS : MAP_HERE_MS);
+}
+
+function mapReadingOffset() {
+  if (isPartShown("notes")) return isNotesEditing() && el.notesEdit ? textareaOffsetFromScroll(el.notesEdit) : rawOffsetForCurrentNotesScroll();
+  const key = currentDeckKey();
+  const place = newerReadingPosition(currentReadingAnchorDeckKey === key ? currentReadingAnchor : null, resumePositionForOpen(state.meta, key));
+  return place ? resolveRawNoteIndex(place) ?? place.offset : null;
+}
+
+function mapMarkHere() {
+  if (!isPartShown("map") || !mapCurrent.model) return;
+  const offset = mapReadingOffset();
+  if (offset == null) return;
+  const key = mapSectionAt(mapCurrent.model, offset);
+  if (key === mapHereKey) return;
+  mapHereKey = key;
+  mapShowHere();
+  mapFollowHere();
+}
+
+function mapHereBox() {
+  const { model, visible } = mapCurrent;
+  return mapHereKey && model?.byKey.has(mapHereKey) ? mapDrawnAncestor(model, visible, mapHereKey) : null;
+}
+
+function mapShowHere() {
+  const here = mapHereBox();
+  mapCurrent.elements?.forEach((box, key) => {
+    if (box.classList.contains("is-here") === (key === here)) return;
+    box.classList.toggle("is-here", key === here);
+    if (key === here) box.setAttribute("aria-current", "location");
+    else box.removeAttribute("aria-current");
+  });
+}
+
+function mapFollowHere() {
+  const at = mapCurrent.layout?.pos.get(mapHereBox());
+  const rect = mapUi.viewport.getBoundingClientRect();
+  if (!at || !rect.width || !rect.height || mapHandHere || mapHandBusy() || mapFind.open) return;
+  const { scale } = mapView;
+  // How far one axis has to move for the box to be inside it; a box too big for
+  // the pane shows its start.
+  const intoView = (from, size, room) => {
+    if (from >= 0 && from + size <= room) return 0;
+    const pad = Math.max(0, Math.min(MAP_IN_VIEW_PAD, (room - size) / 2));
+    return from < 0 || size > room ? pad - from : room - pad - size - from;
+  };
+  const dx = intoView(mapView.tx + at.x * scale, at.w * scale, rect.width);
+  const dy = intoView(mapView.ty + at.y * scale, at.h * scale, rect.height);
+  if (!dx && !dy) return;
+  mapView.tx += dx;
+  mapView.ty += dy;
+  mapApplyView();
+}
+
+// ── Find ──────────────────────────────────────────────────────────────────
+//
+// A bar over the Map's corner: what is typed lights the boxes that hold it, the
+// rest step back, and the one it is on — "3 of 12" — is brought to the middle.
+// Enter and Shift+Enter go on and back. A match in a folded branch opens that
+// branch while it is the one shown (mapFindOpened), never in the file. Closing
+// leaves the box it was on picked, for Enter to take the Notes to it.
+
+const MAP_FIND_WAIT_MS = 120;
+const mapFind = { open: false, matches: [], at: -1 };
+let mapFindTimer = 0;
+
+function mapBuildFindBar() {
+  const bar = document.createElement("div");
+  bar.className = "map-find";
+  bar.setAttribute("role", "search");
+  bar.hidden = true;
+  const input = document.createElement("input");
+  input.type = "text";
+  input.placeholder = "Find on the Map";
+  input.setAttribute("aria-label", "Find on the Map");
+  input.autocomplete = "off";
+  input.spellcheck = false;
+  input.enterKeyHint = "search";
+  const count = document.createElement("span");
+  count.className = "map-find-count";
+  count.setAttribute("aria-live", "polite");
+  const key = (sign, title, run) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "map-tool";
+    b.textContent = sign;
+    b.title = title;
+    b.setAttribute("aria-label", title);
+    b.addEventListener("click", run);
+    return b;
+  };
+  const back = key("↑", "Previous match (Shift+Enter)", () => mapStepFind(-1));
+  const next = key("↓", "Next match (Enter)", () => mapStepFind(1));
+  input.addEventListener("input", () => {
+    clearTimeout(mapFindTimer);
+    mapFindTimer = setTimeout(mapRunFind, MAP_FIND_WAIT_MS);
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.isComposing) return;
+    if (event.key === "Enter") {
+      event.preventDefault();
+      // Enter before the wait is over is for the words as they are now.
+      if (mapFindTimer) mapRunFind();
+      else mapStepFind(event.shiftKey ? -1 : 1);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      mapCloseFind();
+    }
+  });
+  bar.append(input, count, back, next, key("×", "Close Find (Esc)", () => mapCloseFind()));
+  mapUi.find = { bar, input, count, back, next };
+  // Of no height itself, so that the Map does not move when the bar comes up.
+  const dock = document.createElement("div");
+  dock.className = "map-find-dock";
+  dock.appendChild(bar);
+  return dock;
+}
+
+function mapOpenFind() {
+  mapClosePopover();
+  if (mapLinkFromKey) mapCancelLinkMode();
+  mapFind.open = true;
+  mapUi.find.bar.hidden = false;
+  mapUi.stage.querySelector('[data-map-action="find"]')?.setAttribute("aria-pressed", "true");
+  mapLightNode(null);
+  mapUi.find.input.focus({ preventScroll: true });
+  mapUi.find.input.select();
+  mapRunFind();
+}
+
+// `forget`: another file is open, and the words were for the last one.
+function mapCloseFind({ forget = false } = {}) {
+  clearTimeout(mapFindTimer);
+  mapFindTimer = 0;
+  if (forget) {
+    mapFindOpened = new Set();
+    if (mapUi.find) mapUi.find.input.value = "";
+  }
+  if (!mapFind.open) return;
+  const on = mapFind.matches[mapFind.at];
+  Object.assign(mapFind, { open: false, matches: [], at: -1 });
+  mapUi.find.bar.hidden = true;
+  mapUi.stage.querySelector('[data-map-action="find"]')?.setAttribute("aria-pressed", "false");
+  mapShowFound();
+  if (forget) return;
+  if (on) mapPick(on);
+  mapUi.stage.focus({ preventScroll: true });
+}
+
+// The matches there are now, staying on the one it was on if it is still one.
+function mapLookUp() {
+  const on = mapFind.matches[mapFind.at];
+  mapFind.matches = mapFindMatches(mapCurrent.model, mapUi.find.input.value, mapPrefs);
+  mapFind.at = Math.max(mapFind.matches.indexOf(on), mapFind.matches.length ? 0 : -1);
+}
+
+function mapRunFind() {
+  clearTimeout(mapFindTimer);
+  mapFindTimer = 0;
+  mapLookUp();
+  mapGoToFound();
+}
+
+function mapStepFind(by) {
+  const { matches } = mapFind;
+  if (!matches.length) return;
+  mapFind.at = (mapFind.at + by + matches.length) % matches.length;
+  mapGoToFound();
+}
+
+function mapGoToFound() {
+  const key = mapFind.matches[mapFind.at];
+  if (!key) { mapShowFound(); return; }
+  const { model } = mapCurrent;
+  const over = new Set(mapFoldsOver(model, mapFolds(model), key));
+  if (over.size !== mapFindOpened.size || [...over].some((k) => !mapFindOpened.has(k))) {
+    mapFindOpened = over;
+    mapPaintMap(); // shows what is found as well
+  } else {
+    mapShowFound();
+  }
+  mapCentreOn(key);
+}
+
+function mapCentreOn(key) {
+  const at = mapCurrent.layout?.pos.get(key);
+  const rect = mapUi.viewport.getBoundingClientRect();
+  if (!at || !rect.width || !rect.height) return;
+  mapView.scale = Math.max(mapView.scale, MAP_READABLE_SCALE);
+  mapView.tx = rect.width / 2 - (at.x + at.w / 2) * mapView.scale;
+  mapView.ty = rect.height / 2 - (at.y + at.h / 2) * mapView.scale;
+  mapView.fitted = true;
+  mapView.fitMode = null;
+  mapApplyView();
+}
+
+function mapShowFound() {
+  const { matches, at, open } = mapFind;
+  const { model, visible, elements } = mapCurrent;
+  const found = new Set(matches);
+  // A match folded away lights the box it is folded into, more faintly.
+  const holds = new Set(matches.filter((key) => !visible(key)).map((key) => mapDrawnAncestor(model, visible, key)));
+  mapUi.world.classList.toggle("has-found", matches.length > 0);
+  elements.forEach((box, key) => {
+    box.classList.toggle("is-found", found.has(key));
+    box.classList.toggle("is-found-in", !found.has(key) && holds.has(key));
+    box.classList.toggle("is-found-now", key === matches[at]);
+  });
+  const { input, count, back, next } = mapUi.find;
+  count.textContent = !open || !input.value.trim() ? "" : matches.length ? `${at + 1} of ${matches.length}` : "Not on the Map";
+  back.disabled = next.disabled = !matches.length;
 }
 
 // ── Picking, folding, going to the Notes ──────────────────────────────────
@@ -934,6 +1508,15 @@ function mapPressNode(key) {
     return;
   }
   mapPick(key);
+  clearTimeout(mapJumpWait);
+  // With the Notes off the screen, going to them opens them beside the Map —
+  // which moves every box, so the second press of a double-press landed on
+  // nothing and the branch never folded. A box that can fold waits to see
+  // whether a second press is coming.
+  if (!isPartShown("notes") && mapCurrent.model?.byKey.get(key)?.children.length) {
+    mapJumpWait = setTimeout(() => { if (isPartShown("map")) mapRevealInNotes(key); }, MAP_DOUBLE_PRESS_MS);
+    return;
+  }
   mapRevealInNotes(key);
 }
 
@@ -976,6 +1559,7 @@ function mapOpenMoreMenu() {
   caption.className = "map-popover-title";
   caption.textContent = mapUi.status?.textContent || "";
   menu.appendChild(caption);
+  if (mapUi.head?.classList.contains("is-tiny")) menu.appendChild(mapMenuButton("Fold all", () => mapFoldAll(true)));
   if (mapUi.head?.classList.contains("is-narrowest")) {
     menu.append(
       mapMenuButton("Open all", () => mapFoldAll(false)),
@@ -987,10 +1571,7 @@ function mapOpenMoreMenu() {
     mapMenuButton("Zoom out", () => mapZoomAt(1 / 1.2))
   );
   if (!mapPrefs.read) {
-    menu.appendChild(mapMenuButton("Reset layout", () => {
-      mapWriteMapMeta({ off: {} }, mapCurrent.model);
-      mapPaintMap({ refit: true });
-    }));
+    menu.appendChild(mapMenuButton("Reset layout", () => mapResetLayout()));
   }
   menu.appendChild(mapMenuButton("To the Canvas", () => mapCopyToCanvas()));
   mapUi.popover.replaceChildren(menu);
@@ -1014,12 +1595,14 @@ function mapFitHead() {
   const head = mapUi.head;
   if (!head || !head.clientWidth) return;
   const over = () => head.scrollWidth > head.clientWidth + 1;
-  head.classList.remove("is-tight", "is-compact", "is-narrowest");
+  head.classList.remove("is-tight", "is-compact", "is-narrowest", "is-tiny");
   if (!over()) return;
   head.classList.add("is-tight");
   if (!over()) return;
   head.classList.add("is-compact");
-  if (over()) head.classList.add("is-narrowest");
+  if (!over()) return;
+  head.classList.add("is-narrowest");
+  if (over()) head.classList.add("is-tiny");
 }
 
 // ── Read (👁) or arrange (✎) ──────────────────────────────────────────────
@@ -1073,19 +1656,50 @@ export function paintMapEditPill() {
 function mapToggleFold(key) {
   const node = mapCurrent.model?.byKey.get(key);
   if (!node || !node.children.length) return;
-  const folds = new Set(mapCurrent.folds);
-  if (folds.has(key)) folds.delete(key);
+  const folds = mapFolds(mapCurrent.model); // the file's, not what Find has open
+  if (mapCurrent.folds.has(key)) folds.delete(key);
   else folds.add(key);
+  mapFindOpened.delete(key);
   mapWriteMapMeta({ fold: [...folds] }, mapCurrent.model);
-  mapPaintMap();
+  mapPaintMap({ keepAt: key });
+}
+
+// Every box back where the Map puts it. Arranging a Map by hand is work, so
+// what this takes away is one press from coming back — and what was moved since
+// the reset stays as it is.
+function mapResetLayout() {
+  const model = mapCurrent.model;
+  if (!model) return;
+  const { off, side } = mapSaved(model);
+  const deckKey = mapDeckKey();
+  const moved = Object.keys(off).length;
+  mapWriteMapMeta({ off: {}, side: {} }, model);
+  mapPaintMap({ refit: true });
+  if (!moved && !Object.keys(side).length) {
+    showToast("Every box is where the Map puts it", "info");
+    return;
+  }
+  showToast(`Layout reset — ${moved === 1 ? "1 box" : `${moved} boxes`} put back`, "success", {
+    action: {
+      label: "Undo",
+      onClick: () => {
+        if (mapDeckKey() !== deckKey) { showToast("That was another file's Map", "info"); return; }
+        const now = mapSaved(mapCurrentModel());
+        mapWriteMapMeta({ off: { ...off, ...now.off }, side: { ...side, ...now.side } }, mapCurrentModel());
+        mapPaintMap({ refit: true });
+      }
+    }
+  });
 }
 
 function mapFoldAll(fold) {
   const model = mapCurrent.model;
   if (!model) return;
   const keys = fold
-    ? model.nodes.filter((node) => node.kind === MAP_KIND_HEADING && node.children.length).map((node) => node.key)
+    // Not the centre itself: folding that would leave one box and nothing else.
+    ? model.nodes.filter((node) => node.kind === MAP_KIND_HEADING && node.children.length && node.key !== model.centerKey).map((node) => node.key)
     : [];
+  mapFindOpened.clear();
   mapWriteMapMeta({ fold: keys }, model);
   mapPaintMap({ refit: true });
 }
@@ -1370,6 +1984,8 @@ function mapClosePopover() {
   if (!mapUi.popover || mapUi.popover.hidden) return;
   mapUi.popover.hidden = true;
   mapUi.popover.replaceChildren();
+  // After whatever closed it has done its work with the boxes as they are.
+  if (mapRepaintPending) setTimeout(mapPaintIfPending, 0);
 }
 
 function mapLabelForm({ title, value = "", submit, clientX, clientY }) {
@@ -1419,6 +2035,10 @@ function mapAskLabelThenLink(fromKey, toKey, clientX, clientY) {
   if (!from || !to) return;
   if (to.kind === MAP_KIND_ROOT) {
     showToast("A link goes to a heading, an item, a term or a highlight", "info");
+    return;
+  }
+  if (!mapLinkAddress(model, to)) {
+    showToast(`Another box says “${to.plain}” too, and the link would go to that one — link to the heading over it, or change its words`, "info");
     return;
   }
   mapLabelForm({
@@ -1498,17 +2118,14 @@ function mapOnToolClick(event) {
     return;
   }
   if (action === "more") { mapOpenMoreMenu(); return; }
+  if (action === "find") { if (mapFind.open) mapCloseFind(); else mapOpenFind(); return; }
   if (action === "fold-all") mapFoldAll(true);
   else if (action === "open-all") mapFoldAll(false);
   else if (action === "fit") mapFitView({ whole: true });
   else if (action === "zoom-in") mapZoomAt(1.2);
   else if (action === "zoom-out") mapZoomAt(1 / 1.2);
-  else if (action === "reset-layout") {
-    mapWriteMapMeta({ off: {} }, mapCurrent.model);
-    mapPaintMap({ refit: true });
-  } else if (action === "to-canvas") {
-    mapCopyToCanvas();
-  }
+  else if (action === "reset-layout") mapResetLayout();
+  else if (action === "to-canvas") mapCopyToCanvas();
 }
 
 async function mapCopyToCanvas() {
@@ -1524,13 +2141,34 @@ async function mapCopyToCanvas() {
   await copyMapToCanvas({
     model: mapCurrent.model,
     visible: mapCurrent.visible,
-    offsets: mapOffsets(),
+    offsets: mapSaved(mapCurrent.model).off,
+    sides: mapCurrent.layout?.sides || {},
     showMentions: mapPrefs.mentions,
     showSummaries: mapPrefs.summaries
   });
 }
 
 // ── Keeping up with the Notes ─────────────────────────────────────────────
+
+// Not under a hand that is dragging or drawing a line, nor under a label being
+// typed: a repaint would take the box or the words away. It waits, and is drawn
+// when that is done — it used to be dropped, and the Map then showed the old
+// Notes until they changed again.
+function mapHandBusy() {
+  return Boolean(mapGesture || (mapUi.popover && !mapUi.popover.hidden && mapUi.popover.querySelector(".map-label-form")));
+}
+
+function mapScheduleRepaint(ms = MAP_REPAINT_DEBOUNCE_MS) {
+  clearTimeout(mapRepaintTimer);
+  mapRepaintTimer = setTimeout(() => {
+    mapRepaintPending = true;
+    mapPaintIfPending();
+  }, ms);
+}
+
+function mapPaintIfPending() {
+  if (mapRepaintPending && !mapHandBusy() && isPartShown("map")) mapPaintMap();
+}
 
 function mapWatchNotes() {
   clearInterval(mapWatchTimer);
@@ -1539,15 +2177,13 @@ function mapWatchNotes() {
       if (!isPartShown("map")) clearInterval(mapWatchTimer);
       return;
     }
+    // Turned into another chapter of one page: nothing scrolled to say so.
+    if (activeChapterIndex !== mapWatchedChapter) mapScheduleHere();
+    mapWatchedChapter = activeChapterIndex;
     if (state.notes === mapWatchedNotes && state.deckTitle === mapWatchedTitle && mapView.deckKey === mapDeckKey()) return;
     mapWatchedNotes = state.notes;
     mapWatchedTitle = state.deckTitle;
-    clearTimeout(mapRepaintTimer);
-    mapRepaintTimer = setTimeout(() => {
-      // Not under a hand that is dragging or drawing a line.
-      if (mapGesture) return;
-      mapPaintMap();
-    }, MAP_REPAINT_DEBOUNCE_MS);
+    mapScheduleRepaint();
   }, MAP_WATCH_MS);
 }
 
@@ -1570,8 +2206,10 @@ export function notesMapSnapshot() {
   return {
     nodes: [...(mapCurrent.elements?.keys() || [])],
     edges: mapCurrent.edges.map((edge) => ({ kind: edge.kind, from: edge.from, to: edge.to, label: edge.label || "" })),
-    view: { ...mapView }
+    view: { ...mapView },
+    here: mapHereKey,
+    found: [...mapFind.matches]
   };
 }
 
-export const notesMapForCheck = { mapMakeLink, removeLink: (edge) => mapWriteNotesBody(removeMapLink(mapNotesBody(), edge), "Delete link"), mapPaintMap, mapRevealInNotes };
+export const notesMapForCheck = { mapMakeLink, removeLink: (edge) => mapWriteNotesBody(removeMapLink(mapNotesBody(), edge), "Delete link"), mapPaintMap, mapRevealInNotes, mapToggleFold };

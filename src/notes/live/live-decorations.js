@@ -22,7 +22,7 @@ import { codeCleanText } from "../../render/code-marks.js?v=__BUILD__";
 import { liveToggleTask } from "./live-markup.js?v=__BUILD__";
 import { healEscapedTex } from "../../render/math.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../../render/preprocess.js?v=__BUILD__";
-import { noteLinkDisplayLabel } from "../../render/note-links.js?v=__BUILD__";
+import { noteLinkShownLabel } from "../../render/note-links.js?v=__BUILD__";
 import { scanPreparedHeadings } from "../../render/block-cache.js?v=__BUILD__";
 import { HEADING_NUMBER_MARK_CLASS, headingNumbersForLevels, typedHeadingNumbers } from "../heading-numbers.js?v=__BUILD__";
 
@@ -273,7 +273,7 @@ export function createLiveDecorations(cm, hooks) {
       link.setAttribute("tabindex", "-1");
       link.setAttribute("data-note-target", this.target);
       link.setAttribute("data-note-title", this.title);
-      link.textContent = this.target ? this.title : noteLinkDisplayLabel(this.title);
+      link.textContent = noteLinkShownLabel(this.title, this.target);
       link.title = "Open — or move the caret here with the arrow keys to edit the link";
       link.addEventListener("mousedown", (event) => event.preventDefault());
       link.addEventListener("click", (event) => {

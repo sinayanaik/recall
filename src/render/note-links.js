@@ -125,6 +125,15 @@ export function noteLinkDisplayLabel(label) {
   return note ? `${note} › ${heading}` : heading;
 }
 
+// What a link shows. A piped link's label was written deliberately (by the
+// picker, or by hand) and is shown as it is; the pipe-less form can hold "#"
+// syntax — and so can [[#Example|#toc-example-2]], a heading of this note named
+// by its id because another before it has the same words (mapLinkAddress,
+// src/notes/map-edit.js).
+export function noteLinkShownLabel(title, target) {
+  return target && !title.startsWith("#") ? title : noteLinkDisplayLabel(title);
+}
+
 export function applyNoteLinkMarkup(text) {
   const source = String(text);
   // Ordinary prose has no "[[" in it at all; this keeps the regex off the hot
@@ -134,9 +143,7 @@ export function applyNoteLinkMarkup(text) {
     const title = label.trim();
     if (!title) return match;
     const ref = (target || "").trim();
-    // A piped link's label was written deliberately (by the picker, or by hand)
-    // and is shown as-is; only the pipe-less form can contain "#" syntax.
-    const shown = ref ? title : noteLinkDisplayLabel(title);
+    const shown = noteLinkShownLabel(title, ref);
     // No href, deliberately. enhanceRenderedMarkdown rewrites every a[href] to
     // open in a new tab, and an internal reference must not — leaving the href
     // off keeps this anchor invisible to that pass instead of needing an

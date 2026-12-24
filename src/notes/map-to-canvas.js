@@ -90,7 +90,7 @@ function mapPageIsEmpty(page) {
 
 // Copy the drawn Map onto a Canvas page. Resolves to { page, blocks, connectors }
 // or null.
-export async function copyMapToCanvas({ model, visible, offsets = {}, showMentions = true, showSummaries = true }) {
+export async function copyMapToCanvas({ model, visible, offsets = {}, sides = {}, showMentions = true, showSummaries = true }) {
   const keys = model.nodes.filter((node) => visible(node.key)).map((node) => node.key);
   const shown = new Set(keys);
   if (keys.length < 2) {
@@ -121,7 +121,7 @@ export async function copyMapToCanvas({ model, visible, offsets = {}, showMentio
     const entry = measured.sized[i];
     sizes.set(key, { w: Math.max(40, Math.round(entry?.w || 120)), h: Math.max(18, Math.round(entry?.h || 28)) });
   });
-  const { pos, bounds } = layoutMap(model, sizes, { visible: (key) => shown.has(key), offsets, rootKey: model.centerKey });
+  const { pos, bounds } = layoutMap(model, sizes, { visible: (key) => shown.has(key), offsets, sides, rootKey: model.centerKey });
   const width = Math.ceil(bounds.maxX - bounds.minX + MAP_PAGE_EDGE * 2);
   const height = Math.ceil(bounds.maxY - bounds.minY + MAP_PAGE_EDGE * 2);
   if (width > EXTENT_MAX || height > EXTENT_MAX) {

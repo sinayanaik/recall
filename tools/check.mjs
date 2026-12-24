@@ -809,6 +809,15 @@ const checks = [
     // link dragged between two boxes is written into the Notes and Ctrl+Z takes
     // it back, folds and moved boxes are kept on the file, To the Canvas copies it.
     ["notes-map-ui  ", ["node", ["tools/notes-map-browser-check.mjs"], ROOT]],
+    // The same Map under the hand: a double-press folds with the Map alone, an
+    // edit during a drag is drawn after it, Reset layout can be undone, a branch
+    // dragged over the centre changes sides, a long note opens folded and Fit
+    // shows the whole of it, a box that grows is laid out again.
+    ["notes-map-hand", ["node", ["tools/notes-map-moves-check.mjs", "hand"], ROOT]],
+    // ...and does the Map say where in the Notes the reader is, reading and
+    // writing, without taking the Map from under their hand; and does Find
+    // light, open and bring up every match, and write nothing to the file?
+    ["notes-map-read", ["node", ["tools/notes-map-moves-check.mjs", "reading"], ROOT]],
     // Recall Drag to Canvas (recall-canvas-drag/), loaded unpacked: a part of
     // a web page picked with Alt, dragged by its ⠿ grip with real input onto a
     // Canvas page on another origin — Blocks with its pictures stored from the

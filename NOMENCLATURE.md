@@ -329,15 +329,18 @@ but where boxes were moved to and which were folded.
 
 | Say | Meaning | Code |
 |---|---|---|
-| **Map** | The Notes drawn as boxes and lines; the ◇ Map tab, and "Map beside the Notes" | view mode `map`; `#notesMapStage`; `src/notes/map-model.js` (the boxes and lines, pure), `map-layout.js` (where they go, pure), `map-edit.js` (links written into the Notes, pure), `map-view.js` (drawing it), `map-inline.js` (a box's words drawn as the Notes draw them: maths, highlights, coloured words), `map-to-canvas.js` (To the Canvas); `styles/b5-notes-map.css` |
+| **Map** | The Notes drawn as boxes and lines; the ◇ Map tab, and "Map beside the Notes" | view mode `map`; `#notesMapStage`; `src/notes/map-model.js` (the boxes and lines, pure), `map-layout.js` (where they go, pure), `map-edit.js` (links written into the Notes, pure), `map-find.js` (Find's matching, and which section a place is in, pure), `map-view.js` (drawing it), `map-inline.js` (a box's words drawn as the Notes draw them: maths, highlights, coloured words), `map-to-canvas.js` (To the Canvas); `styles/b5-notes-map.css` |
 | **link** | A solid arrow: a `[[#Heading]]` in the Notes, or one drawn on the Map by dragging a box's → handle onto another, which writes `→ label [[#Target]]` into the Notes | `addMapLink` / `removeMapLink` in `map-edit.js` |
 | **mention** | A faint dashed line: one section's text names another heading | `mention` edges in `map-model.js` |
+| **Find** (on the Map) | The Map's own search, `/`: boxes whose title or summary holds the words. A match in a folded branch opens it on the screen only, never in the file | `mapOpenFind`; `mapFindMatches` in `map-find.js` |
+| **Where you are** | The green ring on the box of the section being read, or written, in the Notes beside the Map — or, folded away, on the box it is folded into | `mapMarkHere`; `.is-here` |
 | **To the Canvas** | A copy of the Map, as drawn, onto a Canvas page as Blocks and connectors — not kept in step with the Notes | `copyMapToCanvas` |
 
-Say "Map", not "mind map", "graph" or "canvas view". Where boxes were moved to
-and what is folded are the file's, in `meta.notesMap` (`{ v, off, fold }`); the
-Leaves, Summaries and Mentions switches are this device's, in
-`recall:notes-map-v1`.
+Say "Map", not "mind map", "graph" or "canvas view". Where boxes were moved to,
+the side of the centre they hang on and what is folded are the file's, in
+`meta.notesMap` (`{ v, off, side, fold }`); a file nobody has folded opens with as
+many levels as come to 120 boxes (`mapDefaultFolds`). The Leaves, Summaries and
+Mentions switches are this device's, in `recall:notes-map-v1`.
 
 ## Writing in the Notes
 
