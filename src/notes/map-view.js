@@ -165,14 +165,19 @@ const mapUi = {
 // what a change in the pane's size does (mapOnViewportResize).
 const mapView = { scale: 1, tx: 0, ty: 0, deckKey: "", fitted: false, fitMode: null };
 
+// `layoutKey`, `edgesKey`: what the layout and the lines on screen were made
+// from, so that a paint does again only what has changed (mapPaintMap).
 let mapCurrent = {
   source: null,
   model: null,
   layout: null,
   sizes: new Map(),
+  elements: new Map(),
   visible: () => true,
   edges: [],
-  folds: new Set()
+  folds: new Set(),
+  layoutKey: "",
+  edgesKey: ""
 };
 
 // The side every top-level branch is on, kept while the file is open so that an
@@ -350,60 +355,123 @@ function mapHiddenCount(model, visible, key) {
     && (mapPrefs.leaves || !MAP_LEAF_KINDS.includes(model.byKey.get(k)?.kind))).length;
 }
 
-function mapNodeElement(node, model, visible) {
+// What a box shows, in words: everything it is drawn from but its place. Two
+// boxes with the same `key` are the same box, so one already drawn is kept.
+function mapNodeFace(node, model, visible) {
+  const root = node.kind === MAP_KIND_ROOT;
+  const summary = mapPrefs.summaries && node.summary && (root || mapSummaryShown(node, model, visible)) ? node.summaryMd || node.summary : "";
+  const folded = !root && mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
+  const more = root ? 0 : (mapPrefs.leaves ? node.moreLeaves : 0) + folded;
+  const face = {
+    cls: `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}${node.key === model.centerKey ? " is-center" : ""}`,
+    title: node.title,
+    summary,
+    color: node.color,
+    ink: node.ink,
+    badge: more ? (folded ? `+${more}` : `+${more} more`) : "",
+    badgeTitle: more ? (folded ? `${more} folded — double-press to open` : `${more} more in the Notes`) : ""
+  };
+  // Maths drawn before KaTeX was here is its source, and is drawn again after.
+  face.key = JSON.stringify([...Object.values(face), Boolean(window.katex)]);
+  return face;
+}
+
+function mapNodeElement(node, face) {
   const box = document.createElement("div");
-  box.className = `map-node kind-${node.kind}${node.kind === MAP_KIND_HEADING ? ` lvl-${Math.min(node.level, 6)}` : ""}`;
+  box.className = face.cls;
   box.dataset.key = node.key;
-  if (node.key === model.centerKey) box.classList.add("is-center");
-  if (node.color) box.dataset.color = node.color;
+  if (face.color) box.dataset.color = face.color;
   // Coloured words: the box wears their colour.
-  if (node.ink) {
+  if (face.ink) {
     box.classList.add("has-ink");
-    box.style.setProperty("--map-ink", node.ink);
+    box.style.setProperty("--map-ink", face.ink);
   }
   if (node.kind === MAP_KIND_ROOT) {
     // The hub the top headings meet at: the Notes' opening sentence if they
     // have one, else a dot. Never the file's name (src/notes/map-model.js).
-    const words = mapPrefs.summaries ? node.summary : "";
-    box.classList.toggle("is-hub-dot", !words);
+    box.classList.toggle("is-hub-dot", !face.summary);
     box.title = "The start of the Notes";
-    if (words) {
-      const summary = document.createElement("div");
-      summary.className = "map-node-summary";
-      summary.innerHTML = mapBoxWordsHtml(node.summaryMd || words);
-      box.appendChild(summary);
-    }
-    if (node.key === mapPickedKey) box.classList.add("is-picked");
-    return box;
+  } else {
+    const title = document.createElement("div");
+    title.className = "map-node-title";
+    title.innerHTML = mapBoxWordsHtml(face.title, node.kind === MAP_KIND_MARK);
+    box.appendChild(title);
   }
-  const title = document.createElement("div");
-  title.className = "map-node-title";
-  title.innerHTML = mapBoxWordsHtml(node.title, node.kind === MAP_KIND_MARK);
-  box.appendChild(title);
-  if (mapPrefs.summaries && mapSummaryShown(node, model, visible)) {
+  if (face.summary) {
     const summary = document.createElement("div");
     summary.className = "map-node-summary";
-    summary.innerHTML = mapBoxWordsHtml(node.summaryMd || node.summary);
+    summary.innerHTML = mapBoxWordsHtml(face.summary);
     box.appendChild(summary);
   }
-  const folded = mapCurrent.folds.has(node.key) ? mapHiddenCount(model, visible, node.key) : 0;
-  const more = (mapPrefs.leaves ? node.moreLeaves : 0) + folded;
-  if (more) {
+  if (face.badge) {
     const badge = document.createElement("span");
     badge.className = "map-node-more";
-    badge.textContent = folded ? `+${more}` : `+${more} more`;
-    badge.title = folded ? `${more} folded — double-press to open` : `${more} more in the Notes`;
+    badge.textContent = face.badge;
+    badge.title = face.badgeTitle;
     box.appendChild(badge);
   }
-  // Every box can be where a link starts.
-  const handle = document.createElement("span");
-  handle.className = "map-node-link";
-  handle.title = "Drag onto another box to link them";
-  handle.setAttribute("aria-hidden", "true");
-  handle.textContent = "→";
-  box.appendChild(handle);
-  if (node.key === mapPickedKey) box.classList.add("is-picked");
+  if (node.kind !== MAP_KIND_ROOT) {
+    // Every box can be where a link starts.
+    const handle = document.createElement("span");
+    handle.className = "map-node-link";
+    handle.title = "Drag onto another box to link them";
+    handle.setAttribute("aria-hidden", "true");
+    handle.textContent = "→";
+    box.appendChild(handle);
+  }
   return box;
+}
+
+// Each box on screen: what it was drawn from, the size it has, where it was put.
+const mapDrawnBoxes = new WeakMap();
+
+// The boxes to draw, in the layer: the ones already there that would come out
+// the same are left alone — every edit used to throw all of them away, build
+// them again and have the browser lay every one out — and only a new or changed
+// one is made and measured. Answers whether any was, or any was taken away.
+function mapPaintBoxes(model, visible) {
+  const layer = mapUi.nodeLayer;
+  const before = mapCurrent.elements;
+  const elements = new Map();
+  let changed = false;
+  model.nodes.forEach((node) => {
+    if (!visible(node.key)) return;
+    const face = mapNodeFace(node, model, visible);
+    let box = before.get(node.key);
+    if (!box || mapDrawnBoxes.get(box)?.key !== face.key) {
+      box = mapNodeElement(node, face);
+      mapDrawnBoxes.set(box, { key: face.key, size: null, x: null, y: null });
+      changed = true;
+    }
+    box.classList.toggle("is-picked", node.key === mapPickedKey);
+    elements.set(node.key, box);
+  });
+  before.forEach((box, key) => {
+    if (elements.get(key) === box) return;
+    mapSizeWatcher?.unobserve(box);
+    box.remove();
+    changed = true;
+  });
+  // In the order they are written, moving none that is in its place already.
+  let next = layer.firstChild;
+  elements.forEach((box) => {
+    if (box === next) next = next.nextSibling;
+    else layer.insertBefore(box, next);
+  });
+  // Every new one is in the layer before the first is measured, so that they
+  // are all laid out at once.
+  const sizes = new Map();
+  elements.forEach((box, key) => {
+    const drawn = mapDrawnBoxes.get(box);
+    if (!drawn.size) {
+      // Nothing is a size while the Map is off the screen: measured when it is on.
+      const size = { w: box.offsetWidth, h: box.offsetHeight };
+      if (size.w && size.h) drawn.size = size;
+      mapWatchSize(box);
+    }
+    sizes.set(key, drawn.size || { w: 120, h: 28 });
+  });
+  return { elements, sizes, changed };
 }
 
 // "32 headings · 54 items and terms · 3 links · 2 mentions".
@@ -440,29 +508,28 @@ function mapPaintMap({ refit = false, keepAt = null } = {}) {
   if (refit) mapSides = {};
   mapClosePopover();
 
-  // The boxes, then their sizes as drawn.
-  mapUi.nodeLayer.replaceChildren();
-  const elements = new Map();
-  model.nodes.forEach((node) => {
-    if (!visible(node.key)) return;
-    const box = mapNodeElement(node, model, visible);
-    elements.set(node.key, box);
-    mapUi.nodeLayer.appendChild(box);
-  });
-  const sizes = new Map();
-  elements.forEach((box, key) => sizes.set(key, { w: box.offsetWidth || 120, h: box.offsetHeight || 28 }));
+  // The boxes and their sizes; where they go; the lines. Each only as far as
+  // what it is made from has changed since the last paint: writing in the Notes
+  // paints the Map at every pause, and most of what is written changes nothing
+  // on it. The model is always the new one, for a link's place in the Notes
+  // moves with every letter written above it.
+  const { elements, sizes, changed } = mapPaintBoxes(model, visible);
   const saved = mapSaved(model);
-  const layout = layoutMap(model, sizes, { visible, offsets: saved.off, sides: { ...mapSides, ...saved.side }, rootKey: model.centerKey });
+  const layoutKey = JSON.stringify([model.centerKey, saved.off, saved.side, [...sizes].map(([key, { w, h }]) => [key, model.byKey.get(key).parent, w, h])]);
+  const sameLayout = !changed && !refit && layoutKey === mapCurrent.layoutKey;
+  const layout = sameLayout ? mapCurrent.layout
+    : layoutMap(model, sizes, { visible, offsets: saved.off, sides: { ...mapSides, ...saved.side }, rootKey: model.centerKey });
   mapSides = { ...mapSides, ...layout.sides };
-  mapCurrent = { source, model, layout, sizes, visible, folds, edges: [], elements };
-  mapWatchSizes();
+  const { edges, edgesKey } = mapEdgesToDraw(model, visible);
+  const sameEdges = sameLayout && edgesKey === mapCurrent.edgesKey;
+  mapCurrent = { source, model, layout, sizes, visible, folds, edges, elements, layoutKey, edgesKey, lines: mapCurrent.lines };
   const heldNow = heldAt && layout.pos.get(keepAt);
   if (heldNow) {
     mapView.tx += (heldAt.x + heldAt.w / 2 - heldNow.x - heldNow.w / 2) * mapView.scale;
     mapView.ty += (heldAt.y + heldAt.h / 2 - heldNow.y - heldNow.h / 2) * mapView.scale;
   }
-  mapPositionNodes();
-  mapPaintEdges();
+  if (!sameLayout) mapPositionNodes();
+  if (!sameEdges) mapPaintEdges();
   mapLightNode(elements.has(mapLitKey) ? mapLitKey : null);
 
   const empty = model.nodes.length <= 1;
@@ -480,14 +547,23 @@ function mapPaintMap({ refit = false, keepAt = null } = {}) {
   else mapApplyView();
 }
 
+// The boxes put where the layout has them; one already there is not touched.
+// Answers how far each one moved, for the lines to follow (mapDragLines).
 function mapPositionNodes() {
   const { layout, elements } = mapCurrent;
+  const moved = new Map();
   elements.forEach((box, key) => {
     const p = layout.pos.get(key);
-    if (!p) { box.hidden = true; return; }
+    const drawn = mapDrawnBoxes.get(box);
+    if (box.hidden !== !p) box.hidden = !p;
+    if (!p || (drawn.x === p.x && drawn.y === p.y)) return;
+    moved.set(key, [p.x - drawn.x, p.y - drawn.y]);
+    drawn.x = p.x;
+    drawn.y = p.y;
     box.style.left = `${p.x}px`;
     box.style.top = `${p.y}px`;
   });
+  return moved;
 }
 
 // The boxes' sizes, watched: a box is laid out at the size it had when it was
@@ -496,20 +572,20 @@ function mapPositionNodes() {
 // of the app's font or type size.
 let mapSizeWatcher = null;
 
-function mapWatchSizes() {
+function mapWatchSize(box) {
   if (typeof ResizeObserver !== "function") return;
-  if (!mapSizeWatcher) {
-    mapSizeWatcher = new ResizeObserver((entries) => {
-      const grown = entries.some(({ target }) => {
-        const was = mapCurrent.sizes.get(target.dataset.key);
-        return was && target.offsetWidth && mapCurrent.elements?.get(target.dataset.key) === target
-          && (target.offsetWidth !== was.w || target.offsetHeight !== was.h);
-      });
-      if (grown) mapScheduleRepaint(0);
+  mapSizeWatcher ||= new ResizeObserver((entries) => {
+    let grown = false;
+    entries.forEach(({ target }) => {
+      const drawn = mapDrawnBoxes.get(target);
+      if (!drawn?.size || !target.offsetWidth || (target.offsetWidth === drawn.size.w && target.offsetHeight === drawn.size.h)) return;
+      drawn.size = null;
+      grown = true;
     });
-  }
-  mapSizeWatcher.disconnect();
-  mapCurrent.elements.forEach((box) => mapSizeWatcher.observe(box, { box: "border-box" }));
+    if (grown) mapScheduleRepaint(0);
+  });
+  // The whole box, borders and all: that is the size it is laid out at.
+  mapSizeWatcher.observe(box, { box: "border-box" });
 }
 
 const MAP_ARC_ROOM = 220;
@@ -523,17 +599,69 @@ function mapSvgEl(name, attrs) {
 // A label's size before it is drawn, for routeCross to find it a clear place:
 // measured in the label's own type (.map-edge-label, 11px, 600).
 let mapMeasureCtx = null;
+const MAP_LABEL_H = 16;
+
 function mapLabelSize(words) {
-  if (!mapMeasureCtx) {
-    mapMeasureCtx = document.createElement("canvas").getContext("2d");
-    if (mapMeasureCtx) mapMeasureCtx.font = `600 11px ${getComputedStyle(document.body).fontFamily || "sans-serif"}`;
-  }
   const w = mapMeasureCtx ? mapMeasureCtx.measureText(words).width : words.length * 6.5;
-  return { w: Math.ceil(w) + 8, h: 16 };
+  return { w: Math.ceil(w) + 8, h: MAP_LABEL_H };
+}
+
+function mapReadyLabelType() {
+  mapMeasureCtx ||= document.createElement("canvas").getContext("2d");
+  if (mapMeasureCtx) mapMeasureCtx.font = `600 11px ${getComputedStyle(mapUi.stage).fontFamily || "sans-serif"}`;
+}
+
+// The links and mentions that are drawn, and between which boxes: an end that is
+// folded away goes to the box it is folded into, once for each such pair.
+// `edgesKey` is everything the lines are drawn from but where the boxes are.
+function mapEdgesToDraw(model, visible) {
+  const edges = [];
+  const seen = new Set();
+  let edgesKey = "";
+  model.edges.forEach((edge) => {
+    if (edge.kind === MAP_EDGE_TREE) {
+      if (visible(edge.to) && visible(edge.from)) edgesKey += `${edge.from}\u0000${edge.to}\n`;
+      return;
+    }
+    if (edge.kind === MAP_EDGE_MENTION && !mapPrefs.mentions) return;
+    const from = mapDrawnAncestor(model, visible, edge.from);
+    const to = mapDrawnAncestor(model, visible, edge.to);
+    if (!from || !to || from === to) return;
+    const via = from !== edge.from || to !== edge.to;
+    const pairKey = `${edge.kind}\u0000${from}\u0000${to}`;
+    if (via && seen.has(pairKey)) return;
+    seen.add(pairKey);
+    edges.push({ ...edge, drawnFrom: from, drawnTo: to, via });
+    edgesKey += `${pairKey}\u0000${edge.label || ""}\u0000${via}\n`;
+  });
+  return { edges, edgesKey };
+}
+
+// Every box drawn, for the lines to go round and the labels to keep off.
+function mapDrawnRects() {
+  const boxes = [];
+  mapCurrent.layout.pos.forEach((p, key) => { if (mapCurrent.visible(key)) boxes.push(p); });
+  return boxes;
+}
+
+const mapPairOf = (edge) => (edge.drawnFrom < edge.drawnTo ? `${edge.drawnFrom}\u0000${edge.drawnTo}` : `${edge.drawnTo}\u0000${edge.drawnFrom}`);
+
+// One link or mention, put along `routed`, its label where that found room.
+function mapPlaceLine(line, routed) {
+  line.cubic = routed.cubic;
+  line.shift = [0, 0];
+  [line.group, line.text, line.back].forEach((part) => part?.removeAttribute("transform"));
+  line.group.querySelectorAll("path").forEach((path) => path.setAttribute("d", routed.d));
+  if (!line.text) return;
+  const [x, y] = routed.label || routed.mid;
+  line.text.setAttribute("x", String(x));
+  line.text.setAttribute("y", String(y));
+  line.back.setAttribute("x", String(x - line.size.w / 2));
+  line.back.setAttribute("y", String(y - line.size.h / 2));
 }
 
 function mapPaintEdges() {
-  const { model, layout, visible } = mapCurrent;
+  const { model, layout, visible, edges } = mapCurrent;
   const { minX, minY, maxX, maxY } = layout.bounds;
   const x0 = minX - MAP_ARC_ROOM;
   const y0 = minY - MAP_ARC_ROOM;
@@ -547,75 +675,98 @@ function mapPaintEdges() {
     svg.setAttribute("height", String(h));
     [...svg.querySelectorAll(":scope > g")].forEach((g) => g.remove());
   });
-  // Every box drawn, for the lines to go round and the labels to keep off.
-  const boxes = [];
-  layout.pos.forEach((p, key) => { if (visible(key)) boxes.push(p); });
-  const placedLabels = [];
-  const routedPairs = new Map();
   const tree = mapSvgEl("g", { class: "map-tree" });
   const cross = mapSvgEl("g", { class: "map-cross" });
   const labels = mapSvgEl("g", { class: "map-labels" });
-  const drawn = [];
-  const seen = new Set();
+  const branches = [];
   model.edges.forEach((edge) => {
-    if (edge.kind === MAP_EDGE_TREE) {
-      if (!visible(edge.to) || !visible(edge.from)) return;
-      const a = layout.pos.get(edge.from);
-      const b = layout.pos.get(edge.to);
-      if (!a || !b) return;
-      const node = model.byKey.get(edge.to);
-      tree.appendChild(mapSvgEl("path", {
-        d: treePath(a, b),
-        class: `map-edge-tree${MAP_LEAF_KINDS.includes(node?.kind) ? " is-leaf" : ""}`,
-        "data-from": edge.from,
-        "data-to": edge.to
-      }));
-      return;
-    }
-    if (edge.kind === MAP_EDGE_MENTION && !mapPrefs.mentions) return;
-    // An end that is folded away goes to the box it is folded into.
-    const from = mapDrawnAncestor(model, visible, edge.from);
-    const to = mapDrawnAncestor(model, visible, edge.to);
-    if (!from || !to || from === to) return;
-    const via = from !== edge.from || to !== edge.to;
-    const pairKey = `${edge.kind}\u0000${from}\u0000${to}`;
-    if (via && seen.has(pairKey)) return;
-    seen.add(pairKey);
-    const a = layout.pos.get(from);
-    const b = layout.pos.get(to);
+    if (edge.kind !== MAP_EDGE_TREE || !visible(edge.to) || !visible(edge.from)) return;
+    const a = layout.pos.get(edge.from);
+    const b = layout.pos.get(edge.to);
     if (!a || !b) return;
-    const index = drawn.length;
-    drawn.push({ ...edge, drawnFrom: from, drawnTo: to, via });
-    const labelled = edge.kind === MAP_EDGE_LINK && edge.label;
-    const pair = from < to ? `${from}\u0000${to}` : `${to}\u0000${from}`;
-    const avoid = routedPairs.get(pair) || [];
-    const routed = routeCross(a, b, { boxes, labels: placedLabels, labelSize: labelled ? mapLabelSize(edge.label) : null, avoid });
-    routedPairs.set(pair, [...avoid, routed.cubic]);
-    const { d } = routed;
-    const mid = routed.label || routed.mid;
-    const cls = `map-edge-${edge.kind}${via ? " is-via" : ""}`;
-    const group = mapSvgEl("g", { class: `map-cross-edge ${cls}`, "data-edge": index, "data-from": from, "data-to": to });
-    group.appendChild(mapSvgEl("path", { d, class: "map-edge-hit" }));
-    group.appendChild(mapSvgEl("path", { d, class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) }));
-    cross.appendChild(group);
-    if (labelled) {
-      const text = mapSvgEl("text", { x: mid[0], y: mid[1], class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "middle" });
-      text.textContent = edge.label;
-      labels.appendChild(text);
-    }
+    const path = mapSvgEl("path", {
+      d: treePath(a, b),
+      class: `map-edge-tree${MAP_LEAF_KINDS.includes(model.byKey.get(edge.to)?.kind) ? " is-leaf" : ""}`,
+      "data-from": edge.from,
+      "data-to": edge.to
+    });
+    tree.appendChild(path);
+    branches.push({ from: edge.from, to: edge.to, path });
   });
-  mapCurrent.edges = drawn;
+  mapReadyLabelType();
+  const lines = edges.map((edge, index) => {
+    const group = mapSvgEl("g", { class: `map-cross-edge map-edge-${edge.kind}${edge.via ? " is-via" : ""}`, "data-edge": index, "data-from": edge.drawnFrom, "data-to": edge.drawnTo });
+    group.append(
+      mapSvgEl("path", { class: "map-edge-hit" }),
+      mapSvgEl("path", { class: "map-edge-line", ...(edge.kind === MAP_EDGE_LINK ? { "marker-end": "url(#mapArrowHead)" } : {}) })
+    );
+    cross.appendChild(group);
+    const line = { edge, group, size: null, text: null, back: null, rect: null, cubic: null, shift: [0, 0] };
+    if (edge.kind === MAP_EDGE_LINK && edge.label) {
+      // A label's backing: a box behind its words, so the line under it does not
+      // strike them through — the size its place was found for.
+      line.size = mapLabelSize(edge.label);
+      line.back = mapSvgEl("rect", { width: line.size.w, height: line.size.h, rx: 4, class: "map-edge-label-bg", "data-edge": index });
+      line.text = mapSvgEl("text", { class: "map-edge-label", "data-edge": index, "text-anchor": "middle", "dominant-baseline": "central" });
+      line.text.textContent = edge.label;
+      labels.append(line.back, line.text);
+    }
+    return line;
+  });
+  mapCurrent.lines = { branches, lines };
+  mapRouteLines(lines);
   mapUi.svg.append(tree);
   mapUi.svgOver.append(cross, labels);
-  // A label's backing: a box behind its words, so the line under it does not
-  // strike them through. Measured after they are in the document.
-  labels.querySelectorAll("text").forEach((text) => {
-    try {
-      const b = text.getBBox();
-      const rect = mapSvgEl("rect", { x: b.x - 4, y: b.y - 1, width: b.width + 8, height: b.height + 2, rx: 4, class: "map-edge-label-bg", "data-edge": text.dataset.edge });
-      labels.insertBefore(rect, text);
-    } catch { /* not laid out */ }
+}
+
+// Finds a way for each of `wanted`, round the boxes as they are now, clear of
+// the labels of the lines that are not being routed and of any other line
+// between the same two boxes.
+function mapRouteLines(wanted) {
+  const { layout, lines: { lines } } = mapCurrent;
+  const again = new Set(wanted);
+  const boxes = mapDrawnRects();
+  const labels = [];
+  const byPair = new Map();
+  const keep = (line) => {
+    const pair = mapPairOf(line.edge);
+    byPair.set(pair, [...(byPair.get(pair) || []), line.cubic]);
+  };
+  lines.forEach((line) => {
+    if (again.has(line)) return;
+    if (line.rect) labels.push(line.rect);
+    keep(line);
   });
+  wanted.forEach((line) => {
+    const a = layout.pos.get(line.edge.drawnFrom);
+    const b = layout.pos.get(line.edge.drawnTo);
+    if (!a || !b) return;
+    const routed = routeCross(a, b, { boxes, labels, labelSize: line.size, avoid: byPair.get(mapPairOf(line.edge)) || [] });
+    line.rect = line.size ? labels[labels.length - 1] : null;
+    mapPlaceLine(line, routed);
+    keep(line);
+  });
+}
+
+// The lines, under a drag: `moved` is how far each box went since they were last
+// drawn. A line with neither end moved is left alone; one with both ends moved
+// alike goes along as it is; only one that is stretched is routed again. Letting
+// go routes them all once, round where everything came to rest (mapDropBox).
+function mapDragLines(moved) {
+  const { layout, lines: { branches, lines } } = mapCurrent;
+  branches.forEach(({ from, to, path }) => {
+    if (moved.has(from) || moved.has(to)) path.setAttribute("d", treePath(layout.pos.get(from), layout.pos.get(to)));
+  });
+  const stretched = [];
+  lines.forEach((line) => {
+    const a = moved.get(line.edge.drawnFrom);
+    const b = moved.get(line.edge.drawnTo);
+    if (!a && !b) return;
+    if (!a || !b || Math.abs(a[0] - b[0]) > 0.5 || Math.abs(a[1] - b[1]) > 0.5) { stretched.push(line); return; }
+    line.shift = [line.shift[0] + a[0], line.shift[1] + a[1]];
+    [line.group, line.text, line.back].forEach((part) => part?.setAttribute("transform", `translate(${line.shift[0]} ${line.shift[1]})`));
+  });
+  if (stretched.length) mapRouteLines(stretched);
 }
 
 // ── Pan and zoom ──────────────────────────────────────────────────────────
@@ -822,18 +973,33 @@ function mapOnPointerMove(event) {
     mapApplyView();
     mapUi.viewport.classList.add("is-panning");
   } else if (mapGesture.kind === "box") {
-    const offsets = { ...mapSaved(mapCurrent.model).off, [mapGesture.key]: [mapGesture.start[0] + dx / mapView.scale, mapGesture.start[1] + dy / mapView.scale] };
-    mapCurrent.layout = layoutMap(mapCurrent.model, mapCurrent.sizes, { visible: mapCurrent.visible, offsets, sides: mapSides, rootKey: mapCurrent.model.centerKey });
-    mapGesture.offsets = offsets;
-    mapPositionNodes();
-    mapPaintEdges();
+    mapGesture.by = [dx / mapView.scale, dy / mapView.scale];
     mapUi.viewport.classList.add("is-dragging");
+    mapDragFrame ||= requestAnimationFrame(() => mapDragBox());
   } else if (mapGesture.kind === "link") {
     mapDrawLinkGhost(mapGesture.from, event.clientX, event.clientY);
   }
 }
 
+// A dragged box and all it takes with it, put where the hand is — once a frame,
+// however many moves the pointer reports in it (a gaming mouse sends a dozen).
+let mapDragFrame = 0;
+
+function mapDragBox() {
+  cancelAnimationFrame(mapDragFrame);
+  mapDragFrame = 0;
+  const g = mapGesture;
+  if (g?.kind !== "box" || !g.by) return;
+  const { model, sizes, visible } = mapCurrent;
+  g.offsets = { ...mapSaved(model).off, [g.key]: [g.start[0] + g.by[0], g.start[1] + g.by[1]] };
+  mapCurrent.layout = layoutMap(model, sizes, { visible, offsets: g.offsets, sides: mapSides, rootKey: model.centerKey });
+  mapCurrent.layoutKey = "";
+  mapDragLines(mapPositionNodes());
+}
+
 function mapOnPointerUp(event) {
+  // The last move, if its frame has not come yet.
+  if (mapDragFrame) mapDragBox();
   mapFinishGesture(event);
   mapPaintIfPending();
 }
@@ -850,23 +1016,19 @@ function mapDropBox(key, offsets) {
   const at = layout.pos.get(key);
   const centre = layout.pos.get(model.centerKey);
   const side = { ...mapSaved(model).side };
-  if (!top || !at || !centre) {
-    mapWriteMapMeta({ off: offsets, side }, model);
-    return;
+  let off = offsets;
+  if (top && at && centre) {
+    const now = top.key === key ? (at.x + at.w / 2 >= centre.x + centre.w / 2 ? 1 : -1) : at.side;
+    side[top.key] = now;
+    if (now !== at.side) {
+      mapSides = { ...mapSides, [key]: now };
+      off = { ...offsets, [key]: [0, 0] };
+      mapSubtreeKeys(model, key).slice(1).forEach((k) => { if (off[k]) off[k] = [-off[k][0], off[k][1]]; });
+      const bare = layoutMap(model, sizes, { visible, offsets: off, sides: mapSides, rootKey: model.centerKey }).pos.get(key);
+      off[key] = [at.x - bare.x, at.y - bare.y];
+    }
   }
-  side[top.key] = at.side;
-  const now = at.x + at.w / 2 >= centre.x + centre.w / 2 ? 1 : -1;
-  if (top.key !== key || now === at.side) {
-    mapWriteMapMeta({ off: offsets, side }, model);
-    return;
-  }
-  side[key] = now;
-  mapSides = { ...mapSides, [key]: now };
-  const turned = { ...offsets, [key]: [0, 0] };
-  mapSubtreeKeys(model, key).slice(1).forEach((k) => { if (turned[k]) turned[k] = [-turned[k][0], turned[k][1]]; });
-  const bare = layoutMap(model, sizes, { visible, offsets: turned, sides: mapSides, rootKey: model.centerKey }).pos.get(key);
-  turned[key] = [at.x - bare.x, at.y - bare.y];
-  mapWriteMapMeta({ off: turned, side }, model);
+  mapWriteMapMeta({ off, side }, model);
   mapPaintMap();
 }
 
@@ -942,6 +1104,8 @@ function mapFinishGesture(event) {
 function mapOnPointerCancel(event) {
   mapPointers.delete(event.pointerId);
   const moved = mapGesture?.kind === "box" && mapGesture.moved;
+  cancelAnimationFrame(mapDragFrame);
+  mapDragFrame = 0;
   mapGesture = null;
   mapRemoveLinkGhost();
   mapUi.viewport.classList.remove("is-panning", "is-dragging");

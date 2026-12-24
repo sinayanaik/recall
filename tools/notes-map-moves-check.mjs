@@ -212,6 +212,35 @@ const overlap = () => page.evaluate(`() => {
   return null;
 }`);
 
+// A place on the Map's `n`th link where a press lands on that line.
+const pointOnLink = (n = 0) => page.evaluate(`(n) => {
+  const v = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
+  const g = document.querySelectorAll("#notesMapStage .map-cross-edge.map-edge-link")[n];
+  if (!g) return null;
+  const path = g.querySelector(".map-edge-hit");
+  const m = path.getScreenCTM();
+  for (let t = 0.2; t < 0.9; t += 0.05) {
+    const p = path.getPointAtLength(path.getTotalLength() * t).matrixTransform(m);
+    if (p.x < v.left || p.x > v.right || p.y < v.top || p.y > v.bottom) continue;
+    if (document.elementFromPoint(p.x, p.y)?.closest?.(".map-cross-edge") === g) return { x: p.x, y: p.y, from: g.dataset.from, to: g.dataset.to };
+  }
+  return null;
+}`, n);
+// How far the ends of the lines are from the boxes they join, at worst, in
+// pixels on the screen: a branch's from the middle of each box's side, a link's
+// from its box.
+const loosestLine = () => page.evaluate(`() => {
+  const boxOf = Object.fromEntries([...document.querySelectorAll("#notesMapStage .map-node")].map((n) => [n.dataset.key, n.getBoundingClientRect()]));
+  const away = (p, r) => Math.hypot(Math.max(r.left - p.x, 0, p.x - r.right), Math.max(r.top - p.y, 0, p.y - r.bottom));
+  let worst = 0;
+  document.querySelectorAll("#notesMapStage .map-edge-tree, #notesMapStage .map-edge-line").forEach((path) => {
+    const { from, to } = (path.dataset.from ? path : path.parentNode).dataset;
+    const m = path.getScreenCTM();
+    worst = Math.max(worst, away(path.getPointAtLength(0).matrixTransform(m), boxOf[from]), away(path.getPointAtLength(path.getTotalLength()).matrixTransform(m), boxOf[to]));
+  });
+  return Math.round(worst * 10) / 10;
+}`);
+
 try {
   await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
   await page.call("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }] });
@@ -301,6 +330,49 @@ try {
   const again = [await box("physics"), await box("forces")];
   check("...and it is still there when the Map is laid out afresh", fromRight ? again[1].x < again[0].x : again[1].x > again[0].x, again);
 
+  // ── Only what changed is drawn again ──
+  await openAlone(NOTES);
+  const rebuiltBy = (from, to) => inApp(`
+    const [from, to] = args;
+    let boxes = 0; let lines = 0;
+    const seen = new MutationObserver((list) => list.forEach((m) => m.addedNodes.forEach((n) => { if (n.classList?.contains("map-node")) boxes += 1; else if (n.namespaceURI?.endsWith("svg")) lines += 1; })));
+    seen.observe(document.querySelector("#notesMapStage .map-world"), { childList: true, subtree: true });
+    if (!api.state.notes.includes(from)) return "not in the Notes: " + from;
+    api.state.notes = api.state.notes.replace(from, to);
+    await settle(900);
+    seen.disconnect();
+    return { boxes, lines };`, from, to);
+  const unseen = await rebuiltBy("Push and pull.\n", "Push and pull.\n\nA second paragraph, which the Map does not show, and so on.\n");
+  check("an edit the Map does not show draws nothing again", unseen.boxes === 0 && unseen.lines === 0, unseen);
+  // The links are further down the Notes now than when their lines were drawn.
+  const linkAt = await pointOnLink(0);
+  const linkOf = linkAt?.from === "orbits" ? "→ needs [[#Energy]]" : "→ see [[#Work]]";
+  if (linkAt) await press(linkAt.x, linkAt.y);
+  await settle(150);
+  const cutLink = await inApp(`
+    const [words] = args;
+    const before = api.state.notes;
+    const item = [...document.querySelectorAll("#notesMapStage .map-popover .md-menu-item")].find((n) => n.textContent.trim() === "Delete link");
+    item?.click();
+    await settle(300);
+    return { menu: Boolean(item), right: api.state.notes === before.replace(words + "\\n\\n", ""), notes: api.state.notes };`, linkOf);
+  check("...and a line kept through it still knows where its link is written", cutLink.menu && cutLink.right, { linkAt, ...cutLink });
+  const one = await rebuiltBy("- k1", "- k1, a little longer");
+  check("an item's words changed draw one box again", one.boxes === 1, one);
+  check("...with every line still on its boxes", (await loosestLine()) < 2 && (await overlap()) === null, await loosestLine());
+
+  // ── Lines under a drag ──
+  await openAlone(NOTES);
+  at = await box("energy");
+  await drag(at, { x: at.x + 30, y: at.y + 130 }, { drop: false });
+  await settle(120);
+  const midDrag = { loosest: await loosestLine(), moved: (await box("energy")).y - at.y };
+  await mouse("mouseReleased", at.x + 30, at.y + 130, 0);
+  await settle(200);
+  const dropped = { loosest: await loosestLine(), moved: (await box("energy")).y - at.y, shifted: await page.evaluate(`() => document.querySelectorAll("#notesMapStage .map-edges [transform]").length`) };
+  check("the lines keep to the boxes while one is dragged, and once it is let go", midDrag.moved > 100 && midDrag.loosest < 2 && dropped.loosest < 2 && dropped.shifted === 0 && Math.abs(dropped.moved - midDrag.moved) < 2, { midDrag, dropped });
+  await snap("dragged.png");
+
   // ── Fit, and a long note ──
   const LONG = longNote(14, 8, 5);
   await openAlone(LONG);
@@ -341,20 +413,7 @@ try {
   // ── Reading: a line tapped ──
   await openAlone(NOTES);
   await inApp("api.toggleMapReadMode(); await settle(100);");
-  const line = await page.evaluate(`() => {
-    const v = document.querySelector("#notesMapStage .map-viewport").getBoundingClientRect();
-    for (const g of document.querySelectorAll("#notesMapStage .map-cross-edge.map-edge-link")) {
-      const path = g.querySelector(".map-edge-hit");
-      const m = path.getScreenCTM();
-      for (let t = 0.2; t < 0.9; t += 0.05) {
-        const p = path.getPointAtLength(path.getTotalLength() * t).matrixTransform(m);
-        if (p.x < v.left || p.x > v.right || p.y < v.top || p.y > v.bottom) continue;
-        const hit = document.elementFromPoint(p.x, p.y)?.closest?.(".map-cross-edge");
-        if (hit === g) return { x: p.x, y: p.y, from: g.dataset.from, to: g.dataset.to };
-      }
-    }
-    return null;
-  }`);
+  const line = await pointOnLink();
   if (line) await press(line.x, line.y);
   await settle(150);
   const lit = await page.evaluate(`() => ({
