@@ -19,7 +19,9 @@
 // and nothing else moves; a page turn in a one-column book carries on at the
 // reading speed, with the band kept; the time left is what the run takes; and
 // the words a minute set are the words read, glides, climbs and page turns
-// and all, on a phone and a desktop.
+// and all, on a phone and a desktop; and a heading of one line, the prose and a
+// figure's labels all go by at one speed, with a gentle slide between them and
+// no hurry after it.
 //
 // Same harness as pdf-preview-check: pdf.js from disk, the app's own modules
 // imported into the page, a client that refuses the network, and two PDFs
@@ -748,6 +750,104 @@ try {
     return null;
   });
 
+  // "It often plays fast and slow." Each stretch of a page used to go at a speed
+  // of its own, its words over its height: a heading of one line stood still, a
+  // figure's labels went by many times faster than the prose around them, and
+  // the lines after a slide or a page turn were hurried through to make up for
+  // it. Measured on the screen, stretch by stretch: the pixels it moved over the
+  // time it took, glides left out.
+  const uneven = buildColumnsPdf({ pages: 3, uneven: true });
+  await check("a heading, prose and a figure's labels go by at one speed, before and after a page turn", async () => {
+    await page.evaluate(`() => window.__recall.api.exitPdfTeleprompter()`);
+    const reopened = await page.evaluate(OPEN_SRC, Array.from(uneven.bytes), "uneven.pdf", uneven.title);
+    if (reopened.error) return reopened.error;
+    await page.evaluate(`() => window.__recall.api.startPdfTeleprompter()`);
+    await choose("scroll", "auto");
+    await setNumber("wpm", 2000);
+    await page.evaluate(`() => window.__recall.api.resumePdfTeleprompter()`);
+    await waitPhase("playing", 4000);
+    const seen = await page.evaluate(`async () => {
+      const api = window.__recall.api;
+      const view = document.getElementById("documentView");
+      const stretches = new Map();
+      const t0 = performance.now();
+      await new Promise((resolve) => {
+        const frame = (now) => {
+          const s = api.pdfTeleprompterSnapshot();
+          if (s.cursor && s.segment && !s.gliding && now - t0 > 700) {
+            const key = s.cursor.page + ":" + s.cursor.index;
+            if (!stretches.has(key)) stretches.set(key, { key, lines: s.segment.lines, words: s.segment.words, frames: [] });
+            stretches.get(key).frames.push([now, view.scrollTop + s.subPixel.top]);
+          }
+          if (now - t0 < 32000 && s.phase === "playing" && !(s.cursor?.page === 2 && s.cursor.index >= 2)) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+      return [...stretches.values()].map((entry) => {
+        const [first, last] = [entry.frames[0], entry.frames[entry.frames.length - 1]];
+        return { key: entry.key, lines: entry.lines, words: entry.words, ms: last[0] - first[0], speed: (last[1] - first[1]) / ((last[0] - first[0]) / 1000) };
+      });
+    }`);
+    await page.evaluate(`() => window.__recall.api.pausePdfTeleprompter("reader")`);
+    console.log(`        ${seen.map((each) => `${each.key} ${each.words}w/${each.lines}l ${each.speed.toFixed(1)}px/s`).join(", ")}`);
+    const body = seen.filter((each) => each.lines >= 10);
+    const labels = seen.find((each) => each.lines === 8);
+    const heading = seen.find((each) => each.lines === 1 && each.key !== "1:0");
+    if (body.length < 3 || !labels || !heading) return `the walk saw ${seen.map((each) => each.key).join(" ")}`;
+    const set = body[0].speed;
+    const problems = [];
+    for (const each of [...body, labels]) if (Math.abs(each.speed / set - 1) > 0.08) problems.push(`${each.key} (${each.words} words in ${each.lines} lines) went at ${each.speed.toFixed(1)}px/s, the prose at ${set.toFixed(1)}`);
+    // Half a second of it, in thirds of a pixel: only that it moves like the rest.
+    if (Math.abs(heading.speed / set - 1) > 0.25) problems.push(`the heading went at ${heading.speed.toFixed(1)}px/s, the prose at ${set.toFixed(1)}`);
+    return problems.join("; ") || null;
+  });
+
+  await check("between two stretches it slides for about a second, not a jump, and leaves at the speed it reads at", async () => {
+    await page.evaluate(`() => { document.getElementById("documentView").scrollTop = 0; }`);
+    await sleep(300);
+    await setNumber("wpm", 2000);
+    await page.evaluate(`() => window.__recall.api.resumePdfTeleprompter()`);
+    await waitPhase("playing", 4000);
+    await page.waitFor(`() => { const s = window.__recall.api.pdfTeleprompterSnapshot(); return s.segment?.lines >= 10 && !s.gliding && s.cursor.t > 0.93; }`,
+      { timeout: 20000, label: "the foot of a stretch of prose" });
+    await setNumber("wpm", 250);
+    const seen = await page.evaluate(`async () => {
+      const api = window.__recall.api;
+      const view = document.getElementById("documentView");
+      const out = [];
+      const t0 = performance.now();
+      let ended = 0;
+      await new Promise((resolve) => {
+        const frame = (now) => {
+          const s = api.pdfTeleprompterSnapshot();
+          out.push([now, view.scrollTop + s.subPixel.top, s.gliding, s.pace]);
+          if (!ended && out.length > 1 && out[out.length - 2][2] && !s.gliding) ended = now;
+          if (now - t0 < 15000 && (!ended || now - ended < 2500)) requestAnimationFrame(frame);
+          else resolve();
+        };
+        requestAnimationFrame(frame);
+      });
+      const glide = out.filter((entry) => entry[2]);
+      if (!glide.length || !ended) return { error: "no slide seen in 15s" };
+      const after = out.filter((entry) => entry[0] > ended);
+      const before = out.filter((entry) => entry[0] < glide[0][0]);
+      const speed = (list) => (list[list.length - 1][1] - list[0][1]) / ((list[list.length - 1][0] - list[0][0]) / 1000);
+      return {
+        ms: ended - glide[0][0], px: glide[glide.length - 1][1] - glide[0][1],
+        before: before.length > 20 ? speed(before) : null, after: speed(after), pace: Math.max(...out.map((entry) => entry[3]))
+      };
+    }`);
+    await page.evaluate(`() => window.__recall.api.exitPdfTeleprompter()`);
+    if (seen.error) return seen.error;
+    console.log(`        ${seen.px.toFixed(0)}px in ${Math.round(seen.ms)}ms; ${seen.before == null ? "" : `${seen.before.toFixed(2)}px/s before, `}${seen.after.toFixed(2)}px/s after`);
+    if (seen.ms < 600 || seen.ms > 1600) return `the slide of ${seen.px.toFixed(0)}px took ${Math.round(seen.ms)}ms`;
+    if (seen.pace > 1.031) return `the text was hurried after it, by ${((seen.pace - 1) * 100).toFixed(1)}%`;
+    if (seen.before && Math.abs(seen.after / seen.before - 1) > 0.25) return `${seen.before.toFixed(2)}px/s before the slide, ${seen.after.toFixed(2)}px/s after`;
+    const back = await page.evaluate(OPEN_SRC, Array.from(book.bytes), "book.pdf", book.title);
+    return back.error || null;
+  });
+
   await check("the time left is what the run then takes", async () => {
     await page.evaluate(`async () => {
       const { api, settle } = window.__recall;
@@ -823,12 +923,13 @@ try {
 
   // ── The words a minute it says, on every screen ──────────────────────────
   //
-  // A glide from one segment to the next, a climb to the head of the next
-  // column, a zoom to fit it: none passes a word, and each used to be time
-  // added to the reading — so the words that reached the band ran under the
-  // speed set, by more on a screen where the glides are longer. Measured from
-  // the top, past the ramp, at 600 wpm.
-  const playFromTop = async (wpm, ms) => {
+  // The words a minute set are the words a minute read down the PDF's text,
+  // slides, climbs and page turns and all. None of those passes a word, and
+  // nothing hurries to make them up, but each is about a second in a page of
+  // minutes. Measured from the top, past the ramp; or, with `column`, from a
+  // third of the way down the first column: a title in large type passes at
+  // the speed of the text, which is fewer words a minute than the text's.
+  const playFromTop = async (wpm, ms, { column = false } = {}) => {
     await page.evaluate(`async () => {
       const { api, settle } = window.__recall;
       if (api.pdfTeleprompterActive()) api.exitPdfTeleprompter();
@@ -841,6 +942,12 @@ try {
     await setNumber("wpm", wpm);
     await page.evaluate(`() => window.__recall.api.resumePdfTeleprompter()`);
     await waitPhase("playing", 4000);
+    if (column) {
+      await setNumber("wpm", 5000);
+      await page.waitFor(`() => { const s = window.__recall.api.pdfTeleprompterSnapshot(); return s.segment?.kind === "column" && !s.gliding && !s.holding && s.cursor.t > 0.3; }`,
+        { timeout: 20000, label: "the first column" });
+      await setNumber("wpm", wpm);
+    }
     await sleep(1500);
     const read = await page.evaluate(WORDS_READ_SRC, ms);
     await page.evaluate(`() => window.__recall.api.exitPdfTeleprompter()`);
@@ -859,10 +966,10 @@ try {
     return problems.filter(Boolean).join("; ") || null;
   });
 
-  await check("two columns read at the words a minute set, climbs and zooms and all", async () => {
+  await check("two columns read at the words a minute set, the climb from one to the other and all", async () => {
     const reopened = await page.evaluate(OPEN_SRC, Array.from(paper.bytes), "columns.pdf", paper.title);
     if (reopened.error) return reopened.error;
-    return pdfWpmProblem("phone, two columns", await playFromTop(900, 20000));
+    return pdfWpmProblem("phone, two columns", await playFromTop(900, 22000, { column: true }));
   });
 } catch (error) {
   failures.push({ name: "the check itself", detail: String(error?.stack || error) });

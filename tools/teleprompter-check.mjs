@@ -28,8 +28,10 @@
 // minute set; nothing shakes — the speed holds
 // steady through headings, lists and long frames, a long frame is never a
 // jump, and on a screen whose scrollTop holds device pixels (every real phone)
-// the text is written there a device pixel at a time with no transform; and a
-// phone whose frames stall still reads at the speed set.
+// the text is written there a device pixel at a time with no transform; a
+// phone whose frames come late moves the text, second by second on the screen,
+// at the speed set, and one whose frames stall still reads at it; and a note
+// of unlike chapters goes at one speed from each of them and after every pause.
 //
 // Same harness as notes-menu-check: the app's own modules imported into the
 // page, a fake Supabase client, one fixture file created and opened in Notes.
@@ -1782,13 +1784,14 @@ try {
     await sleep(2500);
   }
 
-  // The speed in pixels is one steady pace for the file, so it barely moves
-  // through headings, lists and quotations — by a percent a second at most.
+  // The speed in pixels is one steady pace for the file, so it does not move
+  // through headings, lists and quotations.
   // A long frame used to be made up at once, by a nudge of up to a quarter
   // applied the frame it was owed, and the speed followed the density within
   // a second or so: on a phone that drops frames, the text surged after every
   // long one. Measured here on a phone whose frames stall
-  // for 450ms every 2.5s: 3.7% within a second before, under 2% now.
+  // for 450ms every 2.5s: 3.7% within a second before, under 2% now. This is
+  // the speed the session SAYS; where the text gets to is in "late frames".
   await check("the speed holds steady through headings, lists and long frames — no surges", async () => {
     await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 300 });
     const seen = await page.evaluate(`async () => {
@@ -1874,6 +1877,8 @@ try {
   // list, the prose after them ran two or three times too fast. Now it is the
   // words a paragraph packs, so it is the same wherever the reader starts —
   // on a heading, a list, a quotation or a paragraph — and stays put.
+  // (Those paragraphs are all alike; "a note of unlike chapters" is the note
+  // where the paragraphs themselves differ.)
   await check("the same words a minute is the same speed wherever it starts, and stays it", async () => {
     const problems = [];
     for (const profile of [PROFILES[0], PROFILES[2]]) {
@@ -1926,10 +1931,127 @@ try {
     return null;
   });
 
-  // A frame that comes late — a slow phone's layout, a span of a long note
-  // being built — moves the text by little more than an ordinary frame's
-  // worth. It used to move it by up to a quarter of a second's: a lurch.
-  await check("a long frame is not a jump: the text moves on by about a frame's worth", async () => {
+  // "It often plays fast and slow." The cases above ask the session how fast
+  // it is going; this one looks at the screen. A late frame used to move the
+  // text by little more than an ordinary frame's worth, whatever time had
+  // passed, and the word clock then sped it up to make that good: with these
+  // same frames the text ran at three quarters of the speed set and less, and
+  // over it afterwards, while the session said the right speed all along. Now
+  // each second of the clock moves the text by a second of the speed set.
+  await check("late frames do not change the speed: each second on the screen is the speed set", async () => {
+    const problems = [];
+    for (const { name, every, late } of [
+      { name: "40ms late, one frame in six", every: 6, late: 40 },
+      { name: "95ms late, one frame in twenty", every: 20, late: 95 }
+    ]) {
+      await openPlaying(PROFILES[0], TEXT_MIX_FIXTURE, { wpm: 300 });
+      const seen = await page.evaluate(`async (every, late) => {
+        const view = document.getElementById("notesView");
+        const api = window.__recall.api;
+        const start = api.teleprompterSnapshot();
+        const set = start.wpm / 60 / start.wordsPerPx;
+        const out = [];
+        let longest = 0;
+        const t0 = performance.now();
+        await new Promise((resolve) => {
+          const frame = (now) => {
+            if (out.length) longest = Math.max(longest, now - out[out.length - 1][0]);
+            out.push([now, view.scrollTop + api.teleprompterSnapshot().subPixel]);
+            // Busy for the first two thirds, then left alone: slow, and then fast.
+            if (out.length % every === 0 && now - t0 < 8000) { const t = performance.now(); while (performance.now() - t < late) { /* late */ } }
+            if (now - t0 < 12000) requestAnimationFrame(frame);
+            else resolve();
+          };
+          requestAnimationFrame(frame);
+        });
+        const seconds = [];
+        for (let i = 0, j = 0; i < out.length; i += 1) {
+          if (out[i][0] - out[j][0] >= 1000) {
+            seconds.push(((out[i][1] - out[j][1]) / ((out[i][0] - out[j][0]) / 1000)) / set);
+            j = i;
+          }
+        }
+        return { set, seconds, longest, phase: api.teleprompterSnapshot().phase };
+      }`, every, late);
+      await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+      const shares = seen.seconds.map((share) => Math.round(share * 100));
+      console.log(`        ${name}: ${seen.set.toFixed(1)}px/s set; each second, percent of it: ${shares.join(" ")}`);
+      if (seen.phase !== "playing") problems.push(`${name}: it was ${seen.phase} by the end`);
+      if (seen.longest < 30) problems.push(`${name}: no late frame was seen`);
+      if (seen.seconds.some((share) => Math.abs(share - 1) > 0.08)) problems.push(`${name}: the text went at ${shares.join(" ")} percent of the speed set`);
+    }
+    return problems.join("; ") || null;
+  });
+
+  // The speed came from the paragraphs on the screen, taken up again at every
+  // ▶. In a note whose chapters differ — long prose, dialogue, long technical
+  // words — 300 words a minute was 30px/s started in one, 38 in another, and
+  // another number after each touch. It is read off the whole note now, the
+  // width of a paragraph too: with ◐ Notes → Section lines on, as it is unless
+  // turned off, one three sections deep is a good deal narrower than one under
+  // a chapter's heading, and a chapter may have no paragraph at all.
+  await check("a note of unlike chapters: the same speed from each, and after every pause", async () => {
+    const plain = "the of reader follows a line in band while text rises at pace they chose and nothing else on page asks for attention".split(" ");
+    const technical = "implementation characteristics approximately representation configuration infrastructure responsibilities internationalization".split(" ");
+    const paragraph = (words, count, seed) => `${Array.from({ length: count }, (_, i) => words[(i * 7 + seed) % words.length]).join(" ")} ${seed}.`;
+    const note = ["# A book", ...Array.from({ length: 4 }, (_, k) => [
+      `## Prose ${k}`, ...Array.from({ length: 12 }, (_, i) => paragraph(plain, 90, k * 100 + i)),
+      `## Dialogue ${k}`, ...Array.from({ length: 30 }, (_, i) => paragraph(plain, 12, k * 100 + i + 40)),
+      `## Technical ${k}`, ...Array.from({ length: 12 }, (_, i) => paragraph(technical, 40, k * 100 + i + 80)),
+      `## Deep ${k}`, "### Within", "#### Further in", ...Array.from({ length: 12 }, (_, i) => paragraph(plain, 70, k * 100 + i + 60)),
+      `## Lists ${k}`, ...Array.from({ length: 12 }, (_, i) => [0, 1, 2, 3].map((n) => `- ${paragraph(plain, 9, k * 100 + i + n)}`).join("\n"))
+    ]).flat()].join("\n\n");
+    const speeds = [];
+    const widths = new Set();
+    const look = async (where) => {
+      const shot = await snap();
+      speeds.push({ where, speed: shot.wpm / 60 / shot.wordsPerPx, phase: shot.phase });
+      (await page.evaluate(`() => [...document.querySelectorAll("#notesView p")].map((p) => p.clientWidth).filter(Boolean)`))
+        .forEach((width) => widths.add(width));
+    };
+    await openPlaying(PROFILES[0], note, { wpm: 300 }, { selector: "h2", index: 5 });
+    await look("Prose 1");
+    for (const [index, where] of [[6, "Dialogue 1"], [7, "Technical 1"], [8, "Deep 1"], [9, "Lists 1"]]) {
+      await page.evaluate(`async (index) => {
+        const { api, settle } = window.__recall;
+        api.exitTeleprompter();
+        await settle(200);
+        const view = document.getElementById("notesView");
+        const head = view.querySelectorAll("h2")[index];
+        view.scrollTop += head.getBoundingClientRect().top - view.getBoundingClientRect().top - 100;
+        await settle(300);
+        api.startTeleprompter();
+        await settle(900);
+      }`, index);
+      await look(where);
+    }
+    for (let i = 0; i < 8; i += 1) {
+      await page.evaluate(`async () => {
+        const { api, settle } = window.__recall;
+        const view = document.getElementById("notesView");
+        api.pauseTeleprompter("reader");
+        view.scrollTop += view.clientHeight * 2.2;
+        await settle(200);
+        api.resumeTeleprompter();
+        await settle(400);
+      }`);
+      await look(`pause ${i + 1}`);
+    }
+    await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
+    const values = speeds.map((entry) => entry.speed);
+    const spread = Math.max(...values) / Math.min(...values) - 1;
+    console.log(`        ${values.map((value) => value.toFixed(1)).join(" ")}px/s`);
+    const stopped = speeds.find((entry) => entry.phase !== "playing");
+    if (stopped) return `at ${stopped.where} it was ${stopped.phase}`;
+    if (!(Math.max(...widths) - Math.min(...widths) > 30)) return `the paragraphs were all about as wide (${[...widths].join(", ")}px): the sections are not set in`;
+    if (!(spread <= 0.02)) return `300 wpm was ${speeds.map((entry) => `${entry.speed.toFixed(1)} (${entry.where})`).join(", ")}`;
+    return null;
+  });
+
+  // A stall — a span of a long note being built — moves the text on by a tenth
+  // of a second's worth and no more. It used to move it by up to a quarter of
+  // a second's: a lurch.
+  await check("a stall is not a jump: the text moves on by a tenth of a second's worth at most", async () => {
     await openPlaying(PROFILES[2], FIXTURE, { wpm: 400 });
     const seen = await page.evaluate(`async () => {
       const view = document.getElementById("notesView");
@@ -1956,8 +2078,8 @@ try {
     await page.evaluate(`() => window.__recall.api.exitTeleprompter()`);
     if (seen.phase !== "playing") return `it was ${seen.phase} by the end`;
     if (seen.longest < 250) return `no long frame was seen (the longest was ${Math.round(seen.longest)}ms)`;
-    // Two frames' worth at the speed it ran, and a whole pixel for rounding.
-    const allowed = (seen.rate * 2) / 60 + 1;
+    // A tenth of a second at the speed it ran, and a whole pixel for rounding.
+    const allowed = seen.rate * 0.11 + 1;
     if (seen.jump > allowed) return `after a ${Math.round(seen.longest)}ms frame the text jumped ${seen.jump.toFixed(1)}px at ${seen.rate.toFixed(0)}px/s`;
     return null;
   });
@@ -2022,13 +2144,11 @@ try {
     return null;
   });
 
-  // A frame longer than the loop moves by is time the text did not move: it
-  // used to be lost, and a phone that janked read a fifth slow. The word clock
-  // makes it up — gently, over the seconds after, because the text never jumps
-  // by a long frame's worth any more (frameMoveSeconds): so a stall every few
-  // seconds, as a slow phone's layout or a span being built makes, and not one
-  // every second, which no nudge an eye would not see could make up.
-  await check("a slow phone's long frames are made up, not lost", async () => {
+  // A frame moves the text by the time it took, and only a stall longer than a
+  // tenth of a second is cut short (frameMoveSeconds). What that leaves is made
+  // up by a nudge nobody sees, so a stall every few seconds — as a slow
+  // phone's layout or a span being built makes — still reads at the speed set.
+  await check("a slow phone's stalls hardly show in the words a minute read", async () => {
     return wpmProblem("phone, 300ms stall every 4s", await readWpm(PROFILES[0], FIXTURE, { stallMs: 300, stallEveryMs: 4000 }));
   });
 } finally {

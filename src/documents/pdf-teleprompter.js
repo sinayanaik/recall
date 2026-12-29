@@ -14,12 +14,17 @@
 // ── The cursor and the camera ──────────────────────────────────────────────
 //
 // The cursor is a page, a segment of that page's reading path, and how far
-// through the segment (0–1). Each frame moves it on by the segment's share of
-// a minute at the speed set — a segment of 90 words at 180 words a minute takes
-// half a minute, however tall it is drawn — and the camera (scrollTop and
-// scrollLeft) is worked out from it afresh. Between one segment and the next
-// (the foot of a column to the head of the next, one page to the next, over a
-// figure) the camera GLIDES, briefly, with the band stepped back.
+// through the segment (0–1). Each frame moves it on by the time that passed, at
+// ONE speed for the PDF — so many points of page a second, from the words a
+// line of its text holds (documentPace in src/documents/pdf-reading-path.js) —
+// and the camera (scrollTop and scrollLeft) is worked out from it afresh.
+// Between one segment and the next (the foot of a column to the head of the
+// next, one page to the next, over a figure) the camera GLIDES: a slide of
+// about a second, gentle enough to follow.
+//
+// One speed, because each segment going at its own — its own words over its own
+// height — was a PDF that stood still on a heading, crawled down a table and
+// raced through the labels of a figure, at the same words a minute.
 //
 // ── Zooming to the column ──────────────────────────────────────────────────
 //
@@ -38,17 +43,14 @@
 // every page. One that changes column or zoom still eases in and out, with
 // the band stepped back, because the eye has somewhere new to go.
 //
-// A glide or a zoom passes no words, and a page of short segments has many of
-// them: at the speed set, every one was time added to the reading, so the
-// words that really passed the band ran under the words a minute set — by more
-// on a screen where the glides are longer. The word clock
-// (src/notes/teleprompter-pace.js) counts that time as owed, and the segments
-// after it are read up to a quarter faster until it is made up.
+// A glide passes no words, and is not made up for: the text used to be read up
+// to a quarter faster after each one, which was a change of speed at every page
+// to win back a second in two minutes. The time left counts the glides instead.
 //
-// As in Notes, scrollTop and scrollLeft hold whole pixels only, and on a screen
-// with more than one device pixel to a CSS pixel the part of one they cannot
-// is a `translate` on the scroller while the frames run, in device pixels
-// (placePdfSubPixel) — see the header of src/notes/teleprompter.js.
+// As in Notes, the view is written to the device pixel: to the scroll alone
+// where the screen's scroll holds one, and as whole pixels and a `translate`
+// where it does not and the engine can (writeScroll) — see "Moving it a device
+// pixel at a time" in src/notes/teleprompter.js.
 //
 // ── By hand ────────────────────────────────────────────────────────────────
 //
@@ -76,19 +78,21 @@ import { anyModalOpen } from "../ui/overlays.js?v=__BUILD__";
 import { currentDeckKey } from "../notes/scroll-anchor.js?v=__BUILD__";
 import { onDeckSwap } from "../notes/notes-view.js?v=__BUILD__";
 import { WHEEL_LINES, glideScrollTo, isNotchedWheel, pendingGlidePx, stopGlide, wheelNotches } from "../notes/band-steps.js?v=__BUILD__";
-import { clampToRange, measuredTeleprompterWpm, pauseCarriesOn } from "../notes/teleprompter.js?v=__BUILD__";
+import {
+  clampToRange, devicePixelRatioNow, measuredTeleprompterWpm, pauseCarriesOn, startingWpm, transformCanDrawFraction
+} from "../notes/teleprompter.js?v=__BUILD__";
 import {
   TELEPROMPTER_COLUMNS, TELEPROMPTER_RESUME_AFTER, TELEPROMPTER_SCROLLS,
   closeTeleprompterSheet, ensureTeleprompterPanel, isTeleprompterSheetOpen, paintTeleprompterPanel,
   placeTeleprompterBand, removeTeleprompterPanel, teleprompterPanelContains, toggleTeleprompterSheet, wakeTeleprompterBar
 } from "../notes/teleprompter-panel.js?v=__BUILD__";
 import {
-  FRAME_COUNT_MAX_S, FRAME_MOVE_MAX_S, PACE_MAX, measuredClockWpm, newWordClock, paceFactor, rebaseWordClock,
+  FRAME_COUNT_MAX_S, easePace, frameMoveSeconds, measuredClockWpm, newWordClock, paceFactor, rebaseWordClock,
   wordsDone, wordsDueFor
 } from "../notes/teleprompter-pace.js?v=__BUILD__";
 import { isInkArmed } from "./pdf-ink.js?v=__BUILD__";
 import { isRegionSelectArmed } from "./pdf-region.js?v=__BUILD__";
-import { buildPathFromBoxes, buildPathFromInk } from "./pdf-reading-path.js?v=__BUILD__";
+import { buildPathFromBoxes, buildPathFromInk, documentPace, pacePages, segmentTravel } from "./pdf-reading-path.js?v=__BUILD__";
 import { keptTextItem, readPageTextContent, textItemBox, textItemShadows } from "./pdf-selection.js?v=__BUILD__";
 import { isPartShown } from "../ui/split-parts.js?v=__BUILD__";
 import {
@@ -104,7 +108,8 @@ import {
 // from a desktop monitor. In a library backup (src/backup/archive-format.js).
 export const PDF_TELEPROMPTER_SETTINGS_KEY = "recall:pdf-teleprompter-v1";
 
-// wpm 0 means "not chosen yet": the reader's measured speed, until they pick
+// wpm 0 means "not chosen yet": the reader's measured speed, taken once there
+// is one and kept (startingWpm in src/notes/teleprompter.js), until they pick
 // one of their own.
 const PDF_TELEPROMPTER_DEFAULTS = {
   wpm: 0,
@@ -133,10 +138,21 @@ const PDF_TELEPROMPTER_FALLBACK_WPM = 200;
 const PDF_TP_RAMP_IN_S = 0.5;
 const PDF_TP_RAMP_OUT_S = 0.25;
 
-// The glide from one segment to the next: long enough to see where the view
-// went, short enough not to be a wait.
+// The glide from one segment to the next, by how far it goes: about a second
+// down the same column, over a page's margins or a figure — a slide the eye can
+// ride, where a third of a second was a jump — and a little less to another
+// column, which the eye finds for itself. A reader at three times the speed
+// turns pages faster too, so both shorten above this many words a minute.
+const SLIDE_MS = [700, 1400];
+const CLIMB_MS = [500, 900];
+const GLIDE_FULL_WPM = 400;
 const GLIDE_MIN_MS = 260;
-const GLIDE_MAX_MS = 700;
+
+// The pages the speed is read off, and how long ▶ waits for them: a scan's have
+// to be drawn first, so there are fewer.
+const PACE_PAGES = 5;
+const PACE_PAGES_SCAN = 3;
+const PACE_WAIT_MS = 1500;
 
 // Zoom to the column: the type is never made bigger than this many CSS px a
 // line (so a desktop does not blow a column up to poster size), the zoom is
@@ -261,15 +277,19 @@ async function buildTextPath(pdf, pageNumber, columns) {
   const page = await pdf.doc.getPage(pageNumber);
   const viewport = page.getViewport({ scale: 1 });
   const items = pdfPageTextItems(pageNumber) || (await readPageTextContent(page, pdf.doc)).items || [];
-  return { page, viewport, path: buildPathFromBoxes(textBoxes(items, viewport), viewport.width, viewport.height, { columns }) };
+  const path = buildPathFromBoxes(textBoxes(items, viewport), viewport.width, viewport.height, { columns });
+  if (path) path.heightUnits = viewport.height;
+  return { page, viewport, path };
 }
 
 async function buildPagePath(pdf, pageNumber, columns) {
   const { page, viewport, path: fromText } = await buildTextPath(pdf, pageNumber, columns);
   if (fromText) return fromText;
   const picture = await inkPicture(page, viewport);
-  return buildPathFromInk(picture.gray, picture.width, picture.height, { columns })
+  const path = buildPathFromInk(picture.gray, picture.width, picture.height, { columns })
     || { segments: [], columns: 1, gutter: null, source: "ink" };
+  path.heightUnits = viewport.height;
+  return path;
 }
 
 // The path if it is ready, or undefined while it is being built (which asks
@@ -305,6 +325,79 @@ function builtPath(pageNumber) {
   if (!pdfSession) return null;
   const known = pathCache(pdfSession.pdf).get(`${pageNumber}:${pdfSession.settings.columns}`);
   return known && !known.then ? known : null;
+}
+
+// ── The PDF's own speed ─────────────────────────────────────────────────────
+//
+// The points of page a word is worth ({ full, column }, documentPace), read off
+// a few pages spread through the PDF — the same few wherever the reader is —
+// and kept for as long as it is open. Asked for when the teleprompter opens, so
+// the countdown is usually longer than it takes.
+
+const paceCaches = new WeakMap();
+
+function paceCache(pdf) {
+  let cache = paceCaches.get(pdf);
+  if (!cache) {
+    cache = new Map();
+    paceCaches.set(pdf, cache);
+  }
+  return cache;
+}
+
+async function readDocumentPace(pdf, columns) {
+  const cache = pathCache(pdf);
+  const pages = pacePages(pdf.pageCount, PACE_PAGES);
+  const paths = [];
+  for (const pageNumber of pages) {
+    if (paths.length >= PACE_PAGES_SCAN && paths.every((path) => path.source === "ink")) break;
+    const key = `${pageNumber}:${columns}`;
+    let path = await cache.get(key);
+    if (!path) {
+      try { path = await buildPagePath(pdf, pageNumber, columns); } catch { path = null; }
+      if (path && !cache.has(key)) cache.set(key, path);
+    }
+    if (path) paths.push(path);
+  }
+  return documentPace(paths);
+}
+
+// The PDF's speed if it is known, or null while it is being read.
+function knownDocumentPace() {
+  const { pdf, settings } = pdfSession;
+  const cache = paceCache(pdf);
+  const known = cache.get(settings.columns);
+  if (known) return known.then ? null : known;
+  const pending = readDocumentPace(pdf, settings.columns).then((pace) => {
+    cache.set(settings.columns, pace);
+    if (pdfSession?.pdf === pdf) schedulePdfFrame();
+  }, () => { cache.delete(settings.columns); });
+  cache.set(settings.columns, pending);
+  return null;
+}
+
+// The speed this run of playing goes at, settled before the text moves and not
+// changed while it does. Null for a moment after ▶ while it is being read; a
+// PDF too slow to say goes by the page it is on until the next ▶.
+function settlePace(now) {
+  const session = pdfSession;
+  if (session.pace) return session.pace;
+  session.pace = knownDocumentPace();
+  if (!session.pace) {
+    session.paceWaitFrom = session.paceWaitFrom || now;
+    if (now - session.paceWaitFrom >= PACE_WAIT_MS) session.pace = paceHere();
+  }
+  return session.pace;
+}
+
+// The best that can be said of it now, for the time left before ▶.
+function paceHere() {
+  const path = pdfSession.cursor ? builtPath(pdfSession.cursor.page) : null;
+  return documentPace(path ? [path] : []);
+}
+
+function paceNow() {
+  return pdfSession.pace || knownDocumentPace() || paceHere();
 }
 
 // ── The pages ahead, read in the background ─────────────────────────────────
@@ -416,7 +509,9 @@ export function pdfTeleprompterSnapshot() {
     carrying: Boolean(pdfSession.glide?.carry),
     holding: pdfSession.holding,
     subPixel: { ...pdfSession.subPixel },
-    pace: paceFactor(pdfSession.clock, pdfSession.wpm),
+    pace: paceFactor(pdfSession.clock),
+    unitsPerWord: pdfSession.pace ? { ...pdfSession.pace } : null,
+    fraction: pdfSession.fraction,
     wordsDue: pdfSession.clock.due,
     wordsDone: pdfSession.clock.done,
     measuredWpm: measuredClockWpm(pdfSession.clock),
@@ -482,17 +577,8 @@ function currentSegment() {
   return pdfSession ? segmentAt(pdfSession.cursor) : null;
 }
 
-// The heights the band travels between in a segment: the middle of its first
-// line to the middle of its last.
-function segmentSpan(segment) {
-  const half = segment.linePitch / 2;
-  const start = Math.min(segment.y0 + half, (segment.y0 + segment.y1) / 2);
-  const end = Math.max(start, segment.y1 - half);
-  return { start, end };
-}
-
 function cursorY(cursor, segment) {
-  const { start, end } = segmentSpan(segment);
+  const { start, end } = segmentTravel(segment);
   return start + (end - start) * cursor.t;
 }
 
@@ -562,7 +648,7 @@ function cursorOnPage(pageNumber, path, fx, fy) {
   if (index < 0) index = segments.findIndex((segment) => segment.y0 > fy && across(segment));
   if (index < 0) index = segments.findIndex((segment) => segment.y0 >= fy);
   if (index < 0) return null;
-  const { start, end } = segmentSpan(segments[index]);
+  const { start, end } = segmentTravel(segments[index]);
   const t = end > start ? Math.max(0, Math.min(1, (fy - start) / (end - start))) : 0;
   return { page: pageNumber, index, t };
 }
@@ -668,30 +754,67 @@ function setGliding(on) {
   tpOverlay?.classList.toggle("is-gliding", Boolean(on));
 }
 
-// `fine`: the loop moving the view, which puts the whole pixels in the scroll
-// and the rest in placePdfSubPixel. Every other write — a jump, a landing, a
-// runway — is whole, and takes any fraction away.
+// `fine`: the loop moving the view, a device pixel at a time. Every other write
+// — a jump, a landing, a runway — is plain, and takes any fraction away.
+//
+// How a device pixel between two whole CSS ones is drawn is the screen's to
+// say, as in Notes (placeText in src/notes/teleprompter.js), and decided at the
+// first write that has one: "native" where the scroll holds it, which is every
+// real screen with an uneven ratio; "transform" where it rounds and the engine
+// moves a layer and a scroll together; "whole" where neither. It used to be the
+// transform whenever the scroll read back the whole number written, which on a
+// 2.625× phone it does now and then: the page stepped back and forth.
 function writeScroll(view, top, left, { fine = false } = {}) {
-  const wholeTop = fine ? Math.floor(top) : top;
-  const wholeLeft = fine ? Math.floor(left) : left;
+  const session = pdfSession;
+  const written = () => {
+    if (!session) return;
+    session.lastTop = view.scrollTop;
+    session.lastLeft = view.scrollLeft;
+  };
+  if (!fine || !session) {
+    view.scrollTop = top;
+    view.scrollLeft = left;
+    written();
+    clearPdfSubPixel(view);
+    return;
+  }
+  const ratio = devicePixelRatioNow();
+  if (ratio !== session.fractionRatio) {
+    // Another screen, or the page zoomed: decide again.
+    clearPdfSubPixel(view);
+    session.fraction = null;
+    session.fractionRatio = ratio;
+  }
+  const exactTop = Math.round(top * ratio) / ratio;
+  const exactLeft = Math.round(left * ratio) / ratio;
+  if (session.fraction === null || session.fraction === "native") {
+    view.scrollTop = exactTop;
+    view.scrollLeft = exactLeft;
+    written();
+    if (session.fraction === "native") return;
+    const between = Math.abs(exactTop - Math.round(exactTop)) >= 0.05;
+    if (!between || view.scrollTop >= view.scrollHeight - view.clientHeight - 1) return;
+    if (Math.abs(view.scrollTop - exactTop) < 0.5 / ratio) {
+      session.fraction = "native";
+      return;
+    }
+    session.fraction = transformCanDrawFraction(ratio) ? "transform" : "whole";
+  }
+  const wholeTop = Math.floor(exactTop + 1e-6);
+  const wholeLeft = Math.floor(exactLeft + 1e-6);
   view.scrollTop = wholeTop;
   view.scrollLeft = wholeLeft;
-  if (pdfSession) {
-    pdfSession.lastTop = view.scrollTop;
-    pdfSession.lastLeft = view.scrollLeft;
-  }
-  if (fine && pdfSession && !pdfTpReducedMotion()) {
+  written();
+  if (session.fraction === "transform") {
     placePdfSubPixel(view,
-      view.scrollTop === wholeTop ? top - wholeTop : 0,
-      view.scrollLeft === wholeLeft ? left - wholeLeft : 0);
-  } else {
-    clearPdfSubPixel(view);
+      view.scrollTop === wholeTop ? exactTop - wholeTop : 0,
+      view.scrollLeft === wholeLeft ? exactLeft - wholeLeft : 0);
   }
 }
 
 // ── The part of a pixel ─────────────────────────────────────────────────────
 //
-// As the note's (src/notes/teleprompter.js): a `translate` on the scroller,
+// On a "transform" screen, as the note's: a `translate` on the scroller,
 // with `will-change` so the compositor moves the pages it has rather than
 // drawing them again. In device pixels, and only when that changes: a screen
 // with one device pixel to a CSS pixel gets none (it could only blur the
@@ -772,22 +895,28 @@ function zoomForCursor(scale) {
   });
 }
 
-// How fast the camera goes down through a segment at full speed, in px a ms:
-// its span over the time its words take, at the word clock's pace.
+// How fast the camera goes down through a segment at full speed, in px a ms.
 function segmentVelocity(cursor) {
   const segment = segmentAt(cursor);
   const box = cursor ? tpPageBox(cursor.page) : null;
   if (!segment || !box) return 0;
-  const { start, end } = segmentSpan(segment);
-  return ((end - start) * box.height * paceFactor(pdfSession.clock, pdfSession.wpm)) / (segmentSeconds(segment) * 1000);
+  const { start, end } = segmentTravel(segment);
+  return ((end - start) * box.height * paceFactor(pdfSession.clock)) / (segmentSeconds(segment, cursor.page) * 1000);
 }
 
-function segmentSeconds(segment) {
-  return Math.max(0.5, (segment.words / Math.max(1, pdfSession.wpm)) * 60);
+// How long a segment takes at the speed set: its height, over so many points a
+// word and so many words a minute.
+function segmentSeconds(segment, pageNumber, pace = paceNow()) {
+  const { start, end } = segmentTravel(segment);
+  const height = builtPath(pageNumber)?.heightUnits || pageUnits(pageNumber).height;
+  const words = ((end - start) * height) / Math.max(0.01, pace[segment.kind] || pace.full);
+  return Math.max(0.05, (words / Math.max(1, pdfSession.wpm)) * 60);
 }
 
-function glideMs(distance, view) {
-  return Math.max(GLIDE_MIN_MS, Math.min(GLIDE_MAX_MS, (distance / Math.max(1, view.clientHeight)) * 450));
+function glideMs(distance, view, carry) {
+  const [least, most] = carry ? SLIDE_MS : CLIMB_MS;
+  const ms = least + (most - least) * Math.min(1, distance / Math.max(1, view.clientHeight));
+  return Math.max(GLIDE_MIN_MS, ms * Math.min(1, GLIDE_FULL_WPM / Math.max(1, pdfSession.wpm)));
 }
 
 // Moves the cursor to `next` and the camera after it: a zoom if the segment
@@ -814,13 +943,14 @@ function moveCursorTo(next, { glide = true } = {}) {
     placePdfBand();
     return;
   }
-  const ms = glideMs(distance, view);
   const fromTop = view.scrollTop + pdfSession.subPixel.top;
   const fromLeft = view.scrollLeft + pdfSession.subPixel.left;
   // Carrying on down the same column: leave at the speed the text was going
   // and arrive at the speed of what comes next, the band kept up.
   const rise = camera.top - fromTop;
-  if (previous && rise > 0 && Math.abs(camera.left - fromLeft) < 4) {
+  const carry = Boolean(previous) && rise > 0 && Math.abs(camera.left - fromLeft) < 4;
+  const ms = glideMs(distance, view, carry);
+  if (carry) {
     // Held where a cubic Hermite curve cannot overshoot (α² + β² ≤ 9).
     const limit = (2 * rise) / ms;
     pdfSession.glide = {
@@ -895,7 +1025,7 @@ function pdfFrame(now) {
   // The time the view moves by, and the time the word clock counts — see
   // src/notes/teleprompter-pace.js.
   const elapsed = pdfSession.lastFrameAt ? (now - pdfSession.lastFrameAt) / 1000 : 0;
-  const dt = Math.min(FRAME_MOVE_MAX_S, elapsed);
+  const dt = frameMoveSeconds(elapsed * 1000);
   const counted = Math.min(FRAME_COUNT_MAX_S, elapsed);
   pdfSession.lastFrameAt = now;
   const target = pdfSession.phase === "playing" ? 1 : 0;
@@ -907,10 +1037,8 @@ function pdfFrame(now) {
     return;
   }
   const playing = pdfSession.phase === "playing";
-  // A zoom is landing, or a pinch is under way: stand still. The landing is
-  // the loop's own doing, and its time is owed; a pinch is the reader's.
+  // A zoom is landing, or a pinch is under way: stand still.
   if (pdfSession.holding || documentPinchEngaged()) {
-    if (playing && pdfSession.holding && !documentPinchEngaged()) wordsDueFor(pdfSession.clock, pdfSession.wpm, pdfSession.ease, counted);
     clearPdfSubPixel(view);
     setDocumentAutoScrolling(false);
     schedulePdfFrame();
@@ -946,6 +1074,12 @@ function pdfFrame(now) {
     schedulePdfFrame();
     return;
   }
+  // Not a line of it before the speed is known: it is one speed from the start.
+  if (playing && !settlePace(now)) {
+    setDocumentAutoScrolling(false);
+    schedulePdfFrame();
+    return;
+  }
   // The first frame after ▶: the cursor's line is brought to the band (a zoom
   // or a glide, if it is not there already) before anything moves on.
   if (pdfSession.landing) {
@@ -956,19 +1090,22 @@ function pdfFrame(now) {
   }
   setDocumentAutoScrolling(true);
   if (pdfSession.glide) {
-    if (playing) wordsDueFor(pdfSession.clock, pdfSession.wpm, pdfSession.ease, counted);
     stepGlide(view, now);
     schedulePdfFrame();
     return;
   }
-  // Through the segment at the speed set: its words at so many a minute, and
-  // a little faster while the word clock is owed a glide's time. Not owed:
-  // the wait at a segment's end while the next page's path is being built.
-  const seconds = segmentSeconds(segment);
+  // Through the segment at the PDF's one speed. The clock counts the time a
+  // stall did not move, and nothing else: not a glide, and not the wait at a
+  // segment's end while the next page's path is being built.
+  const seconds = segmentSeconds(segment, pdfSession.cursor.page);
   const fromT = pdfSession.cursor.t;
-  if (playing && fromT < 1) wordsDueFor(pdfSession.clock, pdfSession.wpm, pdfSession.ease, counted);
-  pdfSession.cursor.t = Math.min(1, fromT + (pdfSession.ease * paceFactor(pdfSession.clock, pdfSession.wpm) * dt) / seconds);
-  if (playing) wordsDone(pdfSession.clock, (pdfSession.cursor.t - fromT) * segment.words, pdfSession.ease >= 1);
+  if (playing && fromT < 1) {
+    easePace(pdfSession.clock, pdfSession.wpm, counted);
+    wordsDueFor(pdfSession.clock, pdfSession.wpm, pdfSession.ease, counted);
+  }
+  const moved = pdfSession.ease * paceFactor(pdfSession.clock) * dt;
+  pdfSession.cursor.t = Math.min(1, fromT + moved / seconds);
+  if (playing && fromT < 1) wordsDone(pdfSession.clock, moved * (pdfSession.wpm / 60), pdfSession.ease >= 1);
   if (pdfSession.cursor.t >= 1 && pdfSession.phase === "playing") {
     const next = nextCursor(pdfSession.cursor);
     if (next === null) {
@@ -1037,9 +1174,9 @@ const PDF_TP_STATUS_TEXT = {
 // ── The time left ───────────────────────────────────────────────────────────
 //
 // What the loop will spend from here, worked out the way it spends it: each
-// segment its words at the speed set, never under half a second; each move
-// from one segment to the next the glide it takes; each change between a
-// column and the full width, a zoom. Every page ahead is counted from its own
+// segment its height at the PDF's speed; each move from one segment to the
+// next the glide it takes; each change between a column and the full width, a
+// zoom. Every page ahead is counted from its own
 // reading path — read in the background (readAheadWhenIdle) — and only a page
 // not read yet, or a scan whose path is a picture not drawn yet, is taken at
 // the average of the pages that are.
@@ -1049,22 +1186,23 @@ const PAGE_GAP_PX = 16;
 
 function transitionMs(from, to, box, view, nextPage) {
   if (pdfSession.settings.zoomColumn && (from.kind === "column") !== (to.kind === "column")) return ZOOM_LANDING_MS;
-  const leave = segmentSpan(from).end;
-  const arrive = segmentSpan(to).start;
+  const leave = segmentTravel(from).end;
+  const arrive = segmentTravel(to).start;
   const dy = nextPage ? (1 - leave + arrive) * box.height + PAGE_GAP_PX : Math.abs(arrive - leave) * box.height;
   const dx = Math.abs((from.x0 + from.x1 - to.x0 - to.x1) / 2) * box.width;
   const distance = Math.hypot(dx, dy);
-  return distance < 4 || pdfTpReducedMotion() ? 0 : glideMs(distance, view);
+  const carry = dx < 4 && (nextPage || arrive > leave);
+  return distance < 4 || pdfTpReducedMotion() ? 0 : glideMs(distance, view, carry);
 }
 
 // A path from segment `fromIndex`, `fromT` of the way through it, to its end:
 // the time its words take to read, and the time spent moving between them.
-function pathMs(path, fromIndex, fromT, box, view) {
+function pathMs(path, pageNumber, pace, fromIndex, fromT, box, view) {
   const segments = path.segments;
   let read = 0;
   let move = 0;
   for (let index = fromIndex; index < segments.length; index += 1) {
-    read += segmentSeconds(segments[index]) * 1000 * (index === fromIndex ? 1 - fromT : 1);
+    read += segmentSeconds(segments[index], pageNumber, pace) * 1000 * (index === fromIndex ? 1 - fromT : 1);
     if (index + 1 < segments.length) move += transitionMs(segments[index], segments[index + 1], box, view, false);
   }
   return { read, move };
@@ -1081,15 +1219,16 @@ function pdfTimeLeftMs() {
   const path = builtPath(cursor.page);
   const box = tpPageBox(cursor.page);
   if (!path || !box || !path.segments.length) return null;
+  const pace = paceNow();
   // A page's time at this speed and this size, kept until either changes.
-  const key = `${session.wpm}|${session.settings.columns}|${session.settings.zoomColumn}|${Math.round(box.height)}|${view.clientHeight}`;
+  const key = `${session.wpm}|${pace.full.toFixed(4)}|${pace.column.toFixed(4)}|${session.settings.columns}|${session.settings.zoomColumn}|${Math.round(box.height)}|${view.clientHeight}`;
   if (session.pageMsKey !== key) {
     session.pageMsKey = key;
     session.pageMs = new Map();
   }
-  let { read, move } = pathMs(path, cursor.index, Math.max(0, Math.min(1, cursor.t)), box, view);
+  let { read, move } = pathMs(path, cursor.page, pace, cursor.index, Math.max(0, Math.min(1, cursor.t)), box, view);
   if (session.glide) move += Math.max(0, session.glide.ms - (performance.now() - session.glide.start));
-  const known = [pathMs(path, 0, 0, box, view)];
+  const known = [pathMs(path, cursor.page, pace, 0, 0, box, view)];
   let last = path.segments[path.segments.length - 1];
   let unknown = 0;
   for (let n = cursor.page + 1; n <= openPdf.pageCount; n += 1) {
@@ -1102,7 +1241,7 @@ function pdfTimeLeftMs() {
     if (!ahead.segments.length) continue;
     let pageMs = session.pageMs.get(n);
     if (pageMs === undefined) {
-      pageMs = pathMs(ahead, 0, 0, box, view);
+      pageMs = pathMs(ahead, n, pace, 0, 0, box, view);
       session.pageMs.set(n, pageMs);
     }
     read += pageMs.read;
@@ -1113,11 +1252,9 @@ function pdfTimeLeftMs() {
   if (unknown) {
     const average = (key) => known.reduce((sum, value) => sum + value[key], 0) / known.length;
     read += unknown * average("read");
-    move += unknown * (average("move") + glideMs(box.height * 0.15, view));
+    move += unknown * (average("move") + glideMs(box.height * 0.15, view, true));
   }
-  // The word clock reads the words faster to make up the moves, by as much as
-  // PACE_MAX allows: the moves cost nothing until they are more than that.
-  return Math.max(read, (read + move) / PACE_MAX);
+  return read + move;
 }
 
 // The one time left (src/stats/reading-progress.js): while this plays or is
@@ -1200,14 +1337,18 @@ export function startPdfTeleprompter() {
   // that this session's own start does not do better.
   applyPendingRestore();
   dropPendingRestore();
-  const settings = readPdfTeleprompterSettings();
+  let settings = readPdfTeleprompterSettings();
+  const starting = startingWpm(settings, PDF_TELEPROMPTER_FALLBACK_WPM);
+  if (starting.keep) settings = writePdfTeleprompterSettings({ ...settings, wpm: starting.wpm });
   const atTop = view.scrollTop <= 1;
   pdfSession = {
     phase: "paused",
     pdf: openPdf,
     deckKey: currentDeckKey(),
     settings,
-    wpm: settings.wpm || measuredTeleprompterWpm() || PDF_TELEPROMPTER_FALLBACK_WPM,
+    wpm: starting.wpm,
+    pace: null,
+    paceWaitFrom: 0,
     baseScale: openPdf.scale,
     baseFitWidth: Boolean(openPdf.fitWidth),
     appliedScale: openPdf.scale,
@@ -1235,6 +1376,8 @@ export function startPdfTeleprompter() {
     resizeObserver: null,
     subPixel: { on: false, top: 0, left: 0 },
     subPixelMotion: null,
+    fraction: null,
+    fractionRatio: devicePixelRatioNow(),
     clock: newWordClock(),
     pageMs: new Map(),
     pageMsKey: "",
@@ -1254,6 +1397,7 @@ export function startPdfTeleprompter() {
     if (first) pdfSession.cursor = first;
   }
   pathFor(Math.max(1, currentDocumentPage() || 1));
+  knownDocumentPace();
   placePdfBand();
   if (settings.focus && !isFocusModeActive()) {
     setFocusMode(true);
@@ -1467,6 +1611,8 @@ function playPdfTeleprompter() {
   pdfSession.resumeProgress = null;
   pdfSession.tucked = false;
   pdfSession.lastFrameAt = 0;
+  pdfSession.pace = null;
+  pdfSession.paceWaitFrom = 0;
   rebaseWordClock(pdfSession.clock, { measure: true });
   // Where to start from: the cursor it had, put back under the band — unless
   // the reader has moved the view since, in which case the first frame finds
@@ -1767,9 +1913,9 @@ function pdfLineMiddles(view, pageNumber) {
     let column = path.segments.filter((each) => fx >= each.x0 && fx <= each.x1);
     if (!column.length) column = path.segments;
     column.forEach((each) => {
-      const { start, end } = segmentSpan(each);
-      const count = Math.round((end - start) / Math.max(1e-6, each.linePitch));
-      for (let k = 0; k <= count; k += 1) middles.push(box.top + (start + k * each.linePitch) * box.height);
+      const { start, end } = segmentTravel(each);
+      const count = Math.max(1, Math.round((end - start) / Math.max(1e-6, each.linePitch)));
+      for (let k = 0; k < count; k += 1) middles.push(box.top + (start + k * each.linePitch) * box.height);
     });
   }
   return middles.sort((a, b) => a - b);
@@ -1887,6 +2033,8 @@ function setPdfTeleprompterSetting(key, value, { commit = true } = {}) {
       // the band.
       pdfSession.cursor = null;
       pdfSession.glide = null;
+      pdfSession.pace = null;
+      pdfSession.paceWaitFrom = 0;
       pathFor(Math.max(1, currentDocumentPage() || 1));
       readAheadWhenIdle();
       if (pdfSession.phase === "manual") followManualScroll();
@@ -1928,12 +2076,15 @@ function setPdfTeleprompterSetting(key, value, { commit = true } = {}) {
 function resetPdfTeleprompterSettings() {
   if (!pdfSession) return;
   const before = pdfSession.settings;
-  pdfSession.settings = writePdfTeleprompterSettings({});
-  pdfSession.wpm = measuredTeleprompterWpm() || PDF_TELEPROMPTER_FALLBACK_WPM;
+  const starting = startingWpm({}, PDF_TELEPROMPTER_FALLBACK_WPM);
+  pdfSession.settings = writePdfTeleprompterSettings(starting.keep ? { wpm: starting.wpm } : {});
+  pdfSession.wpm = starting.wpm;
   rebaseWordClock(pdfSession.clock, { measure: true });
   if (before.columns !== pdfSession.settings.columns) {
     pdfSession.cursor = null;
     pdfSession.glide = null;
+    pdfSession.pace = null;
+    pdfSession.paceWaitFrom = 0;
   }
   pdfSession.columnScale = 0;
   sizeRunway();

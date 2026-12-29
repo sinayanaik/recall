@@ -499,6 +499,26 @@ function columnsPageStream(pageNumber) {
   return parts.join("\n");
 }
 
+// A page of unlike stretches in one column, for the speed the PDF teleprompter
+// keeps: a heading of one line on its own, a stretch of prose, the labels of a
+// figure — two words to a line — and prose again, each set apart by more than
+// the four lines the reading path splits a stretch at. Going by its own words,
+// each would have a speed of its own.
+function unevenPageStream(pageNumber) {
+  const parts = [];
+  const line = (y, text) => parts.push(`BT /F1 ${COLUMN_SIZE} Tf 72 ${y} Td (${pdfString(text)}) Tj ET`);
+  const body = (top, count) => {
+    for (let index = 0; index < count; index += 1) {
+      line(top - index * COLUMN_PITCH, "the reader goes down one line after another of this page at a pace that does not change at all");
+    }
+  };
+  line(716, `Part ${pageNumber} of the whole`);
+  body(640, 14);
+  for (let index = 0; index < 8; index += 1) line(390 - index * COLUMN_PITCH, `0.${index} axis`);
+  body(230, 12);
+  return parts.join("\n");
+}
+
 // The scanned page, at half a point a pixel: paper 240, ink 30.
 function columnsScanImage() {
   const w = PAGE_WIDTH / 2;
@@ -528,7 +548,7 @@ function columnsScanImage() {
   return { w, h, pixels: rows.map((row) => String.fromCharCode(...row)).join("") };
 }
 
-export function buildColumnsPdf({ pages = 3, scanned = false } = {}) {
+export function buildColumnsPdf({ pages = 3, scanned = false, uneven = false } = {}) {
   const objects = [];
   const push = (body) => { objects.push(body); return objects.length; };
   const catalogId = push("");
@@ -541,7 +561,7 @@ export function buildColumnsPdf({ pages = 3, scanned = false } = {}) {
     : 0;
   const pageIds = [];
   for (let pageNumber = 1; pageNumber <= pages; pageNumber += 1) {
-    const stream = scan ? `q ${PAGE_WIDTH} 0 0 ${PAGE_HEIGHT} 0 0 cm /Im1 Do Q` : columnsPageStream(pageNumber);
+    const stream = scan ? `q ${PAGE_WIDTH} 0 0 ${PAGE_HEIGHT} 0 0 cm /Im1 Do Q` : uneven ? unevenPageStream(pageNumber) : columnsPageStream(pageNumber);
     const contentId = push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
     const resources = scan ? `<< /XObject << /Im1 ${scanId} 0 R >> >>` : `<< /Font << /F1 ${fontId} 0 R >> >>`;
     pageIds.push(push(
@@ -549,7 +569,7 @@ export function buildColumnsPdf({ pages = 3, scanned = false } = {}) {
       + `/Resources ${resources} /Contents ${contentId} 0 R >>`
     ));
   }
-  const title = scanned ? "The Scanned Columns" : "The Columns Paper";
+  const title = scanned ? "The Scanned Columns" : uneven ? "The Uneven Paper" : "The Columns Paper";
   const infoId = push(`<< /Title (${title}) /Author (Recall Checks) >>`);
   objects[catalogId - 1] = `<< /Type /Catalog /Pages ${pagesId} 0 R >>`;
   objects[pagesId - 1] = `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(" ")}] /Count ${pageIds.length} >>`;
