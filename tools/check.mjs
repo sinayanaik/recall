@@ -570,6 +570,13 @@ const checks = [
   // for pace, and a clock that counts down a second a second and never jumps.
   // Pure Node; the browser half is in the teleprompter check below.
   ["tp-time-left  ", ["node", ["tools/teleprompter-eta-check.mjs"], ROOT]],
+  // ...and the speed both teleprompters keep (src/notes/teleprompter-pace.js,
+  // and documentPace in src/documents/pdf-reading-path.js): a phone's late
+  // frames through the loop's own sums, looked at by how far the text moved in
+  // each second rather than by the speed it says; what is read off a note's
+  // markdown to turn words a minute into pixels; the one speed of a PDF. Pure
+  // Node, like the one above.
+  ["tp-pace       ", ["node", ["tools/teleprompter-pace-check.mjs"], ROOT]],
   // The reading log (src/stats/reading-log*.js; supabase_setup.sql 4f): rows
   // in the reader's own project, one a stretch of reading on one chapter.
   // Reading never saves the file; a row sent twice or by two devices counts
@@ -953,7 +960,9 @@ const TIMEOUT_MS = {
   "interaction": 12 * 60 * 1000,
   // Times whole sections of a note at a set speed on three screens, and a
   // note read end to end for its time left: slow on purpose.
-  "teleprompter": 12 * 60 * 1000
+  "teleprompter": 16 * 60 * 1000,
+  // The same for a PDF: whole pages at a set speed, and one run to its end.
+  "pdf-teleprompt": 12 * 60 * 1000
 };
 
 // ── Reading a check's result line ────────────────────────────────────────────

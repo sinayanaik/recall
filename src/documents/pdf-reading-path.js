@@ -539,6 +539,101 @@ export function buildPathFromInk(gray, w, h, { columns = "auto", wordScale = 1 }
   };
 }
 
+// ── The speed the text goes at ──────────────────────────────────────────────
+//
+// So many words a minute are so many points of page a second through the words
+// a line of the PDF holds, and that is ONE number for the PDF (two, where it
+// has columns: a column's line holds half the words of a full one's).
+//
+// It used to be worked out for each segment from the segment's own words, so
+// the text changed speed at every one: on two real papers at 200 words a minute
+// it stood still on a heading of one line, went at 10 lines a minute down one
+// table and 37 down a page with a figure in it, and at 135 through the labels
+// of a figure, which are a few words in a lot of height.
+
+// The heights the band travels between in a segment: the middle of its first
+// line, to a line past the middle of its last. As many lines of travel as it
+// has lines, so every line takes the time of a line — a heading of one line
+// too, which had no height at all between its first line and its last.
+export function segmentTravel(segment) {
+  const half = segment.linePitch / 2;
+  const start = Math.min(segment.y0 + half, (segment.y0 + segment.y1) / 2);
+  return { start, end: Math.max(start, segment.y1 - half) + segment.linePitch };
+}
+
+// Shorter than this is a heading, a caption or a label, and says nothing about
+// the body of the text.
+const PACE_MIN_LINES = 5;
+
+// The words in a full-width line for each in a column's, where a PDF does not
+// say: two columns and the gutter between them.
+const FULL_TO_COLUMN_WIDTH = 2.1;
+
+// A page of ten-point type on twelve-point lines, for a PDF with nothing to go
+// by: a line of a dozen words.
+const DEFAULT_UNITS_PER_WORD = 1;
+
+// The middle of `entries` ([value, weight]) by weight: half the words of the
+// PDF are in stretches with more, half in stretches with less.
+function weightedMedian(entries) {
+  const sorted = [...entries].sort((a, b) => a[0] - b[0]);
+  const half = sorted.reduce((sum, [, weight]) => sum + weight, 0) / 2;
+  let sum = 0;
+  for (const [value, weight] of sorted) {
+    sum += weight;
+    if (sum >= half) return value;
+  }
+  return 0;
+}
+
+// The points of page each word is worth, going down a full-width stretch and
+// down a column: { full, column }. `paths` are some of the PDF's pages, each
+// with `heightUnits`, its height in points. Whichever of the two holds most of
+// the words is measured — the middle stretch by words, so a table or a figure's
+// labels have no say — and the other is worked out from it by the widths: what
+// is set across both columns of a paper is a title, an abstract and its tables.
+export function documentPace(paths) {
+  const found = { full: [], column: [] };
+  const collect = (minLines) => {
+    (paths || []).forEach((path) => {
+      (path?.segments || []).forEach((segment) => {
+        if (segment.lines < minLines || !(segment.words > 0) || !(path.heightUnits > 0)) return;
+        const { start, end } = segmentTravel(segment);
+        found[segment.kind]?.push({
+          words: segment.words,
+          units: ((end - start) * path.heightUnits) / segment.words,
+          width: Math.max(0.05, segment.x1 - segment.x0)
+        });
+      });
+    });
+    return found.full.length + found.column.length;
+  };
+  if (!collect(PACE_MIN_LINES) && !collect(1)) {
+    return { full: DEFAULT_UNITS_PER_WORD, column: DEFAULT_UNITS_PER_WORD * FULL_TO_COLUMN_WIDTH };
+  }
+  const words = (kind) => found[kind].reduce((sum, entry) => sum + entry.words, 0);
+  const middle = (kind, key) => weightedMedian(found[kind].map((entry) => [entry[key], entry.words]));
+  const main = words("column") >= words("full") ? "column" : "full";
+  const other = main === "column" ? "full" : "column";
+  const mainUnits = middle(main, "units");
+  let ratio = main === "column" ? FULL_TO_COLUMN_WIDTH : 1 / FULL_TO_COLUMN_WIDTH;
+  if (found[other].length) {
+    const seen = middle(other, "width") / middle(main, "width");
+    // A full-width stretch is wider than a column, whatever a short one says.
+    ratio = main === "column" ? Math.min(2.6, Math.max(1.4, seen)) : Math.min(1 / 1.4, Math.max(1 / 2.6, seen));
+  }
+  return { [main]: mainUnits, [other]: mainUnits / ratio };
+}
+
+// The pages the speed is read off: `most` of them, spread evenly through the
+// PDF and always the same ones, so it is the same speed on whichever page the
+// reader starts.
+export function pacePages(pageCount, most) {
+  if (!(pageCount > 0)) return [];
+  if (pageCount <= most) return Array.from({ length: pageCount }, (_, i) => i + 1);
+  return Array.from({ length: most }, (_, i) => Math.min(pageCount, Math.floor(((i + 0.5) / most) * pageCount) + 1));
+}
+
 // Words in a path, for the time-left estimate.
 export function pathWords(path) {
   return (path?.segments || []).reduce((sum, segment) => sum + segment.words, 0);
