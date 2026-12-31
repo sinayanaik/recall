@@ -72,6 +72,7 @@ const FEATURES = [
   ["Connectors pinned to a Block's edge", "src/documents/pdf-connectors.js", ["Let go on the edge"]],
   ["Dragging onto another page", "src/documents/page-handoff.js", ["over another page"]],
   ["View only", "src/documents/view-only.js", ["View only"]],
+  ["Search prefix", "src/ui/web-search.js", ["Search the web for what you selected", "Search prefix", "meaning of entropy"]],
   ["Bare numbers in the style boxes", "src/ui/style-settings.js", ["a bare number is enough"]],
   ["The Canvas PDF's words are words", "src/documents/pdf-export.js", ["select, copy and search"]],
   ["Canvas pages that grow as needed", "src/documents/canvas-extent.js", ["Grows as needed", "shrinks back", "Pages grow as needed"]],

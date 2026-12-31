@@ -527,6 +527,9 @@ const checks = [
   // order, folder names, typos, accents, and that a folder which matches never
   // has files inside it that do not (selection depends on that). Pure Node.
   ["library-search", ["node", ["tools/library-search-check.mjs"], ROOT]],
+  // What a web search is for: the words selected, with the Search prefix in
+  // front when one is set and exactly as before when it is not. Pure Node.
+  ["web-search    ", ["node", ["tools/web-search-check.mjs"], ROOT]],
   // Pure Node again, and for the same reason: the sanitizer and the repair are
   // string-and-object work with no imports worth speaking of. It asks the one
   // question a whole book's sync once turned on — can a character that came out

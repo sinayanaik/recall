@@ -40,6 +40,7 @@ export const el = {
   myDecksBtn: document.querySelector("#myDecksBtn"),
   syncNowBtn: document.querySelector("#syncNowBtn"),
   autoSyncSelect: document.querySelector("#autoSyncSelect"),
+  webSearchPrefix: document.querySelector("#webSearchPrefix"),
   myDecksPanel: document.querySelector("#myDecksPanel"),
   myDecksListTable: document.querySelector("#myDecksListTable"),
   myDecksBody: document.querySelector("#myDecksBody"),

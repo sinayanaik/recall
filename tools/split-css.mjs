@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b8-web-search.css":
+    "The Search prefix box in the ☰ menu (src/ui/web-search.js): as wide as its " +
+    "label leaves it, where the Auto-sync picker beside it is as wide as its " +
+    "longest option.",
   "c0-phone-fit.css":
     "Small phones: the Cards panel's column kept to the panel's own width, so " +
     "nothing on it is cut off at 360px, and 16px text in every field on an " +

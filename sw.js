@@ -407,6 +407,7 @@ const APP_SHELL = [
   `./styles/b5-notes-map.css?v=${STAMP}`,
   `./styles/b6-heading-ink.css?v=${STAMP}`,
   `./styles/b7-my-files.css?v=${STAMP}`,
+  `./styles/b8-web-search.css?v=${STAMP}`,
   `./styles/c0-phone-fit.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
@@ -822,6 +823,7 @@ const APP_SHELL = [
   `./src/ui/theme-catalog.js?v=${STAMP}`,
   `./src/ui/theme.js?v=${STAMP}`,
   `./src/ui/view-mode.js?v=${STAMP}`,
+  `./src/ui/web-search.js?v=${STAMP}`,
   "./manifest.webmanifest",
   "./icons/icon-192.png",
   "./icons/icon-512.png",
