@@ -9,10 +9,28 @@ import { ensureQuickNotesDeck, qnBoard, renderQuickNotesBoard } from "./board.js
 import { cachedUserId, getQuickNotesDeckId, isQuickNotesDeck } from "./categories.js?v=__BUILD__";
 import { quickNotesDeletedIn } from "./palette.js?v=__BUILD__";
 import { patchQuickNote } from "./store.js?v=__BUILD__";
+import { isWordCard } from "./words.js?v=__BUILD__";
 import { forEachDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 
 // Keep the stored anchor small — meta is one JSON blob for the whole deck, and
 // only these fields are needed to find the spot again.
+// Where in its file, for what is not found by searching the Notes: the page of a
+// PDF or of the Canvas, or the card. The first lines are enough to land on.
+function placeInFile(anchor) {
+  const place = {};
+  const page = Number(anchor.pdf?.page || (anchor.pdf && anchor.page));
+  if (page) {
+    place.pdf = { page };
+    place.page = page;
+    const quads = Array.isArray(anchor.quads) ? anchor.quads.slice(0, 4) : [];
+    if (quads.length) place.quads = quads;
+    if (anchor.doc) place.doc = String(anchor.doc);
+    if (anchor.pdfId) place.pdfId = String(anchor.pdfId);
+  }
+  if (anchor.cardId) place.cardId = String(anchor.cardId);
+  return place;
+}
+
 export function trimNoteAnchor(anchor) {
   if (!anchor || typeof anchor !== "object") return null;
   const text = String(anchor.text || "").slice(0, 300);
@@ -25,7 +43,8 @@ export function trimNoteAnchor(anchor) {
     deckTitle: String(anchor.deckTitle || "").slice(0, 120),
     // Set when the anchor was recovered by searching for the note's text rather
     // than captured at pin time — the UI says so, since it's a best guess.
-    ...(anchor.guessed ? { guessed: true } : {})
+    ...(anchor.guessed ? { guessed: true } : {}),
+    ...placeInFile(anchor)
   };
   // Nothing to jump to without either a locator or a target deck.
   if (!trimmed.text && !trimmed.source && !trimmed.deckId && !trimmed.deckLocalId) return null;
@@ -263,7 +282,8 @@ export async function loadDeckNotesForSearch() {
 // Find and persist source anchors for every note that lacks one. Runs in the
 // background after the board paints, then re-renders so the buttons appear.
 export async function resolveMissingQuickNoteSources() {
-  const missing = qnBoard.cards.filter((c) => !c.noteAnchor);
+  // Not a word: one word is in half the library, and a guess would be wrong.
+  const missing = qnBoard.cards.filter((c) => !c.noteAnchor && !isWordCard(c));
   if (!missing.length) return;
   const decks = await loadDeckNotesForSearch();
   if (!decks.length) return;

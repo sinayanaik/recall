@@ -30,6 +30,8 @@ import { closeAppInfoModal } from "../pwa/app-info.js?v=__BUILD__";
 import { closeDiagnosticsPanel } from "../pwa/diagnostics-panel.js?v=__BUILD__";
 import { closeExtensionStore } from "../extensions/extension-store.js?v=__BUILD__";
 import { closeQnCatMenu, closeQnCatModal, closeQuickNotesBoard } from "../quick-notes/board.js?v=__BUILD__";
+import { closePractise, isPractiseOpen } from "../quick-notes/practise.js?v=__BUILD__";
+import { closeDictionary, isDictionaryOpen } from "../dictionary/popup.js?v=__BUILD__";
 import { closeDiagramModal } from "../render/diagram-zoom.js?v=__BUILD__";
 import { closeBucketPanel } from "../storage/bucket-panel.js?v=__BUILD__";
 import { closeStoragePanel } from "../storage/storage-panel.js?v=__BUILD__";
@@ -69,6 +71,10 @@ import { unlockPageScroll } from "./overlays.js?v=__BUILD__";
 // would have walked straight past an open drawer and exited the app.
 export const OVERLAY_LAYERS = [
   // Popovers.
+  // The dictionary card, over whatever the word was selected in; then Practise,
+  // over the board it was opened from.
+  { isOpen: () => isDictionaryOpen(), close: () => closeDictionary() },
+  { isOpen: () => isPractiseOpen(), close: () => closePractise() },
   // The pen's panel and the bar's three menus. On a tablet the Back gesture is
   // how a popover is put away, and one with no entry here loses it to
   // goNavBack(), which would leave the paper.

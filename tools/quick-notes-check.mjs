@@ -21,6 +21,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { findChrome, launch } from "./browser.mjs";
+import { pdfjsSources } from "./pdfjs-source.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
@@ -221,6 +222,61 @@ const DRIVER = String.raw`async (fakeSrc, seed) => {
       return asked;
     },
     db: () => JSON.parse(JSON.stringify(cloud.__db())),
+    // ── Words, by the buttons a person presses ──
+    press(selector) {
+      const node = typeof selector === "string" ? document.querySelector(selector) : selector;
+      if (!node) return false;
+      node.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      // Let go, too: with a press still held the selection bar waits for its end.
+      node.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, cancelable: true }));
+      node.click();
+      return true;
+    },
+    words: () => [...document.querySelectorAll("#qnBody .qw-row")].map((n) => ({
+      id: n.dataset.qnCard,
+      word: n.querySelector(".qw-word").textContent,
+      meaning: n.querySelector(".qw-meaning")?.textContent || "",
+      sentence: n.querySelector(".qw-sentence")?.textContent || "",
+      marked: n.querySelector(".qw-sentence mark")?.textContent || "",
+      state: n.querySelector(".qw-state").textContent.replace(/[^A-Za-z]/g, ""),
+      source: n.querySelector(".qn-card-source")?.textContent.replace("↪", "").trim() || ""
+    })),
+    tab: (name) => document.querySelector('[data-qn-tab="' + name + '"]').click(),
+    counts: () => [...document.querySelectorAll("#qnTabs .qn-chip-count")].map((n) => Number(n.textContent)),
+    // Selects a word where it is shown in the open file's Notes and presses 📖.
+    async lookUpInNotes(word) {
+      t.select(document.getElementById("notesView"), word);
+      return t.pressBook();
+    },
+    select(root, from, to = from) {
+      const find = (word) => {
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        let node;
+        while ((node = walker.nextNode()) && !(node.data.includes(word) && node.parentElement.getClientRects().length));
+        return [node, node.data.indexOf(word)];
+      };
+      const range = document.createRange();
+      range.setStart(...find(from));
+      const [node, at] = find(to);
+      range.setEnd(node, at + to.length);
+      getSelection().removeAllRanges();
+      getSelection().addRange(range);
+    },
+    async pressBook() {
+      const bar = document.getElementById("selectionFloat");
+      await until(() => !bar.hidden && !document.getElementById("lookupSelectionBtn").hidden, 4000);
+      const shown = !bar.hidden && !document.getElementById("lookupSelectionBtn").hidden;
+      document.getElementById("lookupSelectionBtn").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true }));
+      await until(() => document.querySelector("#dictPop [data-dict-sense], #dictPop .dict-missing:not([role])"), 8000);
+      return shown;
+    },
+    async openSource() {
+      const entry = lib.readLocalDeckIndex().find((e) => e.deckId === "d-src");
+      await lib.loadDeckFromLibrary(entry.id);
+      const { setViewMode } = await import("/src/ui/view-mode.js" + V);
+      setViewMode("notes");
+      await until(() => document.getElementById("notesView").textContent.trim(), 5000);
+    },
     // ── A second device ──
     // Everything this app keeps on a device, put away under a name and another
     // device's brought out; a name not seen before is a device with nothing on
@@ -256,7 +312,7 @@ const DAY = 86400000;
 const noteId = (i) => `card-${MS + i * DAY}-seed0${i}`;
 const iso = (ms) => new Date(ms).toISOString();
 
-function quickNotesCloud({ notes = 3, stale = false, categories = true } = {}) {
+function quickNotesCloud({ notes = 3, stale = false, categories = true, words = [], sourceNotes = null } = {}) {
   const cards = [];
   const noteAnchors = {};
   for (let i = 0; i < notes; i++) {
@@ -267,6 +323,15 @@ function quickNotesCloud({ notes = 3, stale = false, categories = true } = {}) {
     });
     noteAnchors[noteId(i)] = { offset: 0, source: "", text: `Old pin ${i}`, deckId: "d-src", deckLocalId: null, deckTitle: "Biology" };
   }
+  words.forEach((word, i) => {
+    const id = `card-${MS + (5 + i) * DAY}-word0${i}`;
+    cards.push({
+      id, deck_id: "quick-notes-user-1", user_id: "user-1", question: word,
+      answer: `*adjective* · /x/\n\nthe meaning of ${word}\n\n> Here is **${word}** in use.`,
+      position: notes + i, status: null, category: "qn:words", updated_at: iso(MS + (5 + i) * DAY)
+    });
+    noteAnchors[id] = { offset: 0, source: "", text: "Old pin 1", deckId: "d-src", deckLocalId: null, deckTitle: "Biology" };
+  });
   const row = (id, title, notesText, meta) => ({
     id, title, category: "Quick", notes: notesText, meta, user_id: "user-1", current_card_index: 0,
     updated_at: iso(MS + 10 * DAY), created_at: iso(MS), last_accessed_at: iso(MS + 10 * DAY)
@@ -276,7 +341,7 @@ function quickNotesCloud({ notes = 3, stale = false, categories = true } = {}) {
       row("quick-notes-user-1", "quick_notes", "", {
         quickNoteCategories: [{ id: "qc_bio", name: "Biology", color: "#22c55e" }], noteAnchors
       }),
-      row("d-src", "Biology", "# Cells\n\nOld pin 0\n\nOld pin 1\n\nOld pin 2\n", {})
+      row("d-src", "Biology", sourceNotes || "# Cells\n\nOld pin 0\n\nOld pin 1\n\nOld pin 2\n", {})
     ],
     cards,
     deleted_decks: stale ? [{ deck_id: "quick-notes-user-1", user_id: "user-1", deleted_at: iso(MS + 2 * DAY) }] : []
@@ -683,6 +748,249 @@ const CASES = [
       [o.afterEdit > o.afterPin, "so does a change made on the board", o],
       [o.sent === true, "a pin stamped earlier than the last sync is still sent", o.sent]
     ]
+  },
+  {
+    name: "words: looked up, saved, and the same on the next sign-in",
+    seed: () => quickNotesCloud({ sourceNotes: "# Cells\n\nFirst line. The colony ran $5 *over* its ephemeral joys, he said. Last line." }),
+    run: async () => {
+      const t = window.__t;
+      await t.signIn();
+      await t.sync();
+      await t.openSource();
+      const offered = await t.lookUpInNotes("ephemeral");
+      const popup = document.querySelector("#dictPop").innerText;
+      const senses = [...document.querySelectorAll("#dictPop [data-dict-sense]")];
+      const pick = senses.find((n) => /very short time/.test(n.textContent));
+      pick?.click();
+      const picked = pick?.getAttribute("aria-pressed");
+      t.press("#dictPop [data-dict-save]");
+      await t.until(() => document.querySelector("#dictPop .is-saved"));
+      const after = document.querySelector("#dictPop .dict-save")?.textContent;
+      // The same word again, and once more in another form of it.
+      await t.lookUpInNotes("ephemeral");
+      await t.until(() => document.querySelector("#dictPop .is-saved"));
+      const again = Boolean(document.querySelector("#dictPop .is-saved"));
+      await t.lookUpInNotes("ran");
+      const base = document.querySelector("#dictPop .dict-word").textContent;
+      t.press("#dictPop [data-dict-save]");
+      await t.until(() => document.querySelector("#dictPop .is-saved"));
+      t.press("#dictPop [data-dict-words]");
+      await t.until(() => t.words().length === 2);
+      const list = t.words();
+      const counts = t.counts();
+      await t.signOut();
+      await t.signIn();
+      await t.sync();
+      await t.openBoard();
+      const notes = t.shown().map((c) => c.text);
+      t.tab("words");
+      return { offered, popup, picked, after, again, base, list, counts, notes, back: t.words(), rows: t.cloudCards().filter((c) => c.category === "qn:words").length };
+    },
+    expect: (o) => [
+      [o.offered === true, "the book is on the bar for one word", o.offered],
+      [/ephemeral/.test(o.popup || "") && /\/.+\//.test(o.popup || "") && /adjective/i.test(o.popup || ""), "the card has the word, how it is said and what it is", o.popup],
+      [o.picked === "true" && /In your Words/.test(o.after || ""), "the meaning pressed is the one saved", { picked: o.picked, after: o.after }],
+      [o.again === true, "looked up again it says it is already kept", o.again],
+      [o.base === "run", "\"ran\" is saved as run", o.base],
+      [JSON.stringify(o.counts) === "[3,2]", "the tabs count 3 notes and 2 words", o.counts],
+      [/very short time/.test(o.list?.find((w) => w.word === "ephemeral")?.meaning || ""), "Words has the meaning that was picked", o.list],
+      [o.list?.find((w) => w.word === "ephemeral")?.sentence === "The colony ran $5 over its ephemeral joys, he said.", "...the sentence, as it reads", o.list?.map((w) => w.sentence)],
+      [o.list?.find((w) => w.word === "run")?.marked === "ran", "...with the word as it was met marked in it", o.list?.map((w) => w.marked)],
+      [o.list?.every((w) => w.source === "Biology" && w.state === "Learning"), "...a link to the file, and Learning", o.list],
+      [JSON.stringify(o.back) === JSON.stringify(o.list), "all of it is the same after signing out and in", { before: o.list, after: o.back }],
+      [o.notes?.length === 3 && !o.notes.some((n) => /ephemeral/.test(n)), "a word is not among the notes", o.notes],
+      [o.rows === 2, "each is one row in the cloud", o.rows]
+    ]
+  },
+  {
+    name: "words-from: a card, the Markdown editor, and a PDF that broke the word in two",
+    pdf: [["Page one."], ["Page two."], ["The colony grew for three days. It showed an ephem-", "eral response to heat, which then abated. Nothing", "else was seen."]],
+    seed: () => {
+      const seed = quickNotesCloud({ sourceNotes: "# Cells\n\n- A lugubrious tone ran *through* the early papers. It passed." });
+      seed.cards.push({ id: "card-1767950000000-src", deck_id: "d-src", user_id: "user-1", position: 0, status: null, category: null, updated_at: iso(MS),
+        question: "What is a **mutable** protein? It changes.", answer: "One whose coat varies." });
+      return seed;
+    },
+    run: async (pdf) => {
+      const t = window.__t;
+      const V = "?v=__BUILD__";
+      const { setViewMode } = await import("/src/ui/view-mode.js" + V);
+      const save = async () => {
+        const read = (s) => document.querySelector("#dictPop " + s)?.textContent || "";
+        const seen = { word: read(".dict-word"), sentence: read(".dict-sentence"), mark: read(".dict-sentence mark") };
+        t.press("#dictPop [data-dict-save]");
+        await t.until(() => document.querySelector("#dictPop .is-saved"));
+        t.press("#dictPop [data-dict-close]");
+        return seen;
+      };
+      await t.signIn();
+      await t.sync();
+      await t.openSource();
+      setViewMode("cards");
+      await t.wait(200);
+      t.select(document.body, "mutable");
+      await t.pressBook();
+      const card = await save();
+
+      setViewMode("notes");
+      document.getElementById("editNotesBtn").click();
+      const box = document.getElementById("notesEdit");
+      // Live editing is fetched on first use, and sets the caret when it arrives.
+      await t.until(() => document.querySelector(".cm-content"), 4000);
+      await t.wait(200);
+      const at = box.value.indexOf("lugubrious");
+      box.focus();
+      box.setSelectionRange(at, at + 10);
+      box.dispatchEvent(new Event("select", { bubbles: true }));
+      await t.pressBook();
+      const editor = await save();
+      document.getElementById("editNotesBtn").click();
+
+      const [imports, view] = await Promise.all([import("/src/import/pdf.js" + V), import("/src/documents/pdf-view.js" + V)]);
+      await imports.importPdfFile(new File([new Uint8Array(pdf)], "Heat.pdf", { type: "application/pdf" }), null);
+      const entry = await t.until(() => t.lib.readLocalDeckIndex().find((e) => e.title === "Heat"));
+      await t.lib.loadDeckFromLibrary(entry.id);
+      (await import("/src/ui/deck-header.js" + V)).closeMyDecksPanel();
+      setViewMode("document");
+      await view.openDocumentView({ force: true });
+      await view.whenDocumentPageReady(1);
+      view.scrollToDocumentPage(3, 0, { smooth: false });
+      await view.whenDocumentPageReady(3);
+      const layer = await t.until(() => { const l = document.querySelector('.pdf-page[data-page-number="3"] .pdf-text-layer'); return l && /eral/.test(l.textContent) && l; }, 8000);
+      t.select(layer, "ephem-", "eral");
+      await t.pressBook();
+      const paper = await save();
+      await t.openBoard();
+      t.tab("words");
+      const sources = Object.fromEntries(t.words().map((w) => [w.word, w.source]));
+      // ↪ from each, starting somewhere else every time.
+      const { state } = await import("/src/core/state.js" + V);
+      view.scrollToDocumentPage(1, 0, { smooth: false });
+      const follow = async (word) => {
+        await t.openBoard();
+        t.tab("words");
+        document.querySelector('[data-qn-jump="' + t.words().find((w) => w.word === word).id + '"]').click();
+        await t.until(() => document.getElementById("quickNotesBoard").hidden);
+        await t.wait(900);
+        return { file: state.deckTitle, part: state.viewMode };
+      };
+      const toCard = { ...(await follow("mutable")), card: state.cards[state.current]?.id };
+      const toNotes = await follow("lugubrious");
+      const toPdf = await follow("ephemeral");
+      const onScreen = await t.until(() => {
+        const page = document.querySelector('.pdf-page[data-page-number="3"]')?.getBoundingClientRect();
+        const box = document.getElementById("documentView").getBoundingClientRect();
+        return page && page.top < box.bottom - 80 && page.bottom > box.top + 80;
+      }, 5000);
+      return { card, editor, paper, sources, toCard, toNotes, toPdf: { ...toPdf, onScreen: Boolean(onScreen) } };
+    },
+    expect: (o) => [
+      [o.card?.word === "mutable" && o.card.sentence === "What is a mutable protein?", "from a card", o.card],
+      [o.editor?.word === "lugubrious" && o.editor.sentence === "A lugubrious tone ran through the early papers.", "from the Markdown editor, without its Markdown", o.editor],
+      [o.paper?.word === "ephemeral" && o.paper.mark === "ephemeral" && o.paper.sentence === "It showed an ephemeral response to heat, which then abated.", "from a PDF, with the word and its sentence put back together", o.paper],
+      [o.sources?.mutable === "Biology" && o.sources.lugubrious === "Biology" && o.sources.ephemeral === "Heat", "each says which file it came from", o.sources],
+      [o.toCard?.file === "Biology" && o.toCard.part === "cards" && o.toCard.card === "card-1767950000000-src", "↪ goes to the card", o.toCard],
+      [o.toNotes?.file === "Biology" && o.toNotes.part === "notes", "...to the Notes", o.toNotes],
+      [o.toPdf?.file === "Heat" && o.toPdf.part === "document" && o.toPdf.onScreen, "...and to the page of the PDF", o.toPdf]
+    ]
+  },
+  {
+    name: "practise: mastered words stop being asked, and every device knows",
+    seed: () => quickNotesCloud({ words: ["ephemeral", "lugubrious", "serendipity"] }),
+    run: async () => {
+      const t = window.__t;
+      await t.signIn();
+      await t.sync();
+      await t.openBoard();
+      t.tab("words");
+      const before = t.words().map((w) => w.state);
+      document.querySelector("[data-qw-practise]").click();
+      const sheet = () => document.getElementById("qwPractise");
+      const key = (k) => sheet().dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      const hidden = !sheet().querySelector(".qw-answer");
+      const count = sheet().querySelector(".qw-count").textContent;
+      key("2"); // nothing to answer yet
+      const early = sheet().querySelector(".qw-count").textContent;
+      key(" ");
+      const shown = sheet().querySelector(".qw-answer")?.textContent || "";
+      const first = sheet().querySelector(".qw-big").textContent;
+      key("2");
+      key(" ");
+      key("1");
+      sheet().querySelector(".qw-answer-btn").click();
+      sheet().querySelector('[data-qw-answer="learning"]').click();
+      const end = sheet().innerText;
+      document.querySelector("#qwPractise [data-qw-again]").click();
+      const second = sheet().querySelector(".qw-count").textContent;
+      document.querySelector("#qwPractise [data-qw-close]").click();
+      const states = Object.fromEntries(t.words().map((w) => [w.word, w.state]));
+      document.querySelector('[data-qw-filter="mastered"]').click();
+      const filtered = t.words().map((w) => w.word);
+      await t.wait(200);
+      await t.sync();
+      await t.useDevice("B");
+      await t.sync();
+      const onB = (await t.local()).filter((c) => c.status === "known").map((c) => c.question);
+      return { before, hidden, count, early, shown, first, end, second, states, filtered, onB, open: Boolean(document.getElementById("qwPractise")) };
+    },
+    expect: (o) => [
+      [o.before?.every((s) => s === "Learning"), "words start as Learning", o.before],
+      [o.hidden && o.count === "1 of 3" && o.early === "1 of 3", "the meaning is hidden until asked for, and no answer counts before it", o],
+      [/meaning of/.test(o.shown || ""), "Space shows it", o.shown],
+      [/1 mastered, 2 still learning/.test(o.end || ""), "the round ends with a count", o.end],
+      [o.second === "1 of 2", "practised again, the mastered word is not asked", o.second],
+      [o.states?.[o.first] === "Mastered" && Object.values(o.states).filter((s) => s === "Mastered").length === 1, "the list says which is mastered", o.states],
+      [JSON.stringify(o.filtered) === JSON.stringify([o.first]), "and the Mastered filter shows just that one", o.filtered],
+      [JSON.stringify(o.onB) === JSON.stringify([o.first]), "the other device has it as mastered", o.onB]
+    ]
+  },
+  {
+    name: "words-board: search, look up from the board, delete and Undo, Back",
+    seed: () => quickNotesCloud({ words: ["ephemeral", "lugubrious"] }),
+    run: async () => {
+      const t = window.__t;
+      await t.signIn();
+      await t.sync();
+      await t.openBoard();
+      t.tab("words");
+      const search = document.getElementById("qnSearch");
+      const type = (v) => { search.value = v; search.dispatchEvent(new Event("input", { bubbles: true })); };
+      type("lugu");
+      const found = t.words().map((w) => w.word);
+      type("serendipity");
+      search.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      await t.until(() => document.querySelector("#dictPop [data-dict-save]"));
+      t.press("#dictPop [data-dict-save]");
+      await t.until(() => document.querySelector("#dictPop .is-saved"));
+      // Escape takes the dictionary away and leaves the board.
+      document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+      await t.wait(60);
+      const layers = [document.getElementById("dictPop").hidden, document.getElementById("quickNotesBoard").hidden];
+      type("");
+      const added = t.words().map((w) => w.word);
+      document.querySelector('.qw-row [data-qn-delete]').click();
+      await t.until(() => t.words().length === 2);
+      await t.sync();
+      const cloudAfter = t.cloudCards().filter((c) => c.category === "qn:words").length;
+      t.toastAction("Undo");
+      await t.until(() => t.words().length === 3);
+      const undone = t.words().map((w) => w.word);
+      document.querySelector('[data-qn-jump]').click();
+      const { state } = await import("/src/core/state.js?v=__BUILD__");
+      await t.until(() => state.deckTitle === "Biology" && document.getElementById("quickNotesBoard").hidden, 6000);
+      const went = state.deckTitle;
+      document.getElementById("appBackBtn").click();
+      await t.until(() => !document.getElementById("quickNotesBoard").hidden && t.words().length, 6000);
+      return { found, layers, added, cloudAfter, undone, went, back: t.words().length, picker: (await (await import("/src/notes/note-links.js?v=__BUILD__")).loadQuickNotePinIndex()).map((p) => p.title) };
+    },
+    expect: (o) => [
+      [JSON.stringify(o.found) === '["lugubrious"]', "the search box searches the words", o.found],
+      [o.added?.[0] === "serendipity" && o.added?.length === 3, "one that is not there can be looked up and saved from the box", o.added],
+      [JSON.stringify(o.layers) === "[true,false]", "Escape closes the dictionary and not the board", o.layers],
+      [o.cloudAfter === 2 && o.undone?.length === 3 && o.undone?.[0] === "serendipity", "a deleted word leaves the cloud, and Undo brings it back in its place", o],
+      [o.went === "Biology" && o.back === 3, "its source opens, and Back returns to Words", o],
+      [o.picker?.length === 3, "the [[ link picker offers the notes, not the words", o.picker]
+    ]
   }
 ];
 
@@ -705,6 +1013,31 @@ function serve() {
 const VENDORED = ["recall-clipper/vendor/marked.min.js", "recall-clipper/vendor/purify.min.js"]
   .map((f) => path.join(ROOT, f)).filter(existsSync).map((f) => readFileSync(f, "utf8"));
 
+// Pages of lines, as a PDF: enough of one for a text layer.
+function pdfOf(pages) {
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pages.map((_, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>"
+  ];
+  pages.forEach((lines, i) => {
+    const text = `BT /F1 18 Tf 60 700 Td 26 TL ${lines.map((line) => `(${line}) Tj T*`).join(" ")} ET`;
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents ${5 + i * 2} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`,
+      `<< /Length ${text.length} >>\nstream\n${text}\nendstream`);
+  });
+  let out = "%PDF-1.4\n";
+  const at = objects.map((body, i) => { const here = out.length; out += `${i + 1} 0 obj\n${body}\nendobj\n`; return here; });
+  const xref = out.length;
+  out += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map((n) => `${String(n).padStart(10, "0")} 00000 n \n`).join("")}`;
+  return [...Buffer.from(`${out}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`, "latin1")];
+}
+
+// pdf.js comes from a CDN in the app; here it is read from disk.
+function pdfjsInPage() {
+  const { main, worker } = pdfjsSources();
+  return `${main}\n;window.pdfjsLib.GlobalWorkerOptions.workerSrc = URL.createObjectURL(new Blob([${JSON.stringify(worker)}], { type: "text/javascript" }));`;
+}
+
 const server = await serve();
 let checks = 0;
 let failures = 0;
@@ -724,10 +1057,11 @@ async function runCase(kase) {
     const page = await browser.newPage();
     page.on("pageerror", (e) => errors.push(e.message));
     for (const src of VENDORED) await page.evaluateOnNewDocument(src);
+    if (kase.pdf) await page.evaluateOnNewDocument(pdfjsInPage());
     await page.goto(`${server.base}/index.html`, { waitUntil: "domcontentloaded" });
     await page.waitForFunction(() => document.readyState === "complete");
     await page.evaluate(DRIVER, FAKE_CLOUD, kase.seed());
-    const seen = await page.evaluate(kase.run);
+    const seen = await page.evaluate(kase.run, kase.pdf ? pdfOf(kase.pdf) : null);
     for (const [ok, what, detail] of kase.expect(seen || {})) say(ok, what, detail);
   } catch (error) {
     say(false, "the case ran to the end", String(error.message).slice(0, 400));

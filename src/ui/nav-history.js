@@ -73,6 +73,8 @@ export function currentNavLocation(hint = {}) {
         cardId: hint.cardId || null,
         filters: [...qnBoard.filters],
         query: qnBoard.query,
+        tab: qnBoard.tab,
+        wordFilter: qnBoard.wordFilter,
         scrollTop: el.qnBody ? el.qnBody.scrollTop : 0
       }
     };

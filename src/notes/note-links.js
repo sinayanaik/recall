@@ -20,6 +20,7 @@ import { currentDeckKey } from "./scroll-anchor.js?v=__BUILD__";
 import { ensureNotesHeadingIds, flashNotesHeading, scrollNotesHeadingIntoView } from "./toc.js?v=__BUILD__";
 import { openQuickNotesBoard, setQnReturnState } from "../quick-notes/board.js?v=__BUILD__";
 import { getQuickNotesDeckId } from "../quick-notes/categories.js?v=__BUILD__";
+import { isWordCard } from "../quick-notes/words.js?v=__BUILD__";
 import { NOTE_LINK_PATTERN, noteLinkAliasesFor, noteLinkEntryMatchesId, noteLinkMarkupFor } from "../render/note-links.js?v=__BUILD__";
 import { scheduleDeckAutosave, writeDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 import { pushLibraryDeckToCloud } from "../sync/reconcile.js?v=__BUILD__";
@@ -125,12 +126,13 @@ export async function loadQuickNotePinIndex() {
   try {
     const { data, error } = await supabaseClient
       .from("cards")
-      .select("id, question")
+      .select("id, question, category")
       .eq("deck_id", deckId)
       .order("position");
     if (error) throw error;
     return (data || [])
-      .filter((card) => String(card.question || "").trim())
+      // The words on the board's other tab are not notes to link to.
+      .filter((card) => String(card.question || "").trim() && !isWordCard(card))
       .map((card) => {
         const text = notesAnchorPlainText(card.question).replace(/\s+/g, " ").trim();
         return {

@@ -65,6 +65,10 @@ const SECTIONS = [
 // Anything appearing in styles/ that is neither a slice nor listed here is
 // still a failure.
 const POST_SPLIT = {
+  "b9-words.css":
+    "The dictionary and Words: the card a word opens (src/dictionary/popup.js), " +
+    "the board's Notes | Words tabs, the list of words, and Practise " +
+    "(src/quick-notes/words-tab.js, practise.js).",
   "b8-web-search.css":
     "The Search prefix box in the ☰ menu (src/ui/web-search.js): as wide as its " +
     "label leaves it, where the Auto-sync picker beside it is as wide as its " +

@@ -7,6 +7,7 @@
 // lives on the parent.
 
 import { el } from "../core/dom.js?v=__BUILD__";
+import { isLookupText } from "../dictionary/lookup-text.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { HIGHLIGHT_MIRROR_MAX_CHARS } from "../editor/highlight-mirror.js?v=__BUILD__";
 // block-cache.js reaches back here through notes/toc.js -> notes/anchors.js, so
@@ -1781,6 +1782,16 @@ export function setSelectionBarExpanded(expanded) {
   replaceTouchSelectionBar();
 }
 
+// 📖 — only for a selection a dictionary could answer: a word, or a phrase of up
+// to three. On a phone it takes Highlight + note's place on the first row, which
+// has no room for a seventh (.has-lookup, styles/70-selection-compact.css); a
+// word you do not know is looked up far more often than it is annotated.
+function offerLookup(text) {
+  const offer = isLookupText(text);
+  if (el.lookupSelectionBtn) el.lookupSelectionBtn.hidden = !offer;
+  el.selectionFloat?.classList.toggle("has-lookup", offer);
+}
+
 export function positionNotesSelectionButton() {
   // `button` is the floater CONTAINER (positioning + show/hide operate on it);
   // `cardBtn` is the "make card" button that carries the captured selection.
@@ -1900,6 +1911,7 @@ export function positionNotesSelectionButton() {
     if (el.makeClozeFromSelectionBtn) el.makeClozeFromSelectionBtn.hidden = true;
     // A PDF's words go to the Canvas; words already on the Canvas do not.
     if (el.canvasFromSelectionBtn) el.canvasFromSelectionBtn.hidden = activeDocSlot() === DOC_SLOT_NOTEBOOK;
+    offerLookup(documentText);
     button.hidden = false;
     if (mobile) return placeTouchSelectionBar(button, rangeRectsOf(documentRange), el.documentView);
     return placeSelectionPillNearRange(button, documentRange);
@@ -1965,6 +1977,7 @@ export function positionNotesSelectionButton() {
     if (el.makeClozeFromSelectionBtn && editingTarget.name === NOTE_EDITOR_TARGET) {
       el.makeClozeFromSelectionBtn.hidden = true;
     }
+    offerLookup(text);
     button.hidden = false;
     // A Block being typed in on a page (src/documents/pdf-block-inline.js) is
     // a textarea a line or two tall. Kept inside it, as a Notes pane's bar is,
@@ -2092,6 +2105,7 @@ export function positionNotesSelectionButton() {
   if (el.makeClozeFromSelectionBtn && renderedTarget.name === NOTE_EDITOR_TARGET) {
     el.makeClozeFromSelectionBtn.hidden = true;
   }
+  offerLookup(quickText);
   button.hidden = false;
   if (mobile) return placeTouchSelectionBar(button, rangeRectsOf(range), renderedTarget.view);
   placeSelectionPillNearRange(button, range);

@@ -397,6 +397,19 @@ same bytes, and Restore and Import take either.
 | **Recently deleted** | Every file deleted on this device, kept 30 days to **Restore** or **Delete forever**; the toast after a delete offers **Undo**. This device's only: not synced, not in a backup. A restored file is a **new** file (new id, new card ids) in its old folder; links that named the old one still find it | IndexedDB `recall-trash` (one row per deleted file: the whole snapshot, plus its title, folder and `deletedAt`) | `src/library/trash.js` (`trashAndDelete`, `restoreFromTrash`), `src/library/trash-dialog.js` |
 | **Delete folder…** | Asks which: keep the files (they move up a level) or delete them too (to Recently deleted). A ticked folder on the bar's Delete deletes its files, with the count in the confirm | — | `deleteFolder` in `src/library/folder-tree.js`; `chooseAction` in `src/ui/pickers.js` |
 
+## Quick Notes: Notes and Words
+
+The Quick Notes board has two tabs. Both are cards in one file of the library,
+`quick-notes-<user>`, which is never shown in My Files as a file of its own.
+
+| Say | Meaning | Data | Code |
+|---|---|---|---|
+| **Note** (on this board), to **pin** | A passage kept with 📌. Say "a pinned note" where it could be taken for a file's Notes | a row in `cards`, `question` = the passage; its category in `category`; where it came from in the file's `meta.noteAnchors` | `saveQuickNote` in `src/quick-notes/board.js` |
+| **Word** / **Words** | A word kept from the dictionary with **Save word**: what it means, and the sentence it was met in. Say "word", not "vocabulary" or "entry" | a row in `cards` with `category` = `qn:words` and `question` = the word; part of speech, IPA, meaning and sentence are Markdown in `answer` (`wordAnswer` / `readWordAnswer`) | `saveWord` in `src/quick-notes/board.js`; `src/quick-notes/words.js`, `words-tab.js` |
+| **Learning** / **Mastered** | The two states of a word. Not "Review" and "Known", which are a card's | `status`: `known` is Mastered; anything else is Learning | `isMastered` in `src/quick-notes/words.js` |
+| **Practise** | A round of up to 20 words still being learnt, answered **Still learning** or **Mastered**. Not "study", which is for Cards | — | `src/quick-notes/practise.js` |
+| **Look up**, the **dictionary** | The open book on the selection bar (for one to three words), and what it opens. The button that searches Google is **Search the web** | `dictionary/wn31/` in the app; kept on the device in the cache `recall-dictionary-wn31-1` | `src/dictionary/` |
+
 ## Searching the web
 
 | Say | Meaning | Data | Code |

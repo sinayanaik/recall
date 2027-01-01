@@ -3,7 +3,7 @@
 // Its own screen rather than the card deck, because quick notes are read by
 // scanning rather than one at a time.
 
-import { closeAllCardsPanel } from "../cards/all-cards-edit.js?v=__BUILD__";
+import { closeAllCardsPanel, goToCard } from "../cards/all-cards-edit.js?v=__BUILD__";
 import { isSignedIn, supabaseClient } from "../cloud/supabase-client.js?v=__BUILD__";
 import { fetchCardsForDecks } from "../cloud/deck-list.js?v=__BUILD__";
 import { CLOUD_TIMEOUT_MS, abortable, withTimeout } from "../cloud/net.js?v=__BUILD__";
@@ -12,11 +12,19 @@ import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { appendCardToLocalLibraryDeck, readLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
-import { openAnchorSource } from "../notes/anchors.js?v=__BUILD__";
+import { openAnchorSource, scheduleNoteJump } from "../notes/anchors.js?v=__BUILD__";
 import { flushPendingQuickNoteAnchors, noteAnchorsFromMeta, queuePendingQuickNoteAnchors, resolveMissingQuickNoteSources, saveQuickNoteAnchors, setQnDeckNotesCache, setQuickNoteCardCategory, trimNoteAnchor } from "./anchors.js?v=__BUILD__";
 import { applyQuickNoteCategoryOps, cachedUserId, categoryDeleteOp, categoryUpsertOp, ensureLocalQuickNotesSnapshot, flushPendingQuickNoteCategories, generateCategoryId, getQuickNotesDeckId, normalizeCategoryColor, normalizeQuickNoteCategories, quickNoteCategoriesFromMeta, readCachedQuickNoteCategories, readLocalSnapshotByDeckId, writeCachedQuickNoteCategories } from "./categories.js?v=__BUILD__";
 import { QUICK_NOTES_DECK_TITLE, QUICK_NOTE_CATEGORIES_CACHE_KEY, QUICK_NOTE_COLOR_PALETTE, QUICK_NOTE_DEFAULT_COLOR, quickNotesDeletedIn } from "./palette.js?v=__BUILD__";
+import { closePractise } from "./practise.js?v=__BUILD__";
+import { activePdfId, deckPdfById } from "../documents/pdf-multi.js?v=__BUILD__";
+import { switchToPdf } from "../documents/pdf-view.js?v=__BUILD__";
+import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
+import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 import { deleteQuickNotes, putBackQuickNotes } from "./store.js?v=__BUILD__";
+import { WORD_CATEGORY, findSavedWord, isWordCard, wordAnswer } from "./words.js?v=__BUILD__";
+import { renderWordsBody, renderWordsFilters, wordsSummary } from "./words-tab.js?v=__BUILD__";
+import { closeDictionary } from "../dictionary/popup.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../render/preprocess.js?v=__BUILD__";
 import { numberHeadingsInHtml } from "../notes/heading-numbers.js?v=__BUILD__";
 import { mergeCloudCardsIntoSnapshot } from "../sync/cards.js?v=__BUILD__";
@@ -36,6 +44,11 @@ export const qnBoard = {
   // read side by side.
   filters: new Set(),
   query: "",       // free-text search across note bodies
+  // Which of the two lists is up, "notes" or "words" (./words-tab.js), and which
+  // words: "all", "learning" or "mastered". Words are quick notes, so both lists
+  // are `cards`, told apart by isWordCard.
+  tab: "notes",
+  wordFilter: "all",
   loading: false,
   // Why the list may not be all of it: "" (it is), "unreachable", "offline" or
   // "signedout". See QN_PROBLEMS.
@@ -72,10 +85,15 @@ export function quickNoteMatchesFilters(card) {
 
 // The search box narrows the board before the category filter and the chip
 // counts are applied, so the counts always describe what you can actually see.
+function pinnedNotes() {
+  return qnBoard.cards.filter((c) => !isWordCard(c));
+}
+
 export function quickNotesMatchingQuery() {
   const q = qnBoard.query.trim().toLowerCase();
-  if (!q) return qnBoard.cards;
-  return qnBoard.cards.filter((c) =>
+  const notes = pinnedNotes();
+  if (!q) return notes;
+  return notes.filter((c) =>
     String(c.question || "").toLowerCase().includes(q) ||
     String(c.answer || "").toLowerCase().includes(q)
   );
@@ -239,6 +257,10 @@ export function forgetQuickNotesBoard() {
   qnBoard.filters.clear();
   qnBoard.query = "";
   qnBoard.problem = "";
+  qnBoard.tab = "notes";
+  qnBoard.wordFilter = "all";
+  closePractise();
+  closeDictionary();
   state.quickNoteCategories = [];
   setQnDeckNotesCache(null);
   setQnReturnState(null);
@@ -311,10 +333,14 @@ export function renderQnCard(card) {
 }
 
 export function updateQnSummary(matching = quickNotesMatchingQuery()) {
-  const total = qnBoard.cards.length;
+  const total = pinnedNotes().length;
   const cats = state.quickNoteCategories.length;
-  if (qnBoard.problem && total) {
+  if (qnBoard.problem && qnBoard.cards.length) {
     el.qnSummary.textContent = QN_PROBLEMS[qnBoard.problem].line;
+    return;
+  }
+  if (qnBoard.tab === "words") {
+    el.qnSummary.textContent = wordsSummary();
     return;
   }
   if (!total) {
@@ -325,7 +351,7 @@ export function updateQnSummary(matching = quickNotesMatchingQuery()) {
     el.qnSummary.textContent = `${matching.length} of ${total} note${total === 1 ? "" : "s"} match your search.`;
     return;
   }
-  const uncategorized = quickNoteCounts(qnBoard.cards).none;
+  const uncategorized = quickNoteCounts(pinnedNotes()).none;
   const tail = uncategorized ? ` · ${uncategorized} to sort` : "";
   el.qnSummary.textContent = `${total} note${total === 1 ? "" : "s"} across ${cats} categor${cats === 1 ? "y" : "ies"}${tail}.`;
 }
@@ -373,9 +399,41 @@ export function observeQuickNotesGrid() {
   for (const card of grid.children) qnCardResizeObserver.observe(card);
 }
 
+// The tab that is lit, how many are on each, and what the search box searches.
+function paintQnTabs() {
+  const words = qnBoard.cards.filter(isWordCard).length;
+  const counts = { notes: qnBoard.cards.length - words, words };
+  el.qnTabs?.querySelectorAll("[data-qn-tab]").forEach((tab) => {
+    const on = tab.dataset.qnTab === qnBoard.tab;
+    tab.classList.toggle("is-active", on);
+    tab.setAttribute("aria-selected", String(on));
+    tab.tabIndex = on ? 0 : -1;
+    tab.querySelector(".qn-chip-count").textContent = qnBoard.loading ? "…" : counts[tab.dataset.qnTab];
+  });
+  const onWords = qnBoard.tab === "words";
+  el.qnSearch.placeholder = onWords ? "Search or look up…" : "Search notes…";
+  el.qnSearch.setAttribute("aria-label", onWords ? "Search your words, or look one up" : "Search quick notes");
+  // Words have no categories: they are learnt, not filed.
+  el.qnManageBtn.hidden = onWords;
+}
+
+// Notes ⇄ Words. The search goes with the list it was typed for.
+export function setQuickNotesTab(tab) {
+  if (qnBoard.tab === tab) return;
+  closeQnCatMenu();
+  qnBoard.tab = tab;
+  qnBoard.query = "";
+  if (el.qnSearch) el.qnSearch.value = "";
+  renderQuickNotesBoard();
+  el.qnBody.scrollTop = 0;
+}
+
 export function renderQuickNotesBoard() {
+  const onWords = qnBoard.tab === "words";
   const matching = quickNotesMatchingQuery();
-  renderQuickNotesFilters(matching);
+  paintQnTabs();
+  if (onWords) renderWordsFilters();
+  else renderQuickNotesFilters(matching);
   updateQnSummary(matching);
 
   if (qnBoard.loading) {
@@ -387,7 +445,11 @@ export function renderQuickNotesBoard() {
     el.qnBody.innerHTML = `<div class="qn-empty"><p class="qn-empty-title">${escapeHtml(title)}</p><p>${escapeHtml(body)}</p></div>`;
     return;
   }
-  if (!qnBoard.cards.length) {
+  if (onWords) {
+    renderWordsBody();
+    return;
+  }
+  if (!pinnedNotes().length) {
     el.qnBody.innerHTML = `<div class="qn-empty"><p class="qn-empty-title">No quick notes yet</p><p>Select text anywhere in a file's notes and tap &#128204; to pin it here for a quick skim later.</p></div>`;
     return;
   }
@@ -430,16 +492,32 @@ export function restoreQnReturnState() {
   // cardId is only set when the board was left by opening a note from it — a
   // board recorded any other way has no card to point at.
   if (!cardId) return;
-  const card = el.qnBody.querySelector(`.qn-card[data-qn-card="${CSS.escape(cardId)}"]`);
+  showBoardCard(cardId);
+}
+
+// Brings one note or word into view and lights it for a moment.
+function showBoardCard(cardId) {
+  const card = el.qnBody.querySelector(`[data-qn-card="${CSS.escape(cardId)}"]`);
   if (!card) return;
   card.scrollIntoView({ block: "nearest" });
   card.classList.add("is-returned");
   setTimeout(() => card.classList.remove("is-returned"), 1600);
 }
 
-export async function openQuickNotesBoard({ restore = false } = {}) {
+// `tab` opens it on Words; `showCard` finds one note or word on it, which is
+// where "In your Words" on the dictionary card goes.
+export async function openQuickNotesBoard({ restore = false, tab = "notes", showCard = "" } = {}) {
   if (!getQuickNotesDeckId()) {
     setStatus("Sign in to use quick notes.", "error");
+    return;
+  }
+  // Already here: only the tab and the place change.
+  if (!restore && showCard && !el.quickNotesBoard.hidden) {
+    qnBoard.query = el.qnSearch.value = "";
+    qnBoard.wordFilter = "all";
+    qnBoard.tab = tab;
+    renderQuickNotesBoard();
+    showBoardCard(showCard);
     return;
   }
   closeAllCardsPanel();
@@ -453,11 +531,15 @@ export async function openQuickNotesBoard({ restore = false } = {}) {
     // Coming back from a source jump — keep the view the user left behind.
     qnBoard.query = qnReturnState.query;
     qnBoard.filters = new Set(qnReturnState.filters);
+    qnBoard.tab = qnReturnState.tab || "notes";
+    qnBoard.wordFilter = qnReturnState.wordFilter || "all";
   } else {
     // A fresh open starts clean — a stale search or chip selection from last
     // time would look like missing notes.
     qnBoard.query = "";
     qnBoard.filters.clear();
+    qnBoard.tab = tab;
+    qnBoard.wordFilter = "all";
     setQnReturnState(null);
   }
   if (el.qnSearch) el.qnSearch.value = qnBoard.query;
@@ -471,6 +553,7 @@ export async function openQuickNotesBoard({ restore = false } = {}) {
     qnBoard.loading = false;
     renderQuickNotesBoard();
     if (returning) restoreQnReturnState();
+    else if (showCard) showBoardCard(showCard);
   }
   // Deliberately not awaited: the board is already usable, and recovering the
   // missing source links repaints them a moment later.
@@ -503,7 +586,25 @@ export async function jumpToQuickNoteSource(cardId) {
   // part of this same navigation — they must not record on top of it.
   recordNavHistory({ cardId });
   closeQuickNotesBoard();
-  await openAnchorSource(anchor, suppressNavRecording);
+  await openAnchorSource(anchor, suppressNavRecording, landOnSource);
+}
+
+// The file is open: now the card, the right one of its PDFs, or the passage.
+async function landOnSource(anchor) {
+  if (anchor.cardId) {
+    setViewMode("cards");
+    // A card deleted since leaves the file's Cards open, which is as near as it gets.
+    if (state.masterCards.some((card) => String(card.id) === anchor.cardId)) goToCard(anchor.cardId);
+    return;
+  }
+  if (anchor.pdfId && deckPdfById(state.meta, anchor.pdfId) && activePdfId(state.meta) !== anchor.pdfId) {
+    if (state.viewMode === "document") await switchToPdf(anchor.pdfId);
+    else {
+      state.meta = { ...state.meta, pdfActiveId: anchor.pdfId };
+      scheduleDeckAutosave();
+    }
+  }
+  scheduleNoteJump(anchor);
 }
 
 // Delete one note. Undo puts it back exactly as it was — same place, category
@@ -513,7 +614,7 @@ export async function deleteQuickNote(cardId) {
   if (!card) return;
   const removed = await deleteQuickNotes([card.id], [card]);
   if (!removed.length) {
-    showToast("Couldn't delete that note — nothing was changed", "error");
+    showToast(`Couldn't delete that ${isWordCard(card) ? "word" : "note"} — nothing was changed`, "error");
     return;
   }
   qnBoard.cards = qnBoard.cards.filter((c) => String(c.id) !== String(card.id));
@@ -783,21 +884,55 @@ export async function saveQuickNote(rawText, button, sourceAnchor = null) {
     setStatus("Select some text first to save a quick note.", "error");
     return;
   }
+  if (!(await keepQuickNote({ question: text }, sourceAnchor, "quick note"))) return;
+  setStatus("Saved to quick_notes.");
+  showToast(navigator.onLine ? "Saved to quick_notes" : "Saved to quick_notes — syncs when you're back online");
+  if (button) {
+    button.classList.add("quick-note-saved");
+    setTimeout(() => button.classList.remove("quick-note-saved"), 1200);
+  }
+}
+
+// The dictionary's Save word. A word is kept once, under its dictionary form:
+// saved again it is the one already there. Resolves with its card, or null.
+export async function saveWord({ word, pos, ipa, meaning, sentence, anchor }) {
+  const already = await savedWordHere(word);
+  if (already) return already;
+  const fields = { question: String(word || "").trim(), answer: wordAnswer({ pos, ipa, meaning, sentence }), category: WORD_CATEGORY };
+  const card = fields.question ? await keepQuickNote(fields, anchor, "word") : null;
+  if (!card) return null;
+  setStatus(`Saved “${card.question}” to your Words.`);
+  showToast(navigator.onLine ? `“${card.question}” is in your Words` : `“${card.question}” is in your Words — syncs when you're back online`);
+  if (!el.quickNotesBoard.hidden) repaintQuickNotesBoard();
+  return card;
+}
+
+// A saved word, whether or not the board has been opened since the app started.
+export async function savedWordHere(word) {
+  const onBoard = findSavedWord(qnBoard.cards, word);
+  if (onBoard) return onBoard;
+  const local = await readLocalSnapshotByDeckId(getQuickNotesDeckId());
+  return findSavedWord(local?.snapshot?.cards, word);
+}
+
+// Writes one new card to the quick notes file, whatever kind it is, and says so
+// if it could not. Resolves with the card as the board holds it, or null.
+async function keepQuickNote({ question, answer = "", category = null }, sourceAnchor, what) {
 
   // cachedUserId reads the marker ensureLocalLibraryOwner wrote at sign-in, so
   // this stays synchronous and works offline — getCurrentUser() was a network
   // round trip that made pinning impossible with no connection.
   if (!cachedUserId()) {
-    setStatus("Sign in to save quick notes.", "error");
-    showToast("Sign in to save quick notes", "error");
-    return;
+    setStatus(`Sign in to save ${what}s.`, "error");
+    showToast(`Sign in to save ${what}s`, "error");
+    return null;
   }
 
   const local = await ensureLocalQuickNotesSnapshot();
   if (!local) {
-    setStatus("Could not save quick note — try signing in again.", "error");
-    showToast("Couldn't save quick note", "error");
-    return;
+    setStatus(`Could not save that ${what} — try signing in again.`, "error");
+    showToast(`Couldn't save that ${what}`, "error");
+    return null;
   }
 
   const now = new Date().toISOString();
@@ -807,7 +942,7 @@ export async function saveQuickNote(rawText, button, sourceAnchor = null) {
   // the cards table has no column for it, so the queue is the only way it
   // reaches another device.
   const anchor = trimNoteAnchor(sourceAnchor);
-  const quickCard = { id: cardId, question: text, answer: "", status: null, category: null };
+  const quickCard = { id: cardId, question, answer, status: null, category };
   if (anchor) quickCard.noteAnchor = anchor;
 
   // The only write that makes this pin real. It can now genuinely fail (an
@@ -819,21 +954,14 @@ export async function saveQuickNote(rawText, button, sourceAnchor = null) {
     await appendCardToLocalLibraryDeck(local.snapshot.deckId, quickCard, now);
   } catch (error) {
     console.error("Could not save quick note", error);
-    setStatus("Couldn't save that quick note — reload the app and try again.", "error");
-    showToast("Couldn't save quick note — nothing was written", "error");
-    return;
+    setStatus(`Couldn't save that ${what} — reload the app and try again.`, "error");
+    showToast(`Couldn't save that ${what} — nothing was written`, "error");
+    return null;
   }
   if (anchor) queuePendingQuickNoteAnchors({ [cardId]: anchor });
 
   // Mirror into the open board so a pin shows up without a reload.
-  if (Array.isArray(qnBoard.cards)) {
-    qnBoard.cards.unshift(boardCard({ ...quickCard, updatedAt: now }, anchor));
-  }
-
-  setStatus("Saved to quick_notes.");
-  showToast(navigator.onLine ? "Saved to quick_notes" : "Saved to quick_notes — syncs when you're back online");
-  if (button) {
-    button.classList.add("quick-note-saved");
-    setTimeout(() => button.classList.remove("quick-note-saved"), 1200);
-  }
+  const kept = boardCard({ ...quickCard, updatedAt: now }, anchor);
+  if (Array.isArray(qnBoard.cards)) qnBoard.cards.unshift(kept);
+  return kept;
 }

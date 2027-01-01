@@ -204,6 +204,7 @@
     <link rel="stylesheet" href="styles/b6-heading-ink.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b7-my-files.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b8-web-search.css?v=__BUILD__">
+    <link rel="stylesheet" href="styles/b9-words.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/c0-phone-fit.css?v=__BUILD__">
 
     <!-- ── Module preloads ────────────────────────────────────────────────
@@ -275,6 +276,11 @@
     <link rel="modulepreload" href="src/core/pdfjs-patches.js?v=__BUILD__">
     <link rel="modulepreload" href="src/core/state.js?v=__BUILD__">
     <link rel="modulepreload" href="src/core/text.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/context.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/download.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/lookup-text.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/lookup.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/popup.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-export.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-highlights.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-ink.js?v=__BUILD__">
@@ -524,6 +530,9 @@
     <link rel="modulepreload" href="src/quick-notes/categories.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/palette.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/store.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/practise.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/words.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/words-tab.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/block-cache.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callout-types.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callouts.js?v=__BUILD__">
@@ -843,7 +852,7 @@
                not the 🗃 (card file box) Storage & Data carries — a different
                drawing in a different section. -->
           <button class="tool-button" id="allCardsBtn" type="button">&#128450; Browse All Cards</button>
-          <button class="tool-button" id="quickNotesBoardBtn" type="button" title="Skim every pinned note across all files, sorted by subject">&#128209; Quick Notes</button>
+          <button class="tool-button" id="quickNotesBoardBtn" type="button" title="Every note you pinned and every word you saved, across all files">&#128209; Quick Notes</button>
           <!-- No "✎ Handwritten Notes" row here any more, and the feature did
                not go with it. It opened a full-page overlay for the deck you
                happened to have open — which is a surface scoped to one deck, in
@@ -910,6 +919,9 @@
             <label class="autosync-label" for="webSearchPrefix">&#8981; Search prefix</label>
             <input class="autosync-select search-prefix-input" id="webSearchPrefix" type="search" maxlength="120" placeholder="None" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
           </div>
+          <!-- The dictionary works without this: each part of it is kept the first
+               time it is used. This fetches the rest. See src/dictionary/download.js. -->
+          <button class="tool-button" id="dictionaryBtn" type="button" title="Keep the whole dictionary on this device, so any word can be looked up with no connection">&#128214; Download the dictionary</button>
           <button class="tool-button" id="styleBtn" type="button" title="Theme, and the sizes that are true of the whole app. Each part of the app has its own ◐ for its own style." aria-label="Theme and app style"><svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8Z" fill="currentColor" stroke="none"/></svg> Theme &amp; App</button>
           <button class="tool-button" id="bucketBtn" type="button" title="Your own bucket for papers and images: its keys, and moving what is still in Supabase or Google Drive into it">&#9729; Cloud bucket</button>
           <button class="tool-button" id="storageBtn" type="button" title="What your account is storing — files, cards and images — and how to clean it up">&#128451; Storage &amp; Data</button>
@@ -1906,6 +1918,11 @@
                  Safari), rather than left sitting there doing nothing — which
                  is why this group can legitimately end up holding two. -->
             <span class="sel-group" data-sel-group="use">
+              <!-- The dictionary (src/dictionary/). Only there when what is
+                   selected is a word or a short phrase: positionNotesSelectionButton
+                   shows it with offerLookup. On a phone it is on the first row,
+                   in Highlight + note's place. -->
+              <button class="selection-float-btn is-lookup" id="lookupSelectionBtn" type="button" title="Look it up in the dictionary" aria-label="Look it up in the dictionary" hidden><svg class="cz-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6.4C10 4.9 7 4.3 3.5 4.5v13.6c3.5-.2 6.5.4 8.5 1.9 2-1.5 5-2.1 8.5-1.9V4.5C17 4.3 14 4.9 12 6.4z"/><path d="M12 6.4V20"/></svg></button>
               <button class="selection-float-btn is-copy" id="copySelectionBtn" type="button" title="Copy the selection" aria-label="Copy the selection"><svg class="cz-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3.2" width="11.5" height="14" rx="2"/><path d="M15.5 20.8H5.8a2.3 2.3 0 0 1-2.3-2.3V7.6"/></svg></button>
               <button class="selection-float-btn is-share" id="shareSelectionBtn" type="button" title="Share the selection" aria-label="Share the selection">&#8599;</button>
               <button class="selection-float-btn is-search" id="searchSelectionBtn" type="button" title="Search the web for the selection" aria-label="Search the web for the selection"><svg class="cz-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.6"/><path d="m15.7 15.7 4.6 4.6"/></svg></button>
@@ -2285,6 +2302,12 @@
           <div class="qn-head-titles">
             <h1>&#128209; Quick Notes</h1>
             <p id="qnSummary">Pinned snippets across all your files, at a glance.</p>
+          </div>
+          <!-- Two lists on one board: what you pinned, and the words you looked up
+               and kept (src/quick-notes/words-tab.js). -->
+          <div class="qn-tabs" id="qnTabs" role="tablist" aria-label="Notes or words">
+            <button type="button" class="qn-tab is-active" role="tab" data-qn-tab="notes" aria-selected="true" aria-controls="qnBody">Notes <span class="qn-chip-count">0</span></button>
+            <button type="button" class="qn-tab" role="tab" data-qn-tab="words" aria-selected="false" aria-controls="qnBody" tabindex="-1">Words <span class="qn-chip-count">0</span></button>
           </div>
           <div class="qn-head-actions">
             <div class="qn-search-wrap">
@@ -2772,7 +2795,7 @@
           <section class="help-section">
             <h3 class="help-section-title">5. Edit &amp; Format Cards</h3>
             <p>Click the pencil icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">✏</button> on the question or answer face — or <strong>long-press the card with a mouse</strong> — to edit. Click the save icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">💾</button> to save. Edits are always committed when you navigate away. <em>On phones and tablets, long-press selects text — use the pencil icon to edit.</em></p>
-            <p><strong>Select some text</strong> — reading or editing, it makes no difference — and the formatting bar appears with it. There is no permanent toolbar any more: every one of these buttons needs a selection to act on, so they now show up only when you have made one, and go away with it. On a phone the bar is a single row — highlight, <kbd>▾</kbd> to choose the colour, highlight and write a note, make a card, copy — and <kbd>⋯</kbd> opens everything else, with bold, italic and text colour under <kbd>Aa</kbd>.</p>
+            <p><strong>Select some text</strong> — reading or editing, it makes no difference — and the formatting bar appears with it. There is no permanent toolbar any more: every one of these buttons needs a selection to act on, so they now show up only when you have made one, and go away with it. On a phone the bar is a single row — highlight, <kbd>▾</kbd> to choose the colour, highlight and write a note (or, for a word or two, the dictionary), make a card, copy — and <kbd>⋯</kbd> opens everything else, with bold, italic and text colour under <kbd>Aa</kbd>.</p>
             <p><strong>Search the web for what you selected</strong> — the magnifier on that bar, or <strong>Search the web</strong> in the menu of a highlight, opens Google with those words. If you always add the same words in front, put them in <strong>Search prefix</strong>, under <strong>App</strong> in the ☰ menu: with <em>meaning of</em> there, selecting <em>entropy</em> searches for <em>meaning of entropy</em>. It stays set on this device until you clear it; empty, a search is for just the words you selected.</p>
             <table class="help-table">
               <tr><td><kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd> <kbd>S</kbd></td><td>Bold, Italic, Underline, Strikethrough</td></tr>
@@ -2799,15 +2822,21 @@
           </section>
 
           <section class="help-section">
-            <h3 class="help-section-title">6. Quick Notes 📌</h3>
-            <p>Found something worth keeping while reviewing an answer? Capture it without leaving your file:</p>
-            <ul class="help-list">
-              <li>Open the <strong>answer</strong> in edit mode (pencil icon — long-press works on desktop — then flip to the answer side)</li>
-              <li><strong>Select the text</strong> you want to keep</li>
-              <li>Click the <strong>📌</strong> button on the floating bar that appears with your selection</li>
-            </ul>
-            <p>The selection is saved as a new card in a dedicated <code>quick_notes</code> cloud file (created automatically the first time). The selected text becomes the card’s <strong>question</strong>, with a blank answer for you to fill in later. A <span class="help-toast-chip"><span class="help-toast-chip-icon">✓</span> Saved to quick_notes</span> toast confirms it worked. Everything you pinned is on the <strong>Quick Notes</strong> board (<strong>☰ → Quick Notes</strong>), newest first by the day you pinned it: search it, put notes in categories, <strong>↪</strong> goes to the place a note came from, and <strong>🗑</strong> deletes one note, with <strong>Undo</strong>. <em>(Requires sign-in. Pinning works offline and is sent when you are back.)</em></p>
+            <h3 class="help-section-title">6. Quick Notes 📌 and the dictionary 📖</h3>
+            <p><strong>Select some text</strong> in Notes, Cards, PDFs or a Canvas Block, and the bar that appears can keep it in <strong>Quick Notes</strong>. The board (<strong>☰ → Quick Notes</strong>) has two tabs: <strong>Notes</strong>, for passages you pinned, and <strong>Words</strong>, for words you looked up. Both are searched from the same box, and <strong>↪</strong> goes back to the place either came from.</p>
+            <h4 class="help-subsection-title">Notes</h4>
+            <p>Press <strong>📌</strong> on the bar to pin what you selected. Your notes are listed newest first by the day you pinned them. Put them in categories, and <strong>🗑</strong> deletes one note, with <strong>Undo</strong>. <em>(Requires sign-in. Pinning works offline and is sent when you are back.)</em></p>
             <p><strong>Signing out keeps them.</strong> Sign Out saves and syncs everything first. If something could not be sent, it says what, and lets you stay signed in.</p>
+            <h4 class="help-subsection-title">Look up a word</h4>
+            <ul class="help-list">
+              <li>Select <strong>one to three words</strong> and press the <strong>open book</strong> on the bar. You see how the word is said, what it means, and the sentence you met it in. Any form will do: <em>ran</em> finds <em>run</em>, and <em>gave up</em> finds <em>give up</em>.</li>
+              <li><strong>Save word</strong> keeps it in Words, with that sentence. If it has several meanings, tap the one that fits first: that is the one saved.</li>
+              <li>In <strong>Words</strong>, type a word in the search box and press <kbd>Enter</kbd> to look it up without selecting anything.</li>
+              <li>On a phone, the book takes the place of <em>highlight and write a note</em> while only a word or two is selected. That button is then the first one behind <kbd>⋯</kbd>.</li>
+            </ul>
+            <p><strong>It works offline.</strong> The dictionary comes with the app. The parts you use are kept on this device, and <strong>Download the dictionary</strong>, under <strong>App</strong> in the ☰ menu, keeps all of it (about 6&nbsp;MB). Only a word that is not in it is looked up online, at dictionaryapi.dev, and only that word is sent.</p>
+            <h4 class="help-subsection-title">Practise your words</h4>
+            <p>Every saved word starts as <strong>Learning</strong>. <strong>▶ Practise</strong> shows up to 20 of them one at a time: recall the meaning, tap to check it, then choose <strong>Still learning</strong> or <strong>Mastered</strong>. On a keyboard, <kbd>Space</kbd> shows the meaning, <kbd>1</kbd> is Still learning and <kbd>2</kbd> is Mastered. Mastered words are not asked again, and you can change a word back at any time by pressing its label in the list. All of it syncs to your other devices.</p>
           </section>
 
           <section class="help-section">

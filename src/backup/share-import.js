@@ -140,7 +140,7 @@ export function rewritePackageLinks(text, { deckIds = new Map(), cardIds = new M
 // A pinned-from anchor, pointed at the deck it came from here — or, when that
 // deck did not come along, stripped of the sender's ids and left with the title
 // it names, which is what the UI shows anyway.
-export function remapPackageAnchor(anchor, deckIds) {
+export function remapPackageAnchor(anchor, deckIds, mapCard = String) {
   if (!anchor || typeof anchor !== "object") return anchor;
   const out = { ...anchor };
   const target = (anchor.deckId && deckIds.get(String(anchor.deckId)))
@@ -148,6 +148,7 @@ export function remapPackageAnchor(anchor, deckIds) {
     || null;
   out.deckId = null;
   out.deckLocalId = target;
+  if (anchor.cardId) out.cardId = mapCard(anchor.cardId);
   return out;
 }
 
@@ -165,7 +166,7 @@ export function remintPackageDeck(deck, { targetLocalId, cardIds, deckIds, origi
   if (meta.noteAnchors && typeof meta.noteAnchors === "object") {
     const anchors = {};
     for (const [cardId, anchor] of Object.entries(meta.noteAnchors)) {
-      anchors[mapCard(cardId)] = remapPackageAnchor(anchor, deckIds);
+      anchors[mapCard(cardId)] = remapPackageAnchor(anchor, deckIds, mapCard);
     }
     meta.noteAnchors = anchors;
   }
@@ -189,7 +190,7 @@ export function remintPackageDeck(deck, { targetLocalId, cardIds, deckIds, origi
       id: mapCard(card.id),
       question: rewritePackageLinks(card.question, { deckIds, cardIds }),
       answer: rewritePackageLinks(card.answer, { deckIds, cardIds }),
-      ...(card.noteAnchor ? { noteAnchor: remapPackageAnchor(card.noteAnchor, deckIds) } : {})
+      ...(card.noteAnchor ? { noteAnchor: remapPackageAnchor(card.noteAnchor, deckIds, mapCard) } : {})
     }))
   };
 }
