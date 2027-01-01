@@ -406,6 +406,7 @@ export const BACKED_UP_SETTINGS_KEYS = {
   "recall:allCardsFilter": "The All Cards panel's filter.",
   "recall:allCardsCompact": "The All Cards panel's density.",
   recall_autosync_minutes: "How often the library syncs by itself.",
+  "recall:webSearchPrefix": "The words put in front of every web search (Search prefix, under App in the menu).",
   flashcards_mydecks_view_v1: "My Decks' view (list or folders).",
   flashcards_mydecks_sort_v1: "My Decks' sort order.",
   flashcards_mydecks_display_v1: "My Decks' display density.",

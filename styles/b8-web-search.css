@@ -1,0 +1,23 @@
+/* Search prefix, the row under Auto-sync in the ☰ menu (src/ui/web-search.js).
+ * It is an .autosync-field row like that one (styles/03-toolbar.css), and its
+ * box is drawn as that row's picker is. Only what a box you type in needs
+ * differently is here.
+ */
+
+/* As wide as the label leaves it, rather than as wide as a longest option:
+   "explain like I'm five" has to be readable while it is typed. */
+.search-prefix-input {
+  flex: 1 1 0;
+  width: 0;
+  max-width: none;
+  /* The height of the picker above it: a text box brings padding of its own. */
+  height: 34px;
+  box-sizing: border-box;
+  cursor: text;
+}
+
+/* "None" is the state, not a value somebody chose. */
+.search-prefix-input::placeholder {
+  color: var(--muted);
+  font-weight: 400;
+}

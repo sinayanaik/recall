@@ -397,6 +397,13 @@ same bytes, and Restore and Import take either.
 | **Recently deleted** | Every file deleted on this device, kept 30 days to **Restore** or **Delete forever**; the toast after a delete offers **Undo**. This device's only: not synced, not in a backup. A restored file is a **new** file (new id, new card ids) in its old folder; links that named the old one still find it | IndexedDB `recall-trash` (one row per deleted file: the whole snapshot, plus its title, folder and `deletedAt`) | `src/library/trash.js` (`trashAndDelete`, `restoreFromTrash`), `src/library/trash-dialog.js` |
 | **Delete folder…** | Asks which: keep the files (they move up a level) or delete them too (to Recently deleted). A ticked folder on the bar's Delete deletes its files, with the count in the confirm | — | `deleteFolder` in `src/library/folder-tree.js`; `chooseAction` in `src/ui/pickers.js` |
 
+## Searching the web
+
+| Say | Meaning | Data | Code |
+|---|---|---|---|
+| **Search the web** | Google, opened with the words selected: the magnifier on the selection bar, and the row in a highlight's menu. Not the search box in My Files, and not Find on the Map | — | `openWebSearchFor` in `src/ui/web-search.js` |
+| **Search prefix** | The words put in front of every web search, set under **App** in the ☰ menu: with "meaning of", selecting "entropy" searches "meaning of entropy". Empty is no prefix. Say "Search prefix", not "query template" | localStorage `recall:webSearchPrefix` (this device only; in a backup's settings) | `#webSearchPrefix`; `getWebSearchPrefix`, `setWebSearchPrefix` in `src/ui/web-search.js` |
+
 ## Where each name lives
 
 **The code still says `deck`, `notebook` and `handwriting`, on purpose.** Those

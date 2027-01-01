@@ -203,6 +203,7 @@
     <link rel="stylesheet" href="styles/b5-notes-map.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b6-heading-ink.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/b7-my-files.css?v=__BUILD__">
+    <link rel="stylesheet" href="styles/b8-web-search.css?v=__BUILD__">
     <link rel="stylesheet" href="styles/c0-phone-fit.css?v=__BUILD__">
 
     <!-- ── Module preloads ────────────────────────────────────────────────
@@ -626,6 +627,7 @@
     <link rel="modulepreload" href="src/ui/theme-catalog.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/theme.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/view-mode.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/ui/web-search.js?v=__BUILD__">
     <!-- modulepreload:end -->
     <script>
       // ── Boot-click queue ────────────────────────────────────────────────
@@ -897,6 +899,13 @@
               <option value="15">Every 15 min</option>
               <option value="30">Every 30 min</option>
             </select>
+          </div>
+          <!-- What every web search starts with (src/ui/web-search.js). The
+               second row here that remembers something rather than doing it, so
+               it sits with the first and is drawn the same way. -->
+          <div class="autosync-field" title="Put in front of the words you select whenever you search the web for them. With “meaning of” here, selecting “entropy” searches for “meaning of entropy”. Leave it empty to search for just the words.">
+            <label class="autosync-label" for="webSearchPrefix">&#8981; Search prefix</label>
+            <input class="autosync-select search-prefix-input" id="webSearchPrefix" type="search" maxlength="120" placeholder="None" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
           </div>
           <button class="tool-button" id="styleBtn" type="button" title="Theme, and the sizes that are true of the whole app. Each part of the app has its own ◐ for its own style." aria-label="Theme and app style"><svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8Z" fill="currentColor" stroke="none"/></svg> Theme &amp; App</button>
           <button class="tool-button" id="bucketBtn" type="button" title="Your own bucket for papers and images: its keys, and moving what is still in Supabase or Google Drive into it">&#9729; Cloud bucket</button>
@@ -1884,8 +1893,10 @@
                  Not phone-only. They are just as useful with a mouse, and a
                  second appearance rule is a second thing to keep in step —
                  "Select all" and the search engine picker are the parts left
-                 behind, because Ctrl/Cmd+A already exists and a hardcoded
-                 engine is a preference nobody asked for.
+                 behind, because Ctrl/Cmd+A already exists and a choice of
+                 engine is a preference nobody asked for. What was asked for is
+                 words in front of the search: Search prefix, under App in the ☰
+                 menu (src/ui/web-search.js).
 
                  Share is REMOVED from the DOM by initTouchSelection's wiring
                  where navigator.share is absent (every desktop browser but
@@ -2759,6 +2770,7 @@
             <h3 class="help-section-title">5. Edit &amp; Format Cards</h3>
             <p>Click the pencil icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">✏</button> on the question or answer face — or <strong>long-press the card with a mouse</strong> — to edit. Click the save icon <button type="button" class="edit-card-btn help-demo-btn" tabindex="-1">💾</button> to save. Edits are always committed when you navigate away. <em>On phones and tablets, long-press selects text — use the pencil icon to edit.</em></p>
             <p><strong>Select some text</strong> — reading or editing, it makes no difference — and the formatting bar appears with it. There is no permanent toolbar any more: every one of these buttons needs a selection to act on, so they now show up only when you have made one, and go away with it. On a phone the bar is a single row — highlight, <kbd>▾</kbd> to choose the colour, highlight and write a note, make a card, copy — and <kbd>⋯</kbd> opens everything else, with bold, italic and text colour under <kbd>Aa</kbd>.</p>
+            <p><strong>Search the web for what you selected</strong> — the magnifier on that bar, or <strong>Search the web</strong> in the menu of a highlight, opens Google with those words. If you always add the same words in front, put them in <strong>Search prefix</strong>, under <strong>App</strong> in the ☰ menu: with <em>meaning of</em> there, selecting <em>entropy</em> searches for <em>meaning of entropy</em>. It stays set on this device until you clear it; empty, a search is for just the words you selected.</p>
             <table class="help-table">
               <tr><td><kbd>B</kbd> <kbd>I</kbd> <kbd>U</kbd> <kbd>S</kbd></td><td>Bold, Italic, Underline, Strikethrough</td></tr>
               <tr><td><kbd>&lt;/&gt;</kbd></td><td>Inline code</td></tr>

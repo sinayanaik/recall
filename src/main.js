@@ -143,6 +143,7 @@ import { detectStyleProfile, resetStyleProfile, setCanvasTypeChangedHook, trackK
 import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, setSectionStyleSiblings, toggleSectionStyle } from "./ui/style-popover.js?v=__BUILD__";
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
+import { WEB_SEARCH_PREFIX_KEY, getWebSearchPrefix, openWebSearchFor, setWebSearchPrefix } from "./ui/web-search.js?v=__BUILD__";
 import { mapOwnsEditPill, paintMapEditPill, showNotesMap, toggleMapReadMode } from "./notes/map-view.js?v=__BUILD__";
 import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setEditPillHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
 import { DOCUMENT_NOTE_HANDLERS, applyDocumentRecordChanges, documentHighlightById, documentHighlightNote, documentHighlights, flashDocumentRegion, initDocumentMarkMenu, repairDocumentHighlightQuads, repairDocumentHighlightText, setDocumentHighlightAdjust, setDocumentHighlightsWrittenHook, setDocumentShapeTextEditor } from "./documents/pdf-highlights.js?v=__BUILD__";
@@ -1171,17 +1172,6 @@ function shareText(text) {
   navigator.share?.({ text: value }).catch((error) => {
     if (error?.name !== "AbortError") showToast("Couldn't open the share sheet.", "error");
   });
-}
-
-// ...and the same for the two that hand the words to a website. Capped for the
-// reason the search button always was: a URL carrying a whole selected page is
-// rejected by every engine and by most proxies before it gets there.
-const WEB_QUERY_MAX_CHARS = 512;
-
-function openWebSearchFor(text) {
-  const value = String(text || "").trim();
-  if (!value) return;
-  window.open(`https://www.google.com/search?q=${encodeURIComponent(value.slice(0, WEB_QUERY_MAX_CHARS))}`, "_blank", "noopener");
 }
 
 el.shareSelectionBtn?.addEventListener("pointerdown", (event) => {
@@ -2367,6 +2357,27 @@ window.addEventListener("online", autoSyncTick);
 el.autoSyncSelect?.addEventListener("change", (e) => {
   setAutoSyncMinutes(parseInt(e.target.value, 10) || 0);
 });
+
+// Search prefix, the row under it: what every web search starts with (see
+// src/ui/web-search.js). Saved as it is typed, because the menu can be closed
+// from under the box — the backdrop, the back gesture — without it ever losing
+// the focus a `change` event waits for.
+if (el.webSearchPrefix) {
+  el.webSearchPrefix.value = getWebSearchPrefix();
+  el.webSearchPrefix.addEventListener("input", () => setWebSearchPrefix(el.webSearchPrefix.value));
+  // The box says what was kept, once it is no longer being typed in.
+  el.webSearchPrefix.addEventListener("blur", () => { el.webSearchPrefix.value = getWebSearchPrefix(); });
+  // Enter is "done", which on a phone also puts the keyboard away. Not while an
+  // input method is still choosing a character: there it picks one.
+  el.webSearchPrefix.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && !event.isComposing) el.webSearchPrefix.blur();
+  });
+  // Set in another tab of this browser. key is null when storage was cleared.
+  window.addEventListener("storage", (event) => {
+    if (event.key !== null && event.key !== WEB_SEARCH_PREFIX_KEY) return;
+    if (document.activeElement !== el.webSearchPrefix) el.webSearchPrefix.value = getWebSearchPrefix();
+  });
+}
 
 // Reflect the saved cadence in the dropdown and start the timer on boot. The
 // timer's ticks self-gate on sign-in/online, so it's safe to arm before login.
