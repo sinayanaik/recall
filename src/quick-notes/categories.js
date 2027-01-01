@@ -14,7 +14,7 @@ import { state } from "../core/state.js?v=__BUILD__";
 import { readLocalDeckIndex, writeLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
 import { serialiseQuickNoteMetaWrite } from "./anchors.js?v=__BUILD__";
 import { ensureQuickNotesDeck } from "./board.js?v=__BUILD__";
-import { QUICK_NOTES_DECK_TITLE, QUICK_NOTE_CATEGORIES_CACHE_KEY, QUICK_NOTE_DEFAULT_COLOR } from "./palette.js?v=__BUILD__";
+import { QUICK_NOTES_DECK_TITLE, QUICK_NOTES_DELETED_KEY, QUICK_NOTE_CATEGORIES_CACHE_KEY, QUICK_NOTE_DEFAULT_COLOR, quickNotesDeletedIn } from "./palette.js?v=__BUILD__";
 import { readDeckSnapshot, withDeckLock, writeDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 
 // Current signed-in user's id, read synchronously from the marker written by
@@ -248,7 +248,16 @@ export async function writeQuickNoteCategoryOpsToCloud(deckId, ops) {
     // This is the whole fix: a category another device added while we were
     // offline is in `base` and no op names it, so it survives untouched.
     const merged = applyCategoryOpsToList(quickNoteCategoriesFromMeta(base), ops);
+    // A deletion is written down as well as made. Every device unions its own
+    // list into this one when it pushes the file (mergeDeckMeta), so a category
+    // that was only taken OUT came back from the next device that still had it.
+    const deleted = quickNotesDeletedIn(base);
+    for (const op of ops || []) {
+      if (op?.type === "delete") deleted[op.id] = new Date().toISOString();
+      else if (op?.id) delete deleted[op.id];
+    }
     const meta = { ...base, quickNoteCategories: merged };
+    if (Object.keys(deleted).length || base[QUICK_NOTES_DELETED_KEY]) meta[QUICK_NOTES_DELETED_KEY] = deleted;
     let { data: updated, error } = await withTimeout(
       abortable((signal) => supabaseClient.from("decks").update({ meta }).eq("id", deckId).select("id").abortSignal(signal)),
       CLOUD_TIMEOUT_MS,

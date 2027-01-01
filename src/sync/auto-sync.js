@@ -133,18 +133,22 @@ let lastPostEditSyncAt = 0;
 export function schedulePostEditSync() {
   if (!getAutoSyncMinutes()) return;
   if (postEditTimer) clearTimeout(postEditTimer);
-  postEditTimer = setTimeout(() => {
+  const firePostEditSync = () => {
     postEditTimer = null;
     // Re-asked at fire time, not at arm time: twenty seconds is long enough for
     // the reader to have gone offline, signed out, turned auto-sync off, or
     // started a sync by hand.
     if (!getAutoSyncMinutes()) return;
     if (!supabaseClient || !isSignedIn || !navigator.onLine || reconcileInFlight) return;
-    if (Date.now() - lastPostEditSyncAt < POST_EDIT_SYNC_MIN_GAP_MS) return;
+    // Too soon after the last one: later, not never. Dropping it left the second
+    // pin of a pair waiting for the regular timer, minutes away.
+    const wait = POST_EDIT_SYNC_MIN_GAP_MS - (Date.now() - lastPostEditSyncAt);
+    if (wait > 0) { postEditTimer = setTimeout(firePostEditSync, wait); return; }
     lastPostEditSyncAt = Date.now();
     rearmAutoSync();
     reconcileAllDecks({ explicit: false });
-  }, POST_EDIT_SYNC_MS);
+  };
+  postEditTimer = setTimeout(firePostEditSync, POST_EDIT_SYNC_MS);
 }
 
 // Shut down (src/ui/shutdown.js): after the last sync has run, nothing should

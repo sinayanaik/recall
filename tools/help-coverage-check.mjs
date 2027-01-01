@@ -43,6 +43,8 @@ const help = start >= 0 && end > start
 
 // [what, module that does it, phrases the guide must hold (all of them)]
 const FEATURES = [
+  ["Deleting a quick note", "src/quick-notes/store.js", ["deletes one note, with Undo"]],
+  ["Sign Out syncs first", "src/ui/sign-out.js", ["Signing out keeps them", "syncs everything first"]],
   ["Live editing in the Notes", "src/notes/live/live-editor.js", ["Live editing", "Only the line the caret is on shows its Markdown"]],
   ["The Live | Source switch", "src/notes/live/live-switch.js", ["Live | Source", "cannot load"]],
   ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo", "/bold writes ****", "/bold Hello writes **Hello**"]],

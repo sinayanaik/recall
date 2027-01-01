@@ -154,6 +154,7 @@ const META_FIXTURES = {
   linkIds: ["lnk-one"],
   quickNoteCategories: [{ id: "q1", name: "Ideas", color: "#ff0" }],
   noteAnchors: { x: { offset: 3 } },
+  quickNotesDeleted: { "card-1768035600000-gone": "2026-01-10T09:00:00.000Z" },
   pdfBlocks: [
     { id: "bk-b1", page: 2, x: 40, y: 700, w: 240, h: 90, z: 0, kind: "text", md: "**why** it matters", at: 1_800_000_000_000 },
     { id: "bk-b2", page: 1, x: 60, y: 500, w: 200, h: 150, z: 1, kind: "image", src: "https://example.invalid/board.png", alt: "the whiteboard", doc: "notebook", at: 1_800_000_000_000 }

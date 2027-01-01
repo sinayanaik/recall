@@ -18,7 +18,7 @@ import { captureDocumentSelection, resolveDocumentAnchor } from "../documents/pd
 import { isDocumentViewActive, scrollToDocumentPage } from "../documents/pdf-view.js?v=__BUILD__";
 import { markTextMatches, renderedMarkText, scanMarks } from "../format/highlight.js?v=__BUILD__";
 import { locateSelectionInSource, renderedSelectionStrings } from "../format/locate-selection.js?v=__BUILD__";
-import { loadDeckFromLibrary } from "../library/local-library.js?v=__BUILD__";
+import { loadDeckFromLibrary, readLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
 import { notesAnchorPlainText } from "./anchor-text.js?v=__BUILD__";
 import { scrollTextareaToOffset } from "./caret.js?v=__BUILD__";
 import { NOTES_PROGRAMMATIC_SCROLL_MS, isNotesRenderInFlight, markProgrammaticNotesScroll, markProgrammaticNotesSelection } from "./notes-view.js?v=__BUILD__";
@@ -27,6 +27,7 @@ import { NOTES_BLOCK_SELECTOR, approximateRawOffsetForBlock, notesBlockForRawOff
 import { currentDeckKey, deferNotesResume, notesReadingLineOffset, setCurrentReadingAnchor, setCurrentReadingAnchorDeckKey, setResumeLanding } from "./scroll-anchor.js?v=__BUILD__";
 import { SELECTION_TARGETS, isTargetEditing, notesSelectionRange } from "./selection.js?v=__BUILD__";
 import { ensureNotesLazyFractionBuilt, ensureNotesLazyOffsetBuilt, isNotesStreamBusy, notesLazyPlan, notesLazySpanAt, notesTopLevelBlocks, withChunkRendered } from "../render/block-cache.js?v=__BUILD__";
+import { noteLinkEntryMatchesId } from "../render/note-links.js?v=__BUILD__";
 import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
 import { setStatus, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
@@ -1409,9 +1410,50 @@ export function resumeOpenedDeck(resumeAt, onSettled = null) {
 // True when the currently-loaded deck is the one this anchor came from (so no
 // deck switch is needed before jumping).
 export function onAnchorSourceDeck(anchor) {
-  if (anchor.deckLocalId) return anchor.deckLocalId === state.localDeckId;
-  if (anchor.deckId) return anchor.deckId === state.deckId;
-  return true; // no deck tag = same deck by construction (in-deck make-card)
+  if (!anchor.deckLocalId && !anchor.deckId) return true; // no deck tag = same deck by construction (in-deck make-card)
+  if (anchor.deckLocalId && anchor.deckLocalId === state.localDeckId) return true;
+  if (anchor.deckId && anchor.deckId === state.deckId) return true;
+  return Boolean(state.localDeckId) && anchorSourceEntry(anchor)?.id === state.localDeckId;
+}
+
+// The file an anchor was made in, as this device holds it now — or null.
+//
+// An anchor carries two names for that file and neither is enough alone. The
+// local id is this DEVICE's: after a sign-out and back in, and on every other
+// device, the same file has another one. The cloud id is missing from an anchor
+// made before the file first synced. What survives both is meta.linkIds — every
+// id the file has ever gone by, which is what keeps a [[link]] working across
+// devices — so it is asked with the same question a link is.
+export function anchorSourceEntry(anchor) {
+  if (!anchor?.deckLocalId && !anchor?.deckId) return null;
+  const index = readLocalDeckIndex();
+  const exact = index.find((entry) => anchor.deckLocalId && entry.id === anchor.deckLocalId)
+    || index.find((entry) => anchor.deckId && entry.deckId === anchor.deckId);
+  if (exact) return exact;
+  const answersTo = (entry, id) => noteLinkEntryMatchesId({ localId: entry.id, deckId: entry.deckId, aliasIds: entry.linkIds }, id);
+  return index.find((entry) => answersTo(entry, anchor.deckLocalId) || answersTo(entry, anchor.deckId)) || null;
+}
+
+// Opens the file an anchor points into and goes to the spot. `around` wraps the
+// file being loaded, for a caller that has already recorded where it came from.
+export async function openAnchorSource(anchor, around = (load) => load()) {
+  if (onAnchorSourceDeck(anchor)) { scheduleNoteJump(anchor); return; }
+  setStatus("Opening the source file…");
+  const entry = anchorSourceEntry(anchor);
+  if (entry && (await around(() => loadDeckFromLibrary(entry.id)))) {
+    scheduleNoteJump(anchor);
+    return;
+  }
+  if (anchor.deckId && supabaseClient && navigator.onLine) {
+    try {
+      await around(() => loadWebDeck(anchor.deckId));
+      scheduleNoteJump(anchor);
+    } catch (_) {
+      setStatus("Couldn't open the source file for this note.", "error");
+    }
+    return;
+  }
+  setStatus("Couldn't open the source file for this note — it isn't available on this device.", "error");
 }
 
 export async function jumpToNoteForCurrentCard() {
@@ -1422,23 +1464,7 @@ export async function jumpToNoteForCurrentCard() {
     return;
   }
 
-  if (onAnchorSourceDeck(anchor)) {
-    scheduleNoteJump(anchor);
-    return;
-  }
-
-  // Cross-deck anchor (quick_notes pin): open the source deck first, then jump.
-  // The deck loaders record the back history themselves — nothing to do here.
-  setStatus("Opening the source file…");
-  if (anchor.deckLocalId && (await loadDeckFromLibrary(anchor.deckLocalId))) {
-    scheduleNoteJump(anchor);
-    return;
-  }
-  if (anchor.deckId && supabaseClient && navigator.onLine) {
-    loadWebDeck(anchor.deckId)
-      .then(() => scheduleNoteJump(anchor))
-      .catch(() => setStatus("Couldn't open the source file for this note.", "error"));
-    return;
-  }
-  setStatus("Couldn't open the source file for this note — it isn't available on this device.", "error");
+  // A cross-deck anchor (quick_notes pin) opens the source deck first, then
+  // jumps. The deck loaders record the back history themselves.
+  await openAnchorSource(anchor);
 }

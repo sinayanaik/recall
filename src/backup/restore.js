@@ -834,6 +834,7 @@ export const META_KEY_LABELS = {
   linkIds: "note links",
   quickNoteCategories: "note categories",
   noteAnchors: "pinned notes",
+  quickNotesDeleted: "deleted quick notes",
   importedFrom: "package origin",
   pages: "Canvas pages (older format)",
   textBoxes: "Canvas text (older format)",

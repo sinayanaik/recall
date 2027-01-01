@@ -32,7 +32,8 @@ import { NOTES_CONFLICT_SUFFIX } from "../storage/keys.js?v=__BUILD__";
 import { flushWorkingDeck } from "../ui/edit-mode.js?v=__BUILD__";
 import { addKnownFolder, normalizeDeckCategory } from "./folders.js?v=__BUILD__";
 import { generateLocalDeckId, readLocalDeckIndex, writeLocalDeckIndex } from "./local-library.js?v=__BUILD__";
-import { deleteDeckEverywhere } from "./tombstones.js?v=__BUILD__";
+import { deleteDeckEverywhere, isQuickNotesHome } from "./tombstones.js?v=__BUILD__";
+import { mergeQuickNotesFileBack } from "../quick-notes/store.js?v=__BUILD__";
 import { forgetReadingLogOf } from "../stats/reading-log-live.js?v=__BUILD__";
 
 export const TRASH_DB = "recall-trash";
@@ -195,6 +196,11 @@ export async function keepCopyBeforeDelete(sel, { origin = "user" } = {}) {
 // everywhere. Returns what deleteDeckEverywhere does, plus `trashId`, or
 // `{ kept: false }` (and deletes nothing) when the copy could not be kept.
 export async function trashAndDelete(sel) {
+  const entry = sel?.localId ? readLocalDeckIndex().find((m) => m.id === sel.localId) : null;
+  // Asked before the copy is made: a refusal should leave nothing behind.
+  if (isQuickNotesHome(sel?.deckId || entry?.deckId)) {
+    return { kept: true, trashId: null, cloudError: null, refused: true, quickNotes: true };
+  }
   let trashId;
   try {
     trashId = await keepCopyBeforeDelete(sel);
@@ -320,6 +326,14 @@ async function dropLocalDocuments(localId) {
 export async function restoreFromTrash(trashId) {
   const item = await readTrashItem(trashId);
   if (!item) throw new Error("That file is no longer in Recently deleted");
+  // The quick notes go back onto the board they came from, under their own ids.
+  // As a new file they would be a second "quick_notes" the board never reads.
+  if (isQuickNotesHome(item.fromDeckId)) {
+    const { count, localId } = await mergeQuickNotesFileBack(item.snapshot);
+    if (!localId) throw new Error("Sign in to put the quick notes back");
+    await removeTrashItem(trashId).catch(() => {});
+    return { localId, title: item.title, category: item.category, quickNotes: count };
+  }
   const newLocalId = generateLocalDeckId();
   const now = new Date().toISOString();
   const snapshot = snapshotForRestore(item, newLocalId, now);

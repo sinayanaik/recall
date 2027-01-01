@@ -182,6 +182,11 @@ export const BACKED_UP_META_KEYS = {
     + "them a restored board reads as entirely Uncategorized.",
   noteAnchors:
     "Where each pinned note was pinned from, per card.",
+  quickNotesDeleted:
+    "The quick notes and note categories deleted on purpose, with when. Carried "
+    + "for the reason deletedHighlightIds is: the quick notes file puts back any "
+    + "note that is merely missing, so a restore without this would bring back "
+    + "every note that had been deleted.",
   pdfBlocks:
     "The blocks a reader has dropped onto a paper's pages — markdown text, or an "
     + "image — each with the page it is on, its rectangle in that page's own "
@@ -334,6 +339,7 @@ export const SHARE_META_POLICY = {
   noteAnchors: SHARE_POLICY_REMAP,
   importedFrom: SHARE_POLICY_REMAP,
   quickNoteCategories: SHARE_POLICY_KEEP,
+  quickNotesDeleted: SHARE_POLICY_KEEP,
   pdfBlocks: SHARE_POLICY_KEEP,
   deletedBlockIds: SHARE_POLICY_KEEP,
   pages: SHARE_POLICY_KEEP,

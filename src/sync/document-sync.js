@@ -48,6 +48,7 @@ import { mergePdfHighlights, mergeRecordsById, syncTextChanged, syncTextFingerpr
 import { mergeNoteBodies } from "./notes-merge3.js?v=__BUILD__";
 import { tsMs } from "./stats.js?v=__BUILD__";
 import { mergeReadingLogs } from "../stats/reading-log.js?v=__BUILD__";
+import { QUICK_NOTES_DELETED_KEY } from "../quick-notes/palette.js?v=__BUILD__";
 
 // ── Deleted-highlight tombstones ────────────────────────────────────────────
 //
@@ -649,12 +650,27 @@ export function mergeDeckMeta(cloudMeta, localMeta, { prefer = "local" } = {}) {
     next.quickNoteCategories = [...byId.values()];
   }
 
+  // meta.quickNotesDeleted — the notes and categories deleted on purpose
+  // (QUICK_NOTES_DELETED_KEY, src/quick-notes/palette.js). Unioned first, then
+  // applied to the two unions around it: a category one device deleted used to
+  // come back from every other device that still listed it.
+  const quickNotesDeleted = mergeMetaTombstones(QUICK_NOTES_DELETED_KEY, cloud, local);
+  if (quickNotesDeleted) {
+    next[QUICK_NOTES_DELETED_KEY] = quickNotesDeleted;
+    if (next.quickNoteCategories) {
+      next.quickNoteCategories = next.quickNoteCategories.filter((entry) => !quickNotesDeleted[String(entry?.id)]);
+    }
+  } else {
+    delete next[QUICK_NOTES_DELETED_KEY];
+  }
+
   // meta.noteAnchors — { [cardId]: anchor }, one entry per pinned note. A plain
   // key union: the anchors are per-card and two devices pinning different notes
   // is the ordinary case, not a conflict.
   if ((cloud.noteAnchors && typeof cloud.noteAnchors === "object")
       || (local.noteAnchors && typeof local.noteAnchors === "object")) {
     next.noteAnchors = { ...(loser.noteAnchors || {}), ...(winner.noteAnchors || {}) };
+    for (const id of Object.keys(quickNotesDeleted || {})) delete next.noteAnchors[id];
   }
 
   // meta.pdfBlocks — the markdown blocks on a paper's pages. Merged by id on

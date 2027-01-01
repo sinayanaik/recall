@@ -27,13 +27,14 @@ import { joinHighlightNotesTail, splitHighlightNotesTail } from "../format/notes
 import { normalizeDeckCategory } from "../library/folders.js?v=__BUILD__";
 import { beginIndexBatch, deleteDeckFromLibrary, endIndexBatch, loadDeckFromLibrary, readLocalDeckIndex, saveDeckToLibrary, writeLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
-import { TOMBSTONE_ORIGIN_INFERRED, TOMBSTONE_ORIGIN_USER, clearDeckTombstone, deckTombstoneOrigin, flushPendingUntombstones, isDeckTombstoned, readDeckTombstones, removeDecksMissingFromCloud, resetActiveDeckAfterDelete, tombstoneDeck } from "../library/tombstones.js?v=__BUILD__";
+import { TOMBSTONE_ORIGIN_INFERRED, TOMBSTONE_ORIGIN_USER, clearDeckTombstone, deckTombstoneOrigin, flushPendingUntombstones, isDeckTombstoned, queuePendingUntombstones, readDeckTombstones, removeDecksMissingFromCloud, resetActiveDeckAfterDelete, tombstoneDeck } from "../library/tombstones.js?v=__BUILD__";
 import { captureBookmarkForSync } from "../notes/bookmark.js?v=__BUILD__";
 import { renderNotesViewPinned } from "../notes/notes-view.js?v=__BUILD__";
 import { warmDeckImageCache } from "../pwa/service-worker-client.js?v=__BUILD__";
 import { flushPendingQuickNoteAnchors } from "../quick-notes/anchors.js?v=__BUILD__";
+import { refreshQuickNotesBoardAfterSync } from "../quick-notes/board.js?v=__BUILD__";
 import { flushPendingQuickNoteCategories } from "../quick-notes/categories.js?v=__BUILD__";
-import { QUICK_NOTES_DECK_TITLE } from "../quick-notes/palette.js?v=__BUILD__";
+import { QUICK_NOTES_DECK_TITLE, QUICK_NOTES_DELETED_KEY, QUICK_NOTES_ID_PREFIX, isQuickNotesFileId, quickNotesDeletedIn } from "../quick-notes/palette.js?v=__BUILD__";
 import { noteLinkAliasesFor } from "../render/note-links.js?v=__BUILD__";
 import { deckStoreUnreadable, deleteDeckSnapshot, holdDeckLock, readDeckSnapshot, readDeckSnapshotFresh, withDeckLock, writeDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 import { scheduleDocumentBackfill } from "../storage/document-migration.js?v=__BUILD__";
@@ -216,7 +217,10 @@ export async function pullCloudDeckIntoLibraryLocked(cloud, cards) {
   // silently destroyed by the cloud copy.
   let cardsConflictStashed = false;
   const { cards: mergedCards, keptLocal, blockedResurrections, deletedCardIds, conflictedCards, lostCardText } =
-    mergeCloudCardsIntoSnapshot(oldSnapshot, cards, cloudIso);
+    mergeCloudCardsIntoSnapshot(oldSnapshot, cards, cloudIso, {
+      // The quick notes: a note is dropped only when it was deleted on purpose.
+      deletedOnPurpose: isQuickNotesFileId(cloud.id) ? quickNotesDeletedIn(incomingMeta) : null
+    });
   if (lostCardText?.length) {
     // A card field both devices changed in ways the word merge cannot settle:
     // this device's text stays on the card, and the other's waits in the
@@ -717,8 +721,36 @@ async function pushLibraryDeckToCloudHeld(localMeta, { cloudExists = false, clou
   // Ids this push is about to delete from the cloud on a tombstone's say-so.
   // Once the push lands they've served their purpose and are retired below.
   let tombstonesBeingPruned = [];
+  // The quick notes file says what was deleted in words the other devices can
+  // read, rather than leaving them to infer it from a row that is not there: the
+  // notes this device deleted join meta.quickNotesDeleted, which goes up with
+  // the rest of the bag below. See src/quick-notes/palette.js.
+  const isQuickNotesFile = isQuickNotesFileId(deckId);
+  if (isQuickNotesFile) {
+    const deletedHere = readCardTombstones(snapshot);
+    if (Object.keys(deletedHere).length) {
+      snapshot.meta = {
+        ...(snapshot.meta || {}),
+        [QUICK_NOTES_DELETED_KEY]: quickNotesDeletedIn(snapshot.meta, { [QUICK_NOTES_DELETED_KEY]: deletedHere })
+      };
+      snapshotNeedsWrite = true;
+    }
+  }
+  // A note that is here is not deleted — an Undo, or an edit made on one device
+  // after another had deleted it. Its record goes, or the next device to miss
+  // the note would believe it.
+  const forgetDeletionsOfLiveNotes = () => {
+    const record = isQuickNotesFile ? snapshot.meta?.[QUICK_NOTES_DELETED_KEY] : null;
+    if (!record || !(snapshot.cards || []).some((card) => record[String(card.id)])) return;
+    const left = { ...record };
+    for (const card of snapshot.cards || []) delete left[String(card.id)];
+    snapshot.meta = { ...snapshot.meta, [QUICK_NOTES_DELETED_KEY]: left };
+  };
+  if (!cloudExists) forgetDeletionsOfLiveNotes();
   if (cloudExists && Array.isArray(webCards)) {
-    const reconciled = reconcileCardsBeforePush(snapshot, webCards);
+    const reconciled = reconcileCardsBeforePush(snapshot, webCards, {
+      deletedOnPurpose: isQuickNotesFile ? quickNotesDeletedIn(snapshot.meta, cloudDeck?.meta) : null
+    });
     cardsRemovedHere = reconciled.dropped;
     cardsAdoptedHere = reconciled.adopted;
     // Cards another device edited since this one last pulled, now taken (or
@@ -862,6 +894,7 @@ async function pushLibraryDeckToCloudHeld(localMeta, { cloudExists = false, clou
   if (documentPush) {
     snapshot.notes = documentPush.notes;
     snapshot.meta = documentPush.meta;
+    forgetDeletionsOfLiveNotes();
     documentTombstonesBeingPruned = documentPush.tombstonesBeingPruned;
     // Same quota rule as the cards above: only when something actually moved.
     if (documentPush.changed || snapshotNeedsWrite) {
@@ -1520,6 +1553,14 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
     // back. Ordering is load-bearing: this MUST land before the tombstone list
     // is read below, or the passes that act on it would re-delete the very deck
     // the user just restored. See flushPendingUntombstones.
+    //
+    // The quick notes file first: it can never BE deleted (its id is the same for
+    // the life of the account, see QUICK_NOTES_ID_PREFIX), so anything here that
+    // says it was is an old mistake. A tombstone for it is forgotten before the
+    // passes below can act on it or publish it.
+    const quickNotesFileId = `${QUICK_NOTES_ID_PREFIX}${cloudUserId}`;
+    if (isDeckTombstoned(quickNotesFileId)) clearDeckTombstone(quickNotesFileId);
+    clearMissingDeckWatch(quickNotesFileId);
     await flushPendingUntombstones();
     // Independent of the deck data and of the meta blob, so these don't need to
     // hold up the deck list — just don't let a failure sink the whole sync.
@@ -1612,6 +1653,25 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
     }
     const cloudById = new Map(cloudDecks.map((d) => [String(d.id), d]));
     const cloudIdSet = new Set(cloudDecks.map((d) => String(d.id)));
+
+    // ── A record saying the quick notes were deleted ────────────────────────
+    //
+    // deleted_decks is never pruned, which is right for a file that had an id of
+    // its own and wrong for the one file whose id comes back. A single such row —
+    // from deleting quick_notes in My Files once, or from an older build that
+    // published its guesses — stood for ever, and this device's answer to it was
+    // remembered only until the next sign-out. So the first sync after every
+    // sign-in obeyed it afresh: it removed the quick notes here and deleted them
+    // from the cloud, and whatever was pinned next started an empty board.
+    //
+    // Ignored here whatever happens next, and taken out of the cloud so that it
+    // cannot do the same on a device that has not updated yet.
+    if (remoteDeletedIds.some((id) => String(id) === quickNotesFileId)) {
+      console.warn("The cloud has the quick notes file down as deleted — keeping it, and clearing that record.");
+      remoteDeletedIds = remoteDeletedIds.filter((id) => String(id) !== quickNotesFileId);
+      queuePendingUntombstones([quickNotesFileId]);
+      await flushPendingUntombstones();
+    }
 
     // ── Another device's clock is wrong ─────────────────────────────────────
     //
@@ -1739,6 +1799,11 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
     const missingFromCloud = syncedLocalDecks.filter(
       (m) => !cloudIdSet.has(String(m.deckId)) &&
              !isDeckTombstoned(m.deckId) &&
+             // Never "probably deleted elsewhere": the push below puts it back.
+             // Safe on a blank read too — a file the list does not have goes up
+             // as an INSERT, which the database refuses if the row is there
+             // after all (see DeckRowMovedError in push.js).
+             String(m.deckId) !== quickNotesFileId &&
              // Already awaiting the user's decision on the tombstone pass above.
              // They're missing from the cloud too (that's what a tombstone means),
              // so without this they'd be counted a second time here.
@@ -2389,6 +2454,9 @@ async function reconcileAllDecksHeld({ explicit = false } = {}) {
     reconcilePromise = null;
     if (el.syncNowBtn) setButtonLoading(el.syncNowBtn, false);
     updateDeckEmptyStatus();
+    if (lastReconcileOutcome === "synced" || lastReconcileOutcome === "partial") {
+      refreshQuickNotesBoardAfterSync().catch((error) => console.warn("Could not refresh the Quick Notes board", error));
+    }
     // The next auto-sync is a full interval from the end of THIS one, whoever
     // started it — so an explicit Sync Now isn't followed seconds later by a
     // scheduled one, and the pill's countdown always reads from the last sync

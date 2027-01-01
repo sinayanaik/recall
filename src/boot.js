@@ -23,6 +23,7 @@ import { forgetAllDeckTabs } from "./storage/deck-tab.js?v=__BUILD__";
 import { checkProjectHealth, openAppInfoModal } from "./pwa/app-info.js?v=__BUILD__";
 import { updateOnlineIndicator } from "./pwa/online.js?v=__BUILD__";
 import { installManifestLink, markUpdateAvailableInMenu, registerServiceWorker } from "./pwa/service-worker-client.js?v=__BUILD__";
+import { forgetQuickNotesBoard } from "./quick-notes/board.js?v=__BUILD__";
 import { clearBrowserPersistence } from "./storage/deck-snapshot.js?v=__BUILD__";
 import { clearAllDeckSnapshots, initDeckStorage, requestPersistentStorage } from "./storage/deck-store.js?v=__BUILD__";
 import { describeSignedOutProblem } from "./storage/health.js?v=__BUILD__";
@@ -147,6 +148,10 @@ export async function resetLocalLibrary() {
   discardIndexBatch();
   localStorage.removeItem(LOCAL_DECKS_INDEX_KEY);
   localStorage.removeItem(LOCAL_DECK_TOMBSTONES_KEY);
+  // The Quick Notes board keeps its own copy of the notes and their categories
+  // in memory, and a cache of the categories here. None of it is the library, and
+  // all of it is the previous account's.
+  forgetQuickNotesBoard();
   // Observations about the previous account's decks say nothing about this
   // one's, and a stale entry is a head start toward deleting a deck.
   localStorage.removeItem(MISSING_DECK_WATCH_KEY);

@@ -523,6 +523,7 @@
     <link rel="modulepreload" href="src/quick-notes/board.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/categories.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/palette.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/store.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/block-cache.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callout-types.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callouts.js?v=__BUILD__">
@@ -598,6 +599,7 @@
     <link rel="modulepreload" href="src/sync/report.js?v=__BUILD__">
     <link rel="modulepreload" href="src/sync/stats.js?v=__BUILD__">
     <link rel="modulepreload" href="src/sync/text-repair.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/sync/unsynced.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/back-gesture.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/boot-screens.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/chrome.js?v=__BUILD__">
@@ -616,6 +618,7 @@
     <link rel="modulepreload" href="src/ui/pickers.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/reading-rail.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/shutdown.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/ui/sign-out.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/split-layout.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/split-parts.js?v=__BUILD__">
     <link rel="modulepreload" href="src/ui/style-schema.js?v=__BUILD__">
@@ -2803,7 +2806,8 @@
               <li><strong>Select the text</strong> you want to keep</li>
               <li>Click the <strong>📌</strong> button on the floating bar that appears with your selection</li>
             </ul>
-            <p>The selection is saved as a new card in a dedicated <code>quick_notes</code> cloud file (created automatically the first time). The selected text becomes the card’s <strong>question</strong>, with a blank answer for you to fill in later. A <span class="help-toast-chip"><span class="help-toast-chip-icon">✓</span> Saved to quick_notes</span> toast confirms it worked. Open your <code>quick_notes</code> file any time from <strong>My Files</strong>. <em>(Requires sign-in, since notes are stored in the cloud.)</em></p>
+            <p>The selection is saved as a new card in a dedicated <code>quick_notes</code> cloud file (created automatically the first time). The selected text becomes the card’s <strong>question</strong>, with a blank answer for you to fill in later. A <span class="help-toast-chip"><span class="help-toast-chip-icon">✓</span> Saved to quick_notes</span> toast confirms it worked. Everything you pinned is on the <strong>Quick Notes</strong> board (<strong>☰ → Quick Notes</strong>), newest first by the day you pinned it: search it, put notes in categories, <strong>↪</strong> goes to the place a note came from, and <strong>🗑</strong> deletes one note, with <strong>Undo</strong>. <em>(Requires sign-in. Pinning works offline and is sent when you are back.)</em></p>
+            <p><strong>Signing out keeps them.</strong> Sign Out saves and syncs everything first. If something could not be sent, it says what, and lets you stay signed in.</p>
           </section>
 
           <section class="help-section">

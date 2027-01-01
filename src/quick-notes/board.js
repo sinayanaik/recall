@@ -5,16 +5,18 @@
 
 import { closeAllCardsPanel } from "../cards/all-cards-edit.js?v=__BUILD__";
 import { isSignedIn, supabaseClient } from "../cloud/supabase-client.js?v=__BUILD__";
-import { loadWebDeck } from "../cloud/web-decks.js?v=__BUILD__";
+import { fetchCardsForDecks } from "../cloud/deck-list.js?v=__BUILD__";
+import { CLOUD_TIMEOUT_MS, abortable, withTimeout } from "../cloud/net.js?v=__BUILD__";
 import { defaultDeckCategory } from "../core/constants.js?v=__BUILD__";
 import { el } from "../core/dom.js?v=__BUILD__";
 import { state } from "../core/state.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { appendCardToLocalLibraryDeck, loadDeckFromLibrary } from "../library/local-library.js?v=__BUILD__";
-import { onAnchorSourceDeck, scheduleNoteJump } from "../notes/anchors.js?v=__BUILD__";
+import { appendCardToLocalLibraryDeck, readLocalDeckIndex } from "../library/local-library.js?v=__BUILD__";
+import { openAnchorSource } from "../notes/anchors.js?v=__BUILD__";
 import { flushPendingQuickNoteAnchors, noteAnchorsFromMeta, queuePendingQuickNoteAnchors, resolveMissingQuickNoteSources, saveQuickNoteAnchors, setQnDeckNotesCache, setQuickNoteCardCategory, trimNoteAnchor } from "./anchors.js?v=__BUILD__";
 import { applyQuickNoteCategoryOps, cachedUserId, categoryDeleteOp, categoryUpsertOp, ensureLocalQuickNotesSnapshot, flushPendingQuickNoteCategories, generateCategoryId, getQuickNotesDeckId, normalizeCategoryColor, normalizeQuickNoteCategories, quickNoteCategoriesFromMeta, readCachedQuickNoteCategories, readLocalSnapshotByDeckId, writeCachedQuickNoteCategories } from "./categories.js?v=__BUILD__";
-import { QUICK_NOTES_DECK_TITLE, QUICK_NOTE_COLOR_PALETTE, QUICK_NOTE_DEFAULT_COLOR } from "./palette.js?v=__BUILD__";
+import { QUICK_NOTES_DECK_TITLE, QUICK_NOTE_CATEGORIES_CACHE_KEY, QUICK_NOTE_COLOR_PALETTE, QUICK_NOTE_DEFAULT_COLOR, quickNotesDeletedIn } from "./palette.js?v=__BUILD__";
+import { deleteQuickNotes, putBackQuickNotes } from "./store.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../render/preprocess.js?v=__BUILD__";
 import { numberHeadingsInHtml } from "../notes/heading-numbers.js?v=__BUILD__";
 import { mergeCloudCardsIntoSnapshot } from "../sync/cards.js?v=__BUILD__";
@@ -28,13 +30,36 @@ import { lockPageScroll, unlockPageScroll } from "../ui/overlays.js?v=__BUILD__"
 // straight from the cloud (falling back to the local snapshot offline), so the
 // board can be opened at any time without disturbing whatever you're studying.
 export const qnBoard = {
-  cards: [],       // [{ id, question, answer, category, noteAnchor, updatedAt }]
+  cards: [],       // [{ id, question, answer, status, category, noteAnchor, updatedAt, pinnedAt }]
   // Selected category chips: a Set of category ids, plus the literal "none" for
   // uncategorised. Empty means "All". Multi-select, so several subjects can be
   // read side by side.
   filters: new Set(),
   query: "",       // free-text search across note bodies
-  loading: false
+  loading: false,
+  // Why the list may not be all of it: "" (it is), "unreachable", "offline" or
+  // "signedout". See QN_PROBLEMS.
+  problem: ""
+};
+
+// What the board says when it could not read the cloud: over an empty list, and
+// over this device's own copy.
+const QN_PROBLEMS = {
+  unreachable: {
+    title: "Couldn't read your quick notes from the cloud",
+    body: "Nothing is lost. They will appear here as soon as a sync gets through — or tap Sync Now.",
+    line: "Couldn't reach the cloud — showing the notes on this device."
+  },
+  offline: {
+    title: "You're offline, and your quick notes aren't on this device yet",
+    body: "They will appear here after the first sync. Anything you pin meanwhile is kept.",
+    line: "You're offline — the rest of your notes will appear after the first sync."
+  },
+  signedout: {
+    title: "Your sign-in has lapsed, and your quick notes aren't on this device yet",
+    body: "Sign in again and they will appear here.",
+    line: "Your sign-in has lapsed — the rest of your notes will appear once you sign in."
+  }
 };
 
 // A card passes when nothing is selected (All), or when its own category is
@@ -60,30 +85,69 @@ export function findQuickNoteCategory(id) {
   return state.quickNoteCategories.find((c) => c.id === id) || null;
 }
 
+// When a note was pinned. It is in the note's id (`card-<ms>-<random>`, minted by
+// saveQuickNote), which is the one thing about a note that never changes. The
+// board used to sort and date by `updated_at`, and a sync re-stamps that on
+// every row it writes — so choosing a category moved a note to the top, and a
+// sync could reorder the whole board and call last month's notes "just now".
+// A note without such an id (from a package, or made in Cards) has only its
+// last change to go by.
+export function quickNotePinnedMs(card) {
+  const minted = /^card-(\d{13})-/.exec(String(card?.id || ""));
+  if (minted) return Number(minted[1]);
+  const changed = Date.parse(card?.updatedAt || "");
+  return Number.isFinite(changed) ? changed : 0;
+}
+
+// One note as the board holds it.
+function boardCard(card, anchor) {
+  const pinned = quickNotePinnedMs(card);
+  return {
+    id: String(card.id),
+    question: String(card.question || ""),
+    answer: String(card.answer || ""),
+    status: card.status || null,
+    category: card.category || null,
+    noteAnchor: anchor || null,
+    updatedAt: card.updatedAt || null,
+    pinnedAt: pinned ? new Date(pinned).toISOString() : null
+  };
+}
+
+// Newest pins first — a skim board wants the freshest thoughts on top.
+export function sortQuickNotes(cards) {
+  return cards.sort((a, b) => quickNotePinnedMs(b) - quickNotePinnedMs(a) || String(b.id).localeCompare(String(a.id)));
+}
+
 // Merge cloud cards (authoritative for text/category) with the deck's cloud
 // meta bag (source anchors) and the local snapshot (offline fallback + anchors
 // pinned before anchors were synced).
-export async function loadQuickNotesData() {
+//
+// `cloud: false` reads this device only: right after a sync, which has just put
+// the two in agreement.
+//
+// What could not be read is said in qnBoard.problem, never shown as an empty
+// board: "no quick notes yet" over a failed request is indistinguishable, to the
+// person reading it, from having lost every one of them.
+export async function loadQuickNotesData({ cloud = true } = {}) {
   const deckId = getQuickNotesDeckId();
   const local = await readLocalSnapshotByDeckId(deckId);
   const localCards = local && Array.isArray(local.snapshot.cards) ? local.snapshot.cards : [];
-  const anchorById = new Map(
-    localCards.filter((c) => c.noteAnchor).map((c) => [String(c.id), c.noteAnchor])
-  );
+  const syncedHere = Boolean(local && readLocalDeckIndex().find((e) => e.id === local.localId)?.lastSyncedAt);
+  const localAnchors = { ...noteAnchorsFromMeta(local?.snapshot?.meta) };
+  for (const card of localCards) if (card.noteAnchor) localAnchors[String(card.id)] = card.noteAnchor;
 
   let categories = readCachedQuickNoteCategories();
   if (!categories.length && local) categories = quickNoteCategoriesFromMeta(local.snapshot.meta);
 
-  let cards = localCards.map((c) => ({
-    id: String(c.id),
-    question: String(c.question || ""),
-    answer: String(c.answer || ""),
-    category: c.category || null,
-    noteAnchor: c.noteAnchor || null,
-    updatedAt: c.updatedAt || null
-  }));
+  let cards = localCards.map((c) => boardCard(c, localAnchors[String(c.id)]));
+  let problem = "";
 
-  if (supabaseClient && isSignedIn && navigator.onLine && deckId) {
+  if (cloud && deckId && !(supabaseClient && isSignedIn && navigator.onLine)) {
+    // This device's copy is the board while there is no way to ask — unless it
+    // has never had one.
+    if (!syncedHere) problem = navigator.onLine ? "signedout" : "offline";
+  } else if (cloud && deckId) {
     try {
       // Deliver pending offline meta edits BEFORE the read below, because that
       // read treats the cloud row as authoritative. Reading first would show the
@@ -93,67 +157,92 @@ export async function loadQuickNotesData() {
       await flushPendingQuickNoteCategories();
       await flushPendingQuickNoteAnchors();
 
-      const [deckRes, cardsRes] = await Promise.all([
-        supabaseClient.from("decks").select("meta").eq("id", deckId).maybeSingle(),
-        supabaseClient.from("cards").select("id, question, answer, status, category, updated_at").eq("deck_id", deckId).order("position", { ascending: true })
+      // The same reader a sync uses: paged, and it THROWS on an error or a short
+      // answer rather than handing back part of the list.
+      const [deckRes, byDeck] = await Promise.all([
+        withTimeout(
+          abortable((signal) => supabaseClient.from("decks").select("meta").eq("id", deckId).maybeSingle().abortSignal(signal)),
+          CLOUD_TIMEOUT_MS,
+          "read quick notes"
+        ),
+        fetchCardsForDecks([deckId], "id, deck_id, question, answer, status, category, position, updated_at")
       ]);
-      const cloudAnchors = deckRes.data && !deckRes.error ? noteAnchorsFromMeta(deckRes.data.meta) : {};
-      if (!cardsRes.error && Array.isArray(cardsRes.data)) {
-        // Merged, not replaced. Pins are local writes now, so a note made since
-        // the last sync exists only on this device — reading the cloud straight
-        // into the board would make it disappear the moment you opened the
-        // board, which is exactly the bug the pull-side merge exists to stop.
-        const { cards: mergedCards } = mergeCloudCardsIntoSnapshot(
-          local?.snapshot || { cards: localCards },
-          cardsRes.data,
-          new Date().toISOString()
-        );
-        cards = mergedCards.map((c) => ({
-          id: String(c.id),
-          question: String(c.question || ""),
-          answer: String(c.answer || ""),
-          category: c.category || null,
-          // Cloud anchor first (works on every device), local snapshot second.
-          noteAnchor: cloudAnchors[String(c.id)] || c.noteAnchor || anchorById.get(String(c.id)) || null,
-          updatedAt: c.updatedAt || null
-        }));
-      }
+      if (deckRes.error) throw deckRes.error;
+      const cloudMeta = deckRes.data?.meta || {};
+      const cloudAnchors = noteAnchorsFromMeta(cloudMeta);
+      // Merged, not replaced. Pins are local writes now, so a note made since
+      // the last sync exists only on this device — reading the cloud straight
+      // into the board would make it disappear the moment you opened the
+      // board, which is exactly the bug the pull-side merge exists to stop.
+      const { cards: mergedCards } = mergeCloudCardsIntoSnapshot(
+        local?.snapshot || { cards: localCards },
+        byDeck.get(deckId) || [],
+        new Date().toISOString(),
+        { deletedOnPurpose: quickNotesDeletedIn(cloudMeta, local?.snapshot?.meta) }
+      );
+      // Cloud anchor first (works on every device), local snapshot second.
+      cards = mergedCards.map((c) => boardCard(c, cloudAnchors[String(c.id)] || c.noteAnchor || localAnchors[String(c.id)]));
       // The cloud deck row is authoritative whenever we could read it —
       // including when it comes back empty. Preferring the local cache on an
       // empty cloud set meant deleting your last category on another device
       // never propagated: the stale cache kept resurrecting it here.
-      if (deckRes.data && !deckRes.error) categories = quickNoteCategoriesFromMeta(deckRes.data.meta);
+      if (deckRes.data) categories = quickNoteCategoriesFromMeta(cloudMeta);
 
       // Repair pins made before anchors were synced: any anchor this device
       // still has locally but the cloud doesn't gets pushed up once, so the
-      // source button comes back here and appears on other devices too. Only
-      // safe when the cloud card list actually loaded — pruning against the
-      // local fallback list would delete anchors for cards this device simply
-      // hasn't pulled yet.
-      if (!cardsRes.error && Array.isArray(cardsRes.data)) {
-        const backfill = {};
-        for (const card of cards) {
-          const id = String(card.id);
-          if (cloudAnchors[id]) continue;
-          const trimmed = trimNoteAnchor(anchorById.get(id));
-          if (trimmed) backfill[id] = trimmed;
-        }
-        const liveIds = new Set(cards.map((c) => String(c.id)));
-        const orphaned = Object.keys(cloudAnchors).some((id) => !liveIds.has(String(id)));
-        if (Object.keys(backfill).length || orphaned) {
-          saveQuickNoteAnchors(backfill, { keepIds: liveIds });
-        }
+      // source button comes back here and appears on other devices too.
+      const backfill = {};
+      for (const card of cards) {
+        if (cloudAnchors[card.id]) continue;
+        const trimmed = trimNoteAnchor(localAnchors[card.id]);
+        if (trimmed) backfill[card.id] = trimmed;
       }
+      if (Object.keys(backfill).length) saveQuickNoteAnchors(backfill);
     } catch (error) {
-      console.warn("Quick notes cloud load failed; using local snapshot", error);
+      console.warn("Quick notes cloud load failed; using this device's copy", error);
+      problem = "unreachable";
     }
   }
 
   state.quickNoteCategories = normalizeQuickNoteCategories(categories);
   writeCachedQuickNoteCategories(state.quickNoteCategories);
-  // Newest pins first — a skim board wants the freshest thoughts on top.
-  cards.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
-  qnBoard.cards = cards;
+  qnBoard.cards = sortQuickNotes(cards);
+  qnBoard.problem = problem;
+}
+
+// A sync has just finished (src/sync/reconcile.js). An open board shows what it
+// brought without being closed and opened again — and a board that could not be
+// read fills in. Left alone under an open menu, and not repainted at all when
+// nothing moved, so a background sync is never felt.
+export async function refreshQuickNotesBoardAfterSync() {
+  if (!el.quickNotesBoard || el.quickNotesBoard.hidden || qnBoard.loading) return;
+  if (document.querySelector(".qn-cat-menu")) return;
+  const before = JSON.stringify([qnBoard.cards, qnBoard.problem, state.quickNoteCategories]);
+  await loadQuickNotesData({ cloud: false });
+  if (el.quickNotesBoard.hidden) return;
+  if (JSON.stringify([qnBoard.cards, qnBoard.problem, state.quickNoteCategories]) === before) return;
+  repaintQuickNotesBoard();
+}
+
+// Paint again without losing the reader's place in the list.
+export function repaintQuickNotesBoard() {
+  const top = el.qnBody.scrollTop;
+  renderQuickNotesBoard();
+  el.qnBody.scrollTop = top;
+}
+
+// Everything the board remembers, dropped: signing out, or another account
+// signing in. See resetLocalLibrary in src/boot.js.
+export function forgetQuickNotesBoard() {
+  if (el.quickNotesBoard && !el.quickNotesBoard.hidden) closeQuickNotesBoard();
+  qnBoard.cards = [];
+  qnBoard.filters.clear();
+  qnBoard.query = "";
+  qnBoard.problem = "";
+  state.quickNoteCategories = [];
+  setQnDeckNotesCache(null);
+  setQnReturnState(null);
+  try { localStorage.removeItem(QUICK_NOTE_CATEGORIES_CACHE_KEY); } catch (_) {}
 }
 
 export function quickNoteCounts(cards = quickNotesMatchingQuery()) {
@@ -204,8 +293,8 @@ export function renderQnCard(card) {
   const catLabel = cat
     ? `<span class="qn-chip-dot" style="background:${cat.color}"></span>${escapeHtml(cat.name)}`
     : `<span class="qn-chip-dot qn-dot-empty"></span><span class="qn-card-cat-empty">Set category</span>`;
-  const when = formatRelativeTime(card.updatedAt);
-  const time = when ? `<time class="qn-card-time" datetime="${escapeHtml(card.updatedAt || "")}">${escapeHtml(when)}</time>` : "";
+  const when = formatRelativeTime(card.pinnedAt || card.updatedAt);
+  const time = when ? `<time class="qn-card-time" datetime="${escapeHtml(card.pinnedAt || card.updatedAt || "")}">${escapeHtml(when)}</time>` : "";
   const classes = `qn-card${cat ? "" : " qn-card-uncat"}`;
   return `<article class="${classes}" data-qn-card="${escapeHtml(card.id)}" style="--qn-accent:${accent}">
     <div class="qn-card-top">
@@ -216,6 +305,7 @@ export function renderQnCard(card) {
     <div class="qn-card-foot">
       ${source}
       <button type="button" class="qn-card-copy" data-qn-copy="${escapeHtml(card.id)}" title="Copy this note" aria-label="Copy this note">&#128203;</button>
+      <button type="button" class="qn-card-copy qn-card-delete" data-qn-delete="${escapeHtml(card.id)}" title="Delete this note" aria-label="Delete this note">&#128465;</button>
     </div>
   </article>`;
 }
@@ -223,6 +313,10 @@ export function renderQnCard(card) {
 export function updateQnSummary(matching = quickNotesMatchingQuery()) {
   const total = qnBoard.cards.length;
   const cats = state.quickNoteCategories.length;
+  if (qnBoard.problem && total) {
+    el.qnSummary.textContent = QN_PROBLEMS[qnBoard.problem].line;
+    return;
+  }
   if (!total) {
     el.qnSummary.textContent = "Pinned snippets across all your files, at a glance.";
     return;
@@ -286,6 +380,11 @@ export function renderQuickNotesBoard() {
 
   if (qnBoard.loading) {
     el.qnBody.innerHTML = `<div class="qn-empty">Loading your quick notes&#8230;</div>`;
+    return;
+  }
+  if (!qnBoard.cards.length && qnBoard.problem) {
+    const { title, body } = QN_PROBLEMS[qnBoard.problem];
+    el.qnBody.innerHTML = `<div class="qn-empty"><p class="qn-empty-title">${escapeHtml(title)}</p><p>${escapeHtml(body)}</p></div>`;
     return;
   }
   if (!qnBoard.cards.length) {
@@ -404,19 +503,34 @@ export async function jumpToQuickNoteSource(cardId) {
   // part of this same navigation — they must not record on top of it.
   recordNavHistory({ cardId });
   closeQuickNotesBoard();
-  if (onAnchorSourceDeck(anchor)) { scheduleNoteJump(anchor); return; }
-  setStatus("Opening the source file…");
-  if (anchor.deckLocalId && (await suppressNavRecording(() => loadDeckFromLibrary(anchor.deckLocalId)))) {
-    scheduleNoteJump(anchor);
+  await openAnchorSource(anchor, suppressNavRecording);
+}
+
+// Delete one note. Undo puts it back exactly as it was — same place, category
+// and source link — whether or not a sync has carried the deletion meanwhile.
+export async function deleteQuickNote(cardId) {
+  const card = qnBoard.cards.find((c) => String(c.id) === String(cardId));
+  if (!card) return;
+  const removed = await deleteQuickNotes([card.id], [card]);
+  if (!removed.length) {
+    showToast("Couldn't delete that note — nothing was changed", "error");
     return;
   }
-  if (anchor.deckId && supabaseClient && navigator.onLine) {
-    suppressNavRecording(() => loadWebDeck(anchor.deckId))
-      .then(() => scheduleNoteJump(anchor))
-      .catch(() => setStatus("Couldn't open the source file for this note.", "error"));
-    return;
-  }
-  setStatus("Couldn't open the source file for this note — it isn't available on this device.", "error");
+  qnBoard.cards = qnBoard.cards.filter((c) => String(c.id) !== String(card.id));
+  repaintQuickNotesBoard();
+  // Named, so that deleting a second note gets a message (and an Undo) of its own:
+  // two identical toasts are shown as one.
+  const text = card.question.replace(/\s+/g, " ").trim();
+  showToast(`Deleted “${text.length > 40 ? `${text.slice(0, 39)}…` : text}”`, "info", {
+    action: {
+      label: "Undo",
+      onClick: async () => {
+        if (!(await putBackQuickNotes(removed))) return;
+        if (!qnBoard.cards.some((c) => String(c.id) === String(card.id))) qnBoard.cards = sortQuickNotes([...qnBoard.cards, card]);
+        repaintQuickNotesBoard();
+      }
+    }
+  });
 }
 
 // Copy a note's text straight to the clipboard — the most common thing to want
@@ -713,10 +827,7 @@ export async function saveQuickNote(rawText, button, sourceAnchor = null) {
 
   // Mirror into the open board so a pin shows up without a reload.
   if (Array.isArray(qnBoard.cards)) {
-    qnBoard.cards.unshift({
-      id: cardId, question: text, answer: "", category: null,
-      noteAnchor: anchor || null, updatedAt: now
-    });
+    qnBoard.cards.unshift(boardCard({ ...quickCard, updatedAt: now }, anchor));
   }
 
   setStatus("Saved to quick_notes.");
