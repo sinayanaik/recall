@@ -1,3 +1,6 @@
+There are two dictionaries here: the English in wn31/ and the Hindi in hi1/, whose
+sources and licence are at the end of this file.
+
 The dictionary in wn31/ was made by tools/build-dictionary.mjs from the two works
 below. It is a selection from them in another format: names and long phrases are
 left out, at most six meanings of a part of speech are kept, and CMUdict's
@@ -82,3 +85,37 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+================================================================================
+The Hindi in hi1/
+================================================================================
+
+The dictionary in hi1/ was made by tools/build-hindi.mjs from the two works below.
+It is a selection from them in another format: names and long phrases are left out,
+terms that arrived broken are dropped, formal and everyday words are told apart by
+tools/hindi-register.mjs, each meaning is matched to one of WordNet's where it can
+be, and words neither work has are given a synonym's or their base word's, marked
+as such. Words written by an AI are marked as well.
+
+Each work allows its use under the GNU General Public License, version 3: the first
+because CC BY-SA 4.0 names that licence as one its adaptations may be given under,
+the second because it is offered under version 2 "or any later version". The files
+in hi1/, which are made of both, are therefore offered under the GNU General Public
+License, version 3. Its text is in GPL-3.txt, beside this file. What they are made
+from and with, named here and at the top of tools/build-hindi.mjs, is their source.
+
+@langle/en-hi 2027.101.0 (https://www.npmjs.com/package/@langle/en-hi)
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
+https://creativecommons.org/licenses/by-sa/4.0/
+  - English Wiktionary, its translation tables and its Hindi entries, extracted by
+    wiktextract and published by kaikki.org. By the contributors to Wiktionary,
+    listed in each page's history. CC BY-SA 4.0.
+  - The order of some words: FrequencyWords, Hindi 2018 list, by Hermit Dave, from
+    the OpenSubtitles 2018 corpus (OPUS). CC BY-SA 4.0.
+  - Words those do not have: written by an AI, run for Langle. Each is marked "ai".
+  Its Wikidata names are not used.
+
+FreeDict English-Hindi dictionary (https://freedict.org/), from Shabdanjali,
+Language Technologies Research Centre, IIIT Hyderabad
+Copyright 2000-2018 FreeDict contributors
+GNU General Public License, version 2 or (at your option) any later version
