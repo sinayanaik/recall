@@ -61,7 +61,7 @@ if (!LANGLE || !FREEDICT) {
   process.exit(2);
 }
 
-const MAX_GROUPS = 5; // of one part of speech
+const MAX_GROUPS = 5; // of one part of speech, from a dictionary that does not number them as the card does
 const MAX_TERMS = 4; // of one register, in one group
 const MAX_TERM_CHARS = 44;
 const MAX_HINT_CHARS = 64;
@@ -86,7 +86,8 @@ const MISSPELT = [["बिज्ञान", "विज्ञान"], ["ब्�
 
 // What the sources have against a word and is not what it means.
 const WRONG = new Map(Object.entries({
-  fear: ["भद्दा दिखनेवाला व्यक्ति"], defeat: ["जीतना"], princess: ["रानी", "महारानी"], river: ["शैलजा"], motion: ["चलना"], weakness: ["शौक"], fell: ["गिराना"], mass: ["क्रीस्त याग"]
+  fear: ["भद्दा दिखनेवाला व्यक्ति"], defeat: ["जीतना"], princess: ["रानी", "महारानी"], river: ["शैलजा"], motion: ["चलना"], weakness: ["शौक"], fell: ["गिराना"], mass: ["क्रीस्त याग"],
+  slavonic: ["ऊरोप में दासवृत्ति करनेवाले लोगों की भाषा"]
 }));
 const notWrong = (word) => (term) => !WRONG.get(word)?.includes(term);
 
@@ -310,7 +311,7 @@ for (const [word, senses] of english) {
   senses.forEach((sense, i) => {
     const at = groups.findIndex((g) => g.pos === sense.pos && g.sense === i + 1);
     const found = formalFor.get(meaningKey(sense));
-    if (!found || groups[at]?.formal.length || (at === -1 && groups.filter((g) => g.pos === sense.pos).length >= MAX_GROUPS)) return;
+    if (!found || groups[at]?.formal.length) return;
     const { from, group } = found;
     const note = byAi(group.note) ? "ai" : `=${from}`;
     if (at !== -1) {

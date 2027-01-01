@@ -37,7 +37,7 @@ instead. Hindi letters only. The build stops at a line it cannot read and names 
 
 | File | What is in it |
 |---|---|
-| `a.txt` … `z.txt` | Single words: for most, their first three meanings |
+| `a.txt` … `z.txt` | Single words: their first three meanings, and every meaning of the 5,000 commonest |
 | `phrases.txt` | Common phrases and phrasal verbs: *give up*, *look after* |
 | `by-rule.txt` | Words that follow from another by rule: *-ly* (रूप से), *-ness* (ता), "relating to" (-संबंधी) |
 | `kinds.txt` | Not translations. For rare species, medicines, peoples and units Hindi has no word of its own, and this says what kind of thing it is: *aardwolf* स्तनपायी-विशेष. `tools/dictionary-check.mjs` does not count them as translated |

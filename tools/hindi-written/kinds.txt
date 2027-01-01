@@ -658,7 +658,6 @@ ardeidae 1: पक्षी-कुल
 ardisia 1: पादप-वंश
 arecaceae 1: पादप-कुल
 arecidae 1: पादप-वर्ग
-arenaria 1: पादप-वंश
 arenaviridae 1: विषाणु-विशेष
 arenavirus 1: विषाणु-विशेष
 arenga 1: पादप-वंश
@@ -1404,7 +1403,6 @@ calamagrostis 1: पादप-वंश
 calamint 1: शाकीय पादप-विशेष
 calamintha 1: पादप-वंश
 calamus 1: तालवृक्ष-विशेष
-calan 1: रक्तवाहिका-शिथिलक औषध
 calandrinia 1: पादप-वंश
 calanthe 1: ऑर्किड-पुष्प विशेष
 calapooya 1: अमेरिकी आदिवासी-जन
@@ -1536,7 +1534,6 @@ caproidae 1: मत्स्य-कुल
 capromyidae 1: स्तनपायी-कुल
 capros 1: मत्स्य-वंश
 capsella 1: पादप-वंश
-capsid 1: मत्कुण-विशेष
 capsidae 1: संधिपाद-कुल
 captopril 1: उच्चरक्तचाप-रोधी औषध
 capulin 1: फलवृक्ष-विशेष
@@ -1579,7 +1576,6 @@ caretta 1: सरीसृप-वंश
 carex 1: पादप-वंश
 cariama 1: पक्षी-वंश
 cariamidae 1: पक्षी-कुल
-carib 1: अमेरिकी आदिवासी-जन
 caribe 1: मत्स्य-विशेष
 carica 1: पादप-वंश
 caricaceae 1: पादप-कुल
@@ -1677,7 +1673,6 @@ cavalla 1: मत्स्य-विशेष
 cavia 1: स्तनपायी-वंश
 caviidae 1: स्तनपायी-कुल
 cavy 1: कृंतक-विशेष
-cayuga 1: अमेरिकी आदिवासी-जन
 cayuse 1: अश्व-विशेष
 cazique 1: गायक पक्षी-विशेष
 cdna 1: बहुलक-विशेष
@@ -1686,7 +1681,6 @@ cebuano 1: भाषा-विशेष
 cebuella 1: स्तनपायी-वंश
 cebus 1: स्तनपायी-वंश
 cecidomyidae 1: संधिपाद-कुल
-cecropia 1: पादप-वंश
 cecropiaceae 1: पादप-कुल
 cedarbird 1: गायक पक्षी-विशेष
 cedi 1: मुद्रा-मात्रक विशेष
@@ -2037,7 +2031,6 @@ chub 1: मत्स्य-विशेष
 chuckwalla 1: गोधिका-विशेष
 chufa 1: अनूप-पादप विशेष
 chunga 1: जलचर पक्षी-विशेष
-chuvash 1: तुर्की-जन
 chymosin 1: प्रकिण्व-विशेष
 chytridiaceae 1: कवक-कुल
 chytridiales 1: कवक-गण
@@ -2203,7 +2196,6 @@ coigue 1: वृक्ष-विशेष
 colaptes 1: पक्षी-वंश
 colbert 1: व्यंजनरस-विशेष
 colchicaceae 1: पादप-कुल
-colchicine 1: पीड़ाहर औषध-विशेष
 colchicum 1: पादप-वंश
 coleonyx 1: सरीसृप-वंश
 colicroot 1: कंद-पादप विशेष
@@ -2414,7 +2406,6 @@ cowpea 1: फल-विशेष
 coxsackievirus 1: विषाणु-विशेष
 coydog 1: स्तनपायी-विशेष
 coyol 1: तालवृक्ष-विशेष
-crabapple 1: फलवृक्ष-विशेष
 cracidae 1: पक्षी-कुल
 crackerberry 1: वृक्ष-विशेष
 cracticidae 1: पक्षी-कुल
@@ -3010,7 +3001,6 @@ dryopithecus 1: स्तनपायी-वंश
 dryopteridaceae 1: पर्णांग-कुल
 dryopteris 1: पर्णांग-वंश
 drypis 1: शाकीय पादप-विशेष
-ds 1: रासायनिक तत्त्व-विशेष
 dscdna 1: बहुलक-विशेष
 dubnium 1: रासायनिक तत्त्व-विशेष
 dubonnet 1: द्राक्षा-मद्य विशेष
@@ -3372,7 +3362,6 @@ exacum 1: पादप-वंश
 exaeretodon 1: सरीसृप-वंश
 exbibit 1: संगणक-स्मृति मात्रक
 exbibyte 1: संगणक-स्मृति मात्रक
-exmoor 1: मेष-विशेष
 exocoetidae 1: मत्स्य-कुल
 exocycloida 1: प्राणी-गण
 exonuclease 1: प्रकिण्व-विशेष
@@ -3561,7 +3550,6 @@ fringepod 1: शाकीय पादप-विशेष
 fringilla 1: पक्षी-वंश
 fringillidae 1: पक्षी-कुल
 fritillaria 1: पादप-वंश
-fritillary 1: कंद-पादप विशेष
 friuli 1: भाषा-विशेष
 friulian 1: भाषा-विशेष
 froelichia 1: पादप-वंश
@@ -4009,7 +3997,6 @@ hahnium 1: रासायनिक तत्त्व-विशेष
 hairstreak 1: तितली-विशेष
 hairtail 1: मत्स्य-विशेष
 hakea 1: पादप-वंश
-hakka 1: एशिया-निवासी
 halchidhoma 1: अमेरिकी आदिवासी-जन
 halcion 1: शामक-निद्रापक औषध
 haldol 1: मनोविक्षिप्ति-रोधी औषध
@@ -4146,7 +4133,6 @@ hepaticae 1: पादप-वर्ग
 hepaticopsida 1: पादप-वर्ग
 heptane 1: कार्बनिक यौगिक-विशेष
 heracleum 1: पादप-वंश
-herero 1: अफ़्रीका-निवासी
 heritiera 1: पादप-वंश
 hermannia 1: पादप-वंश
 hermissenda 1: मृदुकवची-वंश
@@ -4524,7 +4510,6 @@ isoniazid 1: जीवाणुरोधी औषध-विशेष
 isopoda 1: प्राणी-गण
 isoproterenol 1: औषध-विशेष
 isoptera 1: प्राणी-गण
-isoptin 1: रक्तवाहिका-शिथिलक औषध
 isopyrum 1: पादप-वंश
 isordil 1: औषध-विशेष
 isosorbide 1: औषध-विशेष
@@ -4618,7 +4603,6 @@ kahikatea 1: शंकुवृक्ष-विशेष
 kahlua 1: मधुर सुगंधित मद्य
 kainite 1: खनिज-विशेष
 kakatoe 1: पक्षी-वंश
-kaki 1: फलवृक्ष-विशेष
 kalansuwa 1: शिरोवस्त्र-विशेष
 kalantas 1: वृक्ष-विशेष
 kalapooia 1: अमेरिकी आदिवासी-जन
@@ -4654,7 +4638,6 @@ kat 1: उत्तेजक औषध-विशेष
 katharevusa 1: भाषा-विशेष
 katsuwonidae 1: मत्स्य-कुल
 katsuwonus 1: मत्स्य-वंश
-kauri 1: प्राकृतिक राल-विशेष
 kaury 1: शंकुवृक्ष-विशेष
 kava 1: मद्य-विशेष
 kavakava 1: मद्य-विशेष
@@ -4703,7 +4686,6 @@ kibibyte 1: संगणक-स्मृति मात्रक
 kibit 1: संगणक-स्मृति मात्रक
 kichaga 1: भाषा-विशेष
 kichai 1: अमेरिकी आदिवासी-जन
-kickapoo 1: अमेरिकी आदिवासी-जन
 kieserite 1: खनिज-विशेष
 kiggelaria 1: पादप-वंश
 kildeer 1: तटीय पक्षी-विशेष
@@ -4721,7 +4703,6 @@ kinkajou 1: स्तनपायी-विशेष
 kinosternidae 1: सरीसृप-कुल
 kinosternon 1: सरीसृप-वंश
 kinyarwanda 1: भाषा-विशेष
-kiowa 1: अमेरिकी आदिवासी-जन
 kirkia 1: पादप-वंश
 kishke 1: व्यंजन-विशेष
 kiswahili 1: भाषा-विशेष
@@ -4765,7 +4746,6 @@ krubi 1: शाकीय पादप-विशेष
 krummhorn 1: वाद्य-विशेष
 krypterophaneron 1: मत्स्य-वंश
 kuchean 1: भाषा-विशेष
-kui 1: द्रविड़-जन
 kuki 1: भाषा-विशेष
 kulanapan 1: भाषा-विशेष
 kumis 1: मद्य-विशेष
@@ -4884,7 +4864,6 @@ lappula 1: पादप-वंश
 lardizabala 1: पादप-वंश
 lardizabalaceae 1: पादप-कुल
 largemouth 1: मत्स्य-विशेष
-lari 1: मुद्रा-मात्रक विशेष
 laricariidae 1: मत्स्य-कुल
 larid 1: समुद्री पक्षी-विशेष
 laridae 1: पक्षी-कुल
@@ -5004,7 +4983,6 @@ leptodactylid 1: मंडूक-विशेष
 leptodactylidae 1: उभयचर-कुल
 leptodactylus 1: उभयचर-वंश
 leptoglossus 1: संधिपाद-वंश
-lepton 1: मुद्रा-मात्रक विशेष
 leptopteris 1: पर्णांग-वंश
 leptoptilus 1: पक्षी-वंश
 leptospira 1: जीवाणु-विशेष
@@ -5122,7 +5100,6 @@ littorinidae 1: मृदुकवची-कुल
 liverleaf 1: शाकीय पादप-विशेष
 liverpudlian 1: यूरोप-निवासी
 livistona 1: पादप-वंश
-livonian 1: यूरोप-निवासी
 liza 1: मत्स्य-विशेष
 lizardfish 1: मत्स्य-विशेष
 lm 1: मापन-मात्रक विशेष
@@ -5384,7 +5361,6 @@ mammuthus 1: स्तनपायी-वंश
 mammutidae 1: स्तनपायी-कुल
 mamo 1: गायक पक्षी-विशेष
 mamoncillo 1: फलवृक्ष-विशेष
-manat 1: मुद्रा-मात्रक विशेष
 mancunian 1: यूरोप-निवासी
 manda 1: भाषा-विशेष
 mandara 1: भाषा-विशेष
@@ -5409,7 +5385,6 @@ maniraptora 1: प्राणी-गण
 manis 1: स्तनपायी-वंश
 mannitol 1: मूत्रल औषध-विशेष
 manroot 1: लता-विशेष
-mansi 1: रूसी जन
 manteidae 1: संधिपाद-कुल
 manteodea 1: प्राणी-गण
 mantidae 1: संधिपाद-कुल
@@ -5606,8 +5581,6 @@ menippe 1: संधिपाद-वंश
 meniscium 1: पर्णांग-वंश
 menispermaceae 1: पादप-कुल
 menispermum 1: पादप-वंश
-menominee 1: अमेरिकी आदिवासी-जन
-menomini 1: अमेरिकी आदिवासी-जन
 menopon 1: संधिपाद-वंश
 menotyphla 1: प्राणी-गण
 mentha 1: पादप-वंश
@@ -6037,8 +6010,6 @@ naga 1: भाषा-विशेष
 nagami 1: फलवृक्ष-विशेष
 nageia 1: पादप-वंश
 nagi 1: शंकुवृक्ष-विशेष
-nahuatl 1: अमेरिकी आदिवासी-जन
-naiad 1: जलीय पादप-विशेष
 naiadaceae 1: पादप-कुल
 naiadales 1: पादप-गण
 naias 1: पादप-वंश
@@ -6057,7 +6028,6 @@ nancere 1: भाषा-विशेष
 nandrolone 1: अंतःस्राव-विशेष
 nanomia 1: आंतरगुही जीव-विशेष
 nanovolt 1: मापन-मात्रक विशेष
-nanticoke 1: अमेरिकी आदिवासी-जन
 nantua 1: व्यंजनरस-विशेष
 napa 1: शाकीय पादप-विशेष
 napaea 1: पादप-वंश
@@ -6197,7 +6167,6 @@ nomia 1: संधिपाद-वंश
 nonsteroid 1: कार्बनिक यौगिक-विशेष
 nonsteroidal 1: कार्बनिक यौगिक-विशेष
 nontricyclic 1: अवसादरोधी औषध-विशेष
-nootka 1: अमेरिकी आदिवासी-जन
 nopal 1: नागफनी-विशेष
 nopalea 1: पादप-वंश
 norethandrolone 1: गर्भपोषक अंतःस्राव-विशेष
@@ -6309,7 +6278,6 @@ oecanthus 1: संधिपाद-वंश
 oedogoniaceae 1: आदिजीव-कुल
 oedogoniales 1: आदिजीव-गण
 oedogonium 1: आदिजीव-वंश
-oenanthe 1: पादप-वंश
 oenothera 1: पादप-वंश
 oersted 1: मापन-मात्रक विशेष
 oestridae 1: संधिपाद-कुल
@@ -6407,7 +6375,6 @@ orchestiidae 1: संधिपाद-कुल
 orchidaceae 1: पादप-कुल
 orchidales 1: पादप-गण
 orchil 1: रंजक-विशेष
-orchis 1: ऑर्किड-पुष्प विशेष
 orcinus 1: स्तनपायी-वंश
 oreamnos 1: स्तनपायी-वंश
 orectolobidae 1: मत्स्य-कुल
@@ -6497,8 +6464,6 @@ otariidae 1: स्तनपायी-कुल
 othonna 1: गुल्म-विशेष
 otides 1: प्राणी-गण
 otididae 1: पक्षी-कुल
-oto 1: अमेरिकी आदिवासी-जन
-otoe 1: अमेरिकी आदिवासी-जन
 otterhound 1: शिकारी-श्वान विशेष
 otus 1: पक्षी-वंश
 ouguiya 1: मुद्रा-मात्रक विशेष
@@ -7014,7 +6979,6 @@ piddock 1: द्विकपाटी सीपी-विशेष
 pidlimdi 1: भाषा-विशेष
 pierid 1: तितली-विशेष
 pieridae 1: संधिपाद-कुल
-pieris 1: पादप-वंश
 pigfish 1: मत्स्य-विशेष
 pignut 1: वृक्ष-विशेष
 pigweed 1: शाकीय पादप-विशेष
@@ -7029,7 +6993,6 @@ pilotfish 1: मत्स्य-विशेष
 pilularia 1: पर्णांग-वंश
 pimenta 1: पादप-वंश
 pimozide 1: मनोविक्षिप्ति-रोधी औषध
-pimpernel 1: शाकीय पादप-विशेष
 pimpinella 1: पादप-वंश
 pinaceae 1: पादप-कुल
 pinche 1: वानर-विशेष
@@ -7282,17 +7245,14 @@ pomaderris 1: पादप-वंश
 pomatomidae 1: मत्स्य-कुल
 pomatomus 1: मत्स्य-वंश
 pome 1: फल-विशेष
-pomo 1: अमेरिकी आदिवासी-जन
 pomolobus 1: मत्स्य-वंश
 pomoxis 1: मत्स्य-वंश
-ponca 1: अमेरिकी आदिवासी-जन
 poncirus 1: पादप-वंश
 ponderosa 1: शंकुवृक्ष-विशेष
 pongamia 1: पादप-वंश
 pongid 1: वानर-विशेष
 pongidae 1: स्तनपायी-कुल
 pongo 1: स्तनपायी-वंश
-ponka 1: अमेरिकी आदिवासी-जन
 ponstel 1: शोथरोधी पीड़ाहर औषध
 pontederia 1: पादप-वंश
 pontederiaceae 1: पादप-कुल
@@ -7556,7 +7516,6 @@ puffball 1: कवक-विशेष
 puffbird 1: पक्षी-विशेष
 puffinus 1: पक्षी-वंश
 pujunan 1: भाषा-विशेष
-puka 1: गुल्म-विशेष
 puku 1: कुरंग-विशेष
 pul 1: मुद्रा-मात्रक विशेष
 pula 1: मुद्रा-मात्रक विशेष
@@ -7655,7 +7614,6 @@ quat 1: उत्तेजक औषध-विशेष
 quechuan 1: भाषा-विशेष
 queenfish 1: मत्स्य-विशेष
 quercitron 1: रंजक-विशेष
-quetzal 1: मुद्रा-मात्रक विशेष
 quiaquia 1: मत्स्य-विशेष
 quickset 1: पादप-वृंत विशेष
 quillwort 1: संवहनी पादप-विशेष
@@ -7862,7 +7820,6 @@ rimactane 1: जीवाणुरोधी औषध-विशेष
 rimu 1: शंकुवृक्ष-विशेष
 ringdove 1: कपोत-विशेष
 ringhals 1: सर्प-विशेष
-ringtail 1: स्तनपायी-विशेष
 rinkhals 1: सर्प-विशेष
 rioja 1: द्राक्षा-मद्य विशेष
 riparia 1: पक्षी-वंश
@@ -7952,7 +7909,6 @@ ryegrass 1: तृण-विशेष
 rynchopidae 1: पक्षी-कुल
 rynchops 1: पक्षी-वंश
 rypticus 1: मत्स्य-वंश
-ryukyuan 1: एशिया-निवासी
 sabahan 1: एशिया-निवासी
 sabal 1: पादप-वंश
 sabayon 1: मिष्टान्न-विशेष
@@ -7988,7 +7944,6 @@ salian 1: यूरोप-निवासी
 salicaceae 1: पादप-कुल
 salicales 1: पादप-गण
 salicornia 1: पादप-वंश
-salish 1: भाषा-विशेष
 salishan 1: भाषा-विशेष
 salix 1: पादप-वंश
 salmo 1: मत्स्य-वंश
@@ -8053,7 +8008,6 @@ sansevieria 1: संवहनी पादप-विशेष
 santalaceae 1: पादप-कुल
 santalales 1: पादप-गण
 santalum 1: पादप-वंश
-santee 1: अमेरिकी आदिवासी-जन
 santims 1: मुद्रा-मात्रक विशेष
 santolina 1: पादप-वंश
 sanvitalia 1: पादप-वंश
@@ -8394,7 +8348,6 @@ sibine 1: भाषा-विशेष
 sicklepod 1: उपगुल्म-विशेष
 sida 1: पादप-वंश
 sidalcea 1: पादप-वंश
-sidecar 1: मद्य-मिश्रण विशेष
 siderite 1: लौह-अयस्क विशेष
 sideritis 1: पादप-वंश
 sigmodon 1: स्तनपायी-वंश
@@ -8461,7 +8414,6 @@ sium 1: पादप-वंश
 sivapithecus 1: वानर-विशेष
 sixpack 1: पात्र-विशेष
 skag 1: अहिफेनी औषध-विशेष
-skagit 1: अमेरिकी आदिवासी-जन
 skilletfish 1: मत्स्य-विशेष
 skirret 1: अनूप-पादप विशेष
 skunkbush 1: गुल्म-विशेष
@@ -8626,7 +8578,6 @@ spironolactone 1: अधिवृक्क-स्टेरॉयड विशे
 spirula 1: मृदुकवची-विशेष
 spirulidae 1: मृदुकवची-कुल
 spittlebug 1: कीट-विशेष
-spitz 1: श्वान-विशेष
 spizella 1: पक्षी-वंश
 spleenwort 1: पर्णांग-विशेष
 splitworm 1: शलभ-विशेष
@@ -8949,11 +8900,9 @@ tanoan 1: भाषा-विशेष
 tansy 1: संवहनी पादप-विशेष
 tantalite 1: खनिज-विशेष
 tantilla 1: सरीसृप-वंश
-tapa 1: वल्कल-विशेष
 tapenade 1: उपदंश-विशेष
 tapiridae 1: स्तनपायी-कुल
 tapirus 1: स्तनपायी-वंश
-tappa 1: वल्कल-विशेष
 taracahitian 1: निवासी-विशेष
 tarahumara 1: निवासी-विशेष
 taraktagenos 1: पादप-वंश
@@ -9177,7 +9126,6 @@ thymelaeaceae 1: पादप-कुल
 thymelaeales 1: पादप-गण
 thymol 1: कार्बनिक यौगिक-विशेष
 thymosin 1: अंतःस्राव-विशेष
-thymus 1: पादप-वंश
 thyreophora 1: प्राणी-गण
 thyreophoran 1: प्राणी-गण
 thyrocalcitonin 1: अवटु-अंतःस्राव
@@ -9233,7 +9181,6 @@ titanosaurian 1: दैत्य-सरट विशेष
 titanosauridae 1: सरीसृप-कुल
 titanosaurus 1: सरीसृप-वंश
 tithonia 1: संवहनी पादप-विशेष
-titi 1: वृक्ष-विशेष
 tiyin 1: मुद्रा-मात्रक विशेष
 tm 1: धातु-तत्त्व विशेष
 tmv 1: विषाणु-विशेष
@@ -9439,7 +9386,6 @@ trunkfish 1: मत्स्य-विशेष
 trypetidae 1: संधिपाद-कुल
 trypsinogen 1: प्रकिण्व-विशेष
 tshiluba 1: भाषा-विशेष
-tsimshian 1: अमेरिकी आदिवासी-जन
 tsouic 1: भाषा-विशेष
 tsuga 1: पादप-वंश
 tswana 1: अफ़्रीका-निवासी
@@ -9459,7 +9405,6 @@ tulostoma 1: कवक-वंश
 tulostomaceae 1: कवक-कुल
 tulostomataceae 1: कवक-कुल
 tulostomatales 1: कवक-गण
-tulu 1: द्रविड़-जन
 tumblebug 1: भृंग-विशेष
 tunaburger 1: व्यंजन-विशेष
 tunga 1: संधिपाद-वंश
@@ -9470,7 +9415,6 @@ tunguz 1: भाषा-विशेष
 tunicata 1: जीव-संघ
 tupaia 1: स्तनपायी-वंश
 tupaiidae 1: स्तनपायी-कुल
-tupi 1: निवासी-विशेष
 tupinambis 1: सरीसृप-वंश
 turaco 1: पक्षी-विशेष
 turacou 1: पक्षी-विशेष
@@ -9490,7 +9434,6 @@ turreae 1: वृक्ष-विशेष
 turritis 1: पादप-वंश
 tursiops 1: स्तनपायी-वंश
 turtlehead 1: अनूप-पादप विशेष
-tuscarora 1: अमेरिकी आदिवासी-जन
 tussah 1: शलभ-विशेष
 tusseh 1: शलभ-विशेष
 tusser 1: शलभ-विशेष
@@ -9526,11 +9469,8 @@ uakari 1: वानर-विशेष
 ubiquinone 1: रासायनिक यौगिक-विशेष
 ubykh 1: भाषा-विशेष
 uca 1: संधिपाद-वंश
-udmurt 1: रूसी जन
 ugaritic 1: भाषा-विशेष
 ugli 1: खाद्य फल-विशेष
-uighur 1: तुर्की-जन
-uigur 1: तुर्की-जन
 uintathere 1: स्तनपायी-विशेष
 uintatheriidae 1: स्तनपायी-कुल
 uintatherium 1: स्तनपायी-वंश
@@ -9606,7 +9546,6 @@ ustilago 1: कवक-वंश
 uta 1: सरीसृप-वंश
 utahan 1: अमेरिका-निवासी
 utahraptor 1: दैत्य-सरट विशेष
-ute 1: अमेरिकी आदिवासी-जन
 utricularia 1: पादप-वंश
 uub 1: रासायनिक तत्त्व-विशेष
 uuh 1: रासायनिक तत्त्व-विशेष
@@ -9615,7 +9554,6 @@ uuq 1: रासायनिक तत्त्व-विशेष
 uut 1: रासायनिक तत्त्व-विशेष
 uvularia 1: पादप-वंश
 uvulariaceae 1: पादप-कुल
-uygur 1: तुर्की-जन
 uzbak 1: तुर्की-जन
 uzbeg 1: तुर्की-जन
 vaccaria 1: पादप-वंश
@@ -9653,7 +9591,6 @@ venushair 1: पर्णांग-विशेष
 veps 1: रूसी जन
 vepse 1: रूसी जन
 vepsian 1: रूसी जन
-verapamil 1: रक्तवाहिका-शिथिलक औषध
 veratrum 1: पादप-वंश
 verbascum 1: पादप-वंश
 verbenaceae 1: पादप-कुल
@@ -9728,7 +9665,6 @@ viverrinae 1: स्तनपायी-कुल
 viverrine 1: स्तनपायी-विशेष
 vizsla 1: श्वान-विशेष
 vldl 1: प्रोटीन-विशेष
-vogul 1: रूसी जन
 volapuk 1: कृत्रिम भाषा-विशेष
 volgaic 1: भाषा-विशेष
 voltaren 1: शोथरोधी पीड़ाहर औषध
@@ -9742,7 +9678,6 @@ volvocales 1: आदिजीव-गण
 volvox 1: आदिजीव-वंश
 vombatidae 1: स्तनपायी-कुल
 vorticella 1: आदिजीव-विशेष
-votyak 1: रूसी जन
 vouvray 1: द्राक्षा-मद्य विशेष
 vultur 1: पक्षी-वंश
 wakashan 1: अमेरिकी आदिवासी-जन
@@ -9754,13 +9689,11 @@ walloons 1: जातीय समुदाय-विशेष
 wampanoag 1: अमेरिकी आदिवासी-जन
 wampee 1: जलीय पादप-विशेष
 wandala 1: भाषा-विशेष
-waratah 1: गुल्म-विशेष
 warfarin 1: रक्त-स्कंदनरोधी औषध
 warji 1: भाषा-विशेष
 warlpiri 1: भाषा-विशेष
 wartweed 1: गुल्म-विशेष
 wartwort 1: गुल्म-विशेष
-wasabi 1: शाकीय पादप-विशेष
 waterbuck 1: कुरंग-विशेष
 waterdog 1: सरटिका-विशेष
 waterleaf 1: शाकीय पादप-विशेष
@@ -9892,14 +9825,11 @@ xyridaceae 1: पादप-कुल
 xyridales 1: पादप-गण
 xyris 1: पादप-वंश
 yacca 1: शंकुवृक्ष-विशेष
-yakut 1: तुर्की-जन
 yamaltu 1: भाषा-विशेष
-yana 1: अमेरिकी आदिवासी-जन
 yanan 1: भाषा-विशेष
 yanquapin 1: जलीय पादप-विशेष
 yardgrass 1: धान्य-विशेष
 yautia 1: शाकीय पादप-विशेष
-yavapai 1: अमेरिकी आदिवासी-जन
 yay 1: भाषा-विशेष
 ybit 1: संगणक-स्मृति मात्रक
 yellowcake 1: रासायनिक यौगिक-विशेष

@@ -7,12 +7,15 @@ u 4: उच्चवर्गीय
 ubermensch 1: अतिमानव
 ubiety 1: स्थानस्थता, कुत्रत्व
 udder 1: ऊधस् | थन
+udmurt 2: उदमुर्त भाषा
 ufo 1: अज्ञात उड्डीयमान वस्तु
 ugandan 1: युगांडावासी
 ugandan 2: युगांडा-संबंधी
 uglify 1: कुरूप बनाना
 ugric 1: उग्रिक भाषा-शाखा
 uhf 1: परा-उच्च आवृत्ति
+uighur 2: उइगुर भाषा
+uighur 3: उइगुर लिपि
 ukase 1: राजाज्ञा
 ukrainian 1: यूक्रेन की भाषा
 ukrainian 2: यूक्रेन-संबंधी
@@ -41,6 +44,7 @@ ultracentrifuge 1: अति-अपकेंद्रित्र
 ultraconservative 1: घोर रूढ़िवादी
 ultraconservative 2: अतिरूढ़िवादी
 ultramarine 1: गहन नील वर्णक | लाजवर्दी
+ultramarine 2: गाढ़ नीलवर्ण
 ultramarine 3: गहन नील
 ultramicroscope 1: अतिसूक्ष्मदर्शी
 ultramicroscopic 1: अतिसूक्ष्मदर्शीय
@@ -86,6 +90,7 @@ unaccompanied 1: एकाकी, असहचर
 unaccompanied 3: सहवर्तीरहित
 unaccountable 2: अनुत्तरदायी
 unaccountably 1: अव्याख्येय रूप से
+unacquainted 2: अनभिज्ञ, अपरिचित
 unacquisitive 1: असंचयी, अलोलुप
 unactable 1: अनभिनेय
 unadaptability 1: अननुकूलनीयता
@@ -164,6 +169,8 @@ unauthorised 2: अप्राधिकृत
 unauthorized 1: अनधिकृत
 unavenged 1: अप्रतिशोधित
 unawakened 1: अप्रबुद्ध
+unawares 1: अज्ञानतः, अनवधानतः
+unawares 2: अकस्मात्, सहसा
 unawed 1: अनातंकित
 unbacked 1: असमर्थित
 unbalance 1: असंतुलन
@@ -197,12 +204,15 @@ unblended 1: अमिश्रित
 unblessed 1: अधन्य, वंचित
 unblinking 1: अपलक, निर्निमेष
 unblock 1: अवरोध हटाना
+unblock 2: क्रीड़ापत्र-मार्ग मुक्त करना
+unblock 3: संपत्ति अवरोधमुक्त करना
 unbloody 1: रक्तपातहीन
 unbolt 1: अर्गला खोलना
 unbooked 1: अनारक्षित
 unbordered 1: किनारीरहित
 unborn 1: अजन्मा, अजात
 unbosom 1: हृदय खोलना, मनोभाव प्रकट करना
+unbowed 2: अविजित, अनवनत
 unbox 1: पेटी से निकालना
 unbraced 1: असमर्थित, अवलंबहीन
 unbraid 1: वेणी खोलना
@@ -234,6 +244,8 @@ unceremonial 1: अनौपचारिक
 unceremonious 2: औपचारिकतारहित
 unceremoniously 1: अनौपचारिक रूप से
 uncertain 2: अनिर्णीत, अनिश्चित
+uncertain 4: अनिश्चित
+uncertain 6: अविश्वसनीय
 uncertainly 2: अनिश्चयपूर्वक
 uncertified 1: अप्रमाणित
 unchain 1: शृंखलामुक्त करना
@@ -377,6 +389,11 @@ undepicted 1: अनंकित
 under 1: अधः, निम्नस्थ
 under 2: अधीन, अवर
 under 3: अधीनता में
+under 4: निम्नतर क्रम में
+under 5: अचेतावस्था में
+under 6: अधीनता में
+under 7: न्यूनतर, सीमा से नीचे
+under 8: क्षितिज के नीचे
 underachievement 1: न्यून उपलब्धि
 underage 1: अवयस्क, अल्पवयस्क
 underage 2: अवयस्क | नाबालिग़
@@ -395,6 +412,7 @@ underclassman 1: अवर स्नातक छात्र
 undercoat 1: अधोलेप
 undercoat 2: प्रथम लेप
 undercoat 3: सघन अंतर्लोम
+undercoat 4: प्रथम लेप करना
 undercoated 1: अधोलेपित
 undercut 1: अधःकर्तन
 undercut 2: कटि-मृदुमांस
@@ -425,6 +443,7 @@ underivative 1: मौलिक
 underived 1: अव्युत्पन्न, मूलभूत
 underlay 1: आस्तरण-अधःस्तर | कालीन-अधःस्तर
 underlay 2: अधःस्तर लगाना
+underlay 3: अधोभाग में स्थापित करना
 underline 2: अधोरेखांकित करना
 underline 3: अधोरेखा
 underlip 1: अधर
@@ -465,9 +484,11 @@ understaffed 1: अल्पकर्मचारीयुक्त
 understand 1: बोध होना | समझना
 understand 2: अवगत होना
 understand 3: अर्थग्रहण करना, बोध करना
+understand 4: अनुमान करना | मानना
 understanding 1: अवबोध, बोध | समझ
 understanding 2: पारस्परिक सहमति | समझौता
 understanding 3: सहानुभूति, समर्थन-भाव
+understanding 4: विवेक-शक्ति, प्रज्ञा
 understanding 5: सहानुभूतिशील
 understandingly 1: सहानुभूतिपूर्वक
 understated 1: संयत, अनतिरंजित
@@ -655,6 +676,7 @@ unfluctuating 1: अचल, अनुच्चावच
 unfocused 2: अकेंद्रित, लक्ष्यहीन
 unfocussed 1: अकेंद्रित
 unfold 3: प्रसारित करना | तानना
+unfold 4: प्रसारित करना, विकसित करना
 unfolding 1: क्रमिक विकास
 unforbearing 1: असहिष्णु
 unforeseeable 1: अप्रत्याशेय
@@ -669,12 +691,15 @@ unfortunate 2: अशुभ, अमंगल
 unfortunate 3: अनुचित, खेदजनक
 unframed 1: परिसीमक-रहित | चौखट-रहित
 unfree 1: पराधीन, परतंत्र
+unfree 2: परतंत्र, प्रतिबद्ध
 unfreeze 1: हिम-मुक्त होना | पिघलना
+unfreeze 2: संपत्ति अवरोधमुक्त करना
 unfrequented 1: निर्जन
 unfretted 1: सारिकाहीन (वाद्य)
 unfriendliness 1: अमैत्रीभाव
 unfriendly 1: दुरूह, मैत्रीरहित
 unfriendly 2: अमैत्रीपूर्ण, वैरभावी
+unfriendly 4: जीवन-प्रतिकूल
 unfrightened 1: निर्भीक
 unfrosted 1: अतुषारित
 unfrozen 1: अहिमीभूत
@@ -755,6 +780,7 @@ unifoliate 1: एकपर्णी
 uniform 1: गणवेश
 uniform 2: एकरूप, एकसमान
 uniform 3: समरूप, एकरस
+uniform 5: समान-अंतरित
 uniform 6: गणवेश देना
 uniformity 2: समरूपता
 unify 1: एकीभूत होना, एकीकृत होना
@@ -800,7 +826,11 @@ uninucleate 1: एककेंद्रकी
 uninventive 1: अमौलिक, आविष्कारहीन
 uninviting 1: अनाकर्षक
 union 2: मिलन, समागम
+union 4: दांपत्य, वैवाहिक बंधन
+union 5: व्रण-संधान, अस्थि-संधान
+union 6: राज्य-संघ
 union 7: संघीय उत्तर-अमेरिकी
+union 8: श्रमिकसंघीय
 unionise 1: श्रमसंघबद्ध करना
 unionization 1: श्रमिक-संघ निर्माण
 unionize 2: श्रमिकसंघ बनाना
@@ -810,6 +840,7 @@ uniparous 1: एकप्रसवा
 unique 1: अद्वितीय, अनन्य
 unique 2: विशिष्ट, अनन्य
 unique 3: अनुपम, एकमात्र
+unique 4: विरल, विलक्षण
 uniquely 1: अद्वितीय रूप से
 uniqueness 1: अद्वितीयता, अनन्यता
 unironed 1: असंस्त्रीकृत
@@ -819,6 +850,9 @@ unison 2: समकालिकता
 unison 3: स्वरैक्य
 unit 1: मात्रक | इकाई
 unit 2: एकक | इकाई
+unit 4: एकक | अखंड इकाई
+unit 5: प्राकृतिक एकक
+unit 6: समन्वित यंत्र-एकक
 unitarian 1: ईश्वरैक्यवादी ईसाई
 unitarian 2: एकेश्वरवादी-संप्रदाय संबंधी
 unitarianism 1: एकेश्वरवाद
@@ -837,6 +871,9 @@ universal 1: विश्वव्यापी, सार्वभौम
 universal 2: सार्वत्रिक, सार्विक
 universal 3: बहूपयोगी, सर्वोपयोगी
 universal 4: सार्वभौम व्याकरण-नियम
+universal 5: सर्वव्यापी प्रतिज्ञप्ति
+universal 6: सार्वभौम आचार
+universal 7: सार्वत्रिक युग्मक
 universalise 1: सार्वभौम बनाना
 universalism 1: सार्वभौम मुक्तिवाद
 universalistic 1: सार्वभौमवादी
@@ -856,7 +893,10 @@ unkindled 1: अप्रज्वलित
 unknowingly 1: अज्ञानतः | अनजाने में
 unknown 1: अज्ञात
 unknown 3: अज्ञात
+unknown 4: अविख्यात, अप्रसिद्ध
+unknown 5: अविदित, अनभिज्ञात
 unknown 6: अज्ञात प्रदेश
+unknown 8: अज्ञात राशि
 unlaced 1: मुक्तबंध | खुले-बंध
 unlade 1: भार उतारना
 unladylike 1: स्त्रीजनोचित-रहित
@@ -872,6 +912,9 @@ unleaded 1: सीसारहित
 unleaded 2: पंक्ति-अंतरालरहित
 unlearn 1: अधीत विस्मृत करना | सीखा भुलाना
 unlearned 1: सहज, अनधीत
+unlearned 2: अनभ्यस्त, अल्पाधीत
+unlearned 3: अशिक्षित, निरक्षर
+unleash 2: बंधनमुक्त करना
 unleavened 1: किण्वरहित | ख़मीर-रहित
 unlettered 1: अशिक्षित
 unlicensed 1: अनुज्ञप्तिरहित
@@ -1066,6 +1109,7 @@ unrealistically 1: अवास्तविक रूप से
 unreassuring 1: अनाश्वस्तकारी
 unreceptive 1: अग्रहणशील
 unrecognised 1: अस्वीकृत, अप्रतिष्ठित
+unrecognised 2: अनभिज्ञात, अस्वीकृत
 unrecognizable 1: अनभिज्ञेय
 unreconciled 1: असमन्वित, असंतुष्ट
 unreconstructed 1: अपरिवर्तित-मत, दुराग्रही
@@ -1089,6 +1133,7 @@ unrelated 2: असंबंधी, रक्तसंबंधहीन
 unrelaxed 1: अशिथिल, तनावपूर्ण
 unrelenting 2: अतिकठोर, निर्मम
 unreliable 3: अस्थिर, संकटपूर्ण
+unreliable 4: अनुत्तरदायी
 unrelieved 1: अनुपशमित
 unremedied 1: अनुपचारित
 unremitting 1: अविराम, अनवरत
@@ -1102,6 +1147,7 @@ unreported 1: असूचित, अप्रतिवेदित
 unrepressed 1: अदमित
 unrequested 1: अयाचित
 unresentful 1: अविद्वेषी
+unreserved 2: निस्संकोच, मुक्तहृदय
 unresisting 1: अप्रतिरोधी
 unresolved 1: असमाधित, अनिर्णीत
 unresolved 2: अनिर्णीत | अनसुलझा
@@ -1121,6 +1167,7 @@ unrhythmic 1: लयहीन
 unrifled 1: अनंतर्खांचित
 unrigged 1: पाल-रज्जुहीन
 unripe 1: अपक्व | कच्चा
+unripe 2: अपरिपक्व, अप्रस्तुत
 unroll 1: विस्तृत करना, वेष्टन-मुक्त करना | लपेट खोलना
 unroofed 1: छतरहित
 unrouged 1: प्रसाधनहीन
@@ -1143,11 +1190,14 @@ unsated 1: अतृप्त
 unsatiably 1: अतृप्य रूप से
 unsatisfiable 1: अतर्पणीय
 unsaved 1: अनुद्धारित
+unsavory 2: अरुचिकर, दुर्गंधयुक्त
+unsavoury 2: अरुचिकर, दुर्गंधयुक्त
 unsay 1: कथन प्रत्याहृत करना | कथन वापस लेना
 unscathed 1: अक्षत, निरापद
 unscholarly 1: अविद्वत्तापूर्ण
 unscramble 1: सुबोध बनाना
 unscrew 1: कील-विवर्तन करना | पेंच खोलना
+unscrew 2: आवर्तन से शिथिल करना
 unseal 1: मुद्रा तोड़ना
 unsealed 1: असंपुष्ट, मुद्रारहित
 unsealed 2: अमुद्रित, अनावृत
@@ -1279,6 +1329,7 @@ unteach 1: शिक्षा विस्मृत कराना | शिक�
 untempting 1: अप्रलोभक
 untenanted 1: निर्भाटकी | किराएदार-रहित
 untended 1: उपेक्षित, असेवित
+untested 2: अपरीक्षित, असिद्ध
 untethered 1: बंधनमुक्त
 unthankful 1: कृतघ्न
 unthawed 1: अद्रवित
@@ -1308,6 +1359,7 @@ untravelled 1: अयात्रित, जनशून्य (पथ)
 untraversable 1: अलंघ्य
 untreated 2: असंसाधित
 untreated 3: अरंजित
+untried 2: अपरीक्षित, असिद्ध
 untroubled 1: अविक्षुब्ध, निरुद्विग्न
 untroubled 3: निश्चिंत, प्रशांत
 untrue 1: असत्य, मिथ्या
@@ -1381,7 +1433,12 @@ unzip 1: वस्त्रबंध खोलना
 up 1: ऊर्ध्व | ऊपर
 up 2: उच्चतर
 up 3: समीप
+up 4: उत्तर की ओर, केंद्राभिमुख
 up 6: ऊर्ध्वगामी, उच्च
+up 7: जाग्रत्, उत्थित
+up 9: ऊर्ध्वगामी, आरोही
+up 10: तत्पर, सन्नद्ध
+up 11: उन्मुक्त, अनावृत
 upbeat 2: प्रसन्न आशावाद
 upbound 1: ऊर्ध्वगामी
 upbringing 2: लालन-पालन, संवर्धन
@@ -1400,6 +1457,7 @@ upending 1: विपर्यसन | उलटना
 upfield 1: प्रतिपक्ष-लक्ष्योन्मुख
 upfront 1: स्पष्टवादी, निष्कपट
 upgrade 2: उन्नत करना
+upgrade 9: उत्थान, प्रवणता
 upheave 1: बलपूर्वक उठाना
 uphill 1: आरोही प्रवण
 uphill 3: कठिनाई के विरुद्ध
@@ -1420,6 +1478,7 @@ upper 1: उच्चतर, ऊर्ध्व
 upper 2: ऊर्ध्वतर, उपरितन
 upper 3: उच्चतर, श्रेष्ठ
 upper 4: ऊर्ध्व शय्या
+upper 5: पादत्राण-ऊर्ध्वभाग
 uppercase 1: बृहत् अक्षर
 uppercase 2: बृहदक्षरीय
 uppercut 1: ऊर्ध्वगामी मुष्टि-प्रहार
@@ -1437,7 +1496,12 @@ uproarious 1: कोलाहलपूर्ण
 uproariously 1: अति कोलाहलपूर्वक
 upset 1: विचलित करना, क्षुब्ध करना
 upset 3: विचलित करना
+upset 5: धातु को आघात से आकार देना
+upset 6: अप्रत्याशित पराभव करना
 upset 7: व्याकुल, उद्विग्न
+upset 9: अप्रत्याशित (पराजय)
+upset 10: किंचित् अस्वस्थ
+upset 17: अप्रत्याशित विजय
 upsetting 1: क्षोभकारी
 upsilon 1: यूनानी विंशतितम-वर्ण
 upstage 1: मंच का पश्चभाग
@@ -1468,6 +1532,7 @@ upturn 1: ऊर्ध्वगति, उन्नति
 upturned 1: ऊर्ध्वमुख | उलटा हुआ
 upward 2: उत्तरकाल की ओर
 upward 3: ऊर्ध्वमुखी, ऊर्ध्वगामी
+upward 4: ऊर्ध्वगामी, आरोही
 upwards 2: उत्तरकाल तक | आगे तक
 upwind 2: अनुवात दिशा में
 uranoplasty 1: तालु-संधान
@@ -1527,7 +1592,14 @@ usda 1: अमेरिकी कृषि-विभाग
 use 1: उपयोग करना, प्रयोग करना
 use 2: सेवन करना, उपभोग करना
 use 3: उपभोग करना, समाप्त करना
+use 4: स्वार्थ-साधन करना
+use 5: लाभ ग्रहण करना
+use 6: अभ्यस्त होना
 use 7: उपयोग, प्रयोग
+use 10: उपभोग
+use 11: स्वभाव, अभ्यास
+use 12: कुटिल शोषण, स्वार्थ-साधन
+useable 2: प्रयोज्य
 used 1: प्रयुक्त, उपयुक्त
 used 2: शोषित
 used 3: प्रयुक्त, पूर्व-प्रयुक्त
@@ -1555,10 +1627,13 @@ usurper 1: अपहारी, अनधिकार-ग्राही
 usury 2: कुसीद-व्यवहार
 ut 1: सार्वत्रिक समय
 utc 1: समन्वित सार्वत्रिक काल
+ute 2: यूट भाषा
 utilitarian 2: उपयोगितावादी
 utilitarian 3: उपयोगितावादी
 utility 1: जनोपयोगी सेवा-संस्था
 utility 3: जनोपयोगी सेवा
+utility 4: उपयोगिता (अर्थशास्त्र)
+utility 6: लोकोपयोगी संयंत्र
 utility 7: उपयोज्य किंतु निम्न
 utilizable 1: उपयोज्य
 utilization 2: उपयोगिता-स्थिति, प्रयुक्तावस्था
@@ -1572,6 +1647,7 @@ utopian 2: काल्पनिक-आदर्शवादी, स्वप्
 utopian 3: आदर्शवादी समाज-सुधारक
 utricle 1: दृतिका
 utter 2: उच्चारण करना, मुख से निकालना
+utter 6: पूर्ण, निरपेक्ष
 uv 1: पारनील विकिरण | पराबैंगनी विकिरण
 uvea 1: असित-पटल
 uveitis 1: असितपटल-शोथ

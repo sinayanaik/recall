@@ -662,7 +662,6 @@ floridly 1: अत्यलंकृत रूप से
 focally 1: केंद्रीय रूप से
 follicular 1: पुटक-संबंधी
 foreignness 1: विदेशिता
-forgetfulness 1: विस्मरणशीलता
 foxiness 1: धूर्तता
 frolicsomeness 1: उल्लासपूर्णता
 frostily 1: रूक्ष रूप से
@@ -785,7 +784,6 @@ insensately 1: अचेतन रूप से
 inspiratory 1: अंतःश्वसन-संबंधी
 insurrectional 1: क्रांति-संबंधी
 insurrectionary 1: क्रांति-संबंधी
-intemperately 1: अमर्यादित रूप से
 interconnectedness 1: अंतर्संबद्धता
 interfacial 1: अंतरापृष्ठ-संबंधी
 interoceptive 1: अंतःसंवेदन-संबंधी
@@ -952,7 +950,6 @@ paleocortical 1: आद्य-प्रावार-संबंधी
 palingenetic 1: भ्रूणीय-पुनरावर्तन संबंधी
 palmately 1: हस्ताकार रूप से
 palpatory 1: स्पर्श-परीक्षण-संबंधी
-paradigmatic 1: रूपावली-संबंधी
 parenterally 1: आंत्रेतर रूप से
 parenthetically 1: कोष्ठकगत रूप से
 parheliacal 1: उपसूर्य-संबंधी
@@ -1181,7 +1178,6 @@ startlingly 1: विस्मयजनक रूप से
 stemmatic 1: पांडुलिपि-वंशवृक्ष-संबंधी
 stenographic 1: आशुलिपि-संबंधी
 stenographical 1: आशुलिपि-संबंधी
-stereoscopic 1: त्रिविमदर्शी-संबंधी
 stereotypically 1: रूढ़िबद्ध रूप से
 steroidal 1: यौन-अंतःस्राव-संबंधी
 stertorously 1: घर्घरयुक्त रूप से

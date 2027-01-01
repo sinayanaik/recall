@@ -59,6 +59,7 @@ age group 1: आयुवर्ग, वयोवर्ग
 age-old 1: चिरंतन, युगप्राचीन
 age-related 1: वयःसंबंधी
 ahead of time 1: समयपूर्व
+air hole 2: वायु-छिद्र
 air-breathing 1: वायुश्वासी
 air-condition 1: वातानुकूलित करना
 air-cool 1: वातानुकूलित करना
@@ -249,6 +250,8 @@ blaze away 1: ओजपूर्वक अभिनय करना
 blaze out 1: प्रज्वलित-वेग से गमन करना
 blazon out 1: सार्वजनिक उद्घोषणा करना
 block off 1: मार्ग अवरुद्ध करना
+block out 3: प्रकाश-निवारण करना
+block out 4: स्थूल रूपरेखा देना
 block up 1: मार्गावरोध करना
 blood relative 1: रक्तसंबंधी, सगोत्र
 blood-and-guts 1: अतिहिंसात्मक
@@ -324,6 +327,7 @@ brush down 1: भर्त्सना करना
 brush fire 1: दावानल
 brush on 1: कूर्चिका से लेपन करना
 buck up 1: धैर्य धारण करना
+buckwheat tree 1: वृक्ष-विशेष
 budget for 1: आयव्ययक में प्रावधान करना
 bull's eye 1: लक्ष्यकेंद्र
 bump into 1: संघट्टित होना
@@ -336,6 +340,7 @@ bunk off 1: अनुमतिरहित अनुपस्थित रहन
 buoy up 1: प्रफुल्लित होना
 burn off 1: ऊर्जा व्यय करना
 burn up 1: पूर्णतः दग्ध होना
+burnet bloodwort 1: शाकीय पादप-विशेष
 burr-headed 1: ह्रस्वकेश
 burst in on 1: सहसा प्रवेश करना
 burst out 1: सहसा उद्गार प्रकट करना
@@ -345,6 +350,7 @@ business executive 1: व्यवसाय-अधिकारी
 business relationship 1: व्यावसायिक संबंध
 butt in 1: वार्ता में हस्तक्षेप करना
 butter up 1: चाटुकारिता करना
+button-down 2: कीलकबद्ध-कंठपट्ट
 buy back 1: पुनःक्रय करना
 buy it 1: मृत्यु को प्राप्त होना
 buy off 1: उत्कोच से वशीभूत करना
@@ -421,6 +427,7 @@ change shape 1: रूपांतरित होना
 check in 1: आगमन-सूचना देना, आगमन पंजीकृत करना
 check mark 1: परीक्षण-चिह्न
 check off 1: परीक्षण-चिह्नित करना
+checkered lily 1: कंद-पादप विशेष
 cheek by jowl 1: अत्यंत निकट
 cheer up 1: प्रसन्न करना, उत्साहित करना
 chemical formula 1: रासायनिक सूत्र
@@ -594,6 +601,7 @@ cu ft 1: घनपाद
 cubic foot 1: घनपाद | घनफुट
 cull out 1: चयन करना
 cult of personality 1: व्यक्तिपूजा
+cultivated crab apple 1: फलवृक्ष-विशेष
 cup of tea 1: रुचिकर कार्य
 curl up 1: कुंडलित होना, संकुचित होना
 curry favor 1: अनुग्रह-लाभार्थ चाटुकारिता करना
@@ -1080,6 +1088,7 @@ guard duty 1: प्रहरी-कर्तव्य
 guide on 1: मार्गदर्शक रूप में प्रयुक्त करना
 guided missile 1: निर्देशित प्रक्षेपास्त्र
 guilt pang 1: अपराधबोध-वेदना
+guinea pig 2: अपुच्छ पालित कृंतक
 gumbo-limbo 1: रक्तनिर्यास उष्णदेशीय वृक्ष
 gun down 1: अग्न्यस्त्र से वध करना
 ha-ha 2: प्रच्छन्न सीमा-खात
@@ -1335,6 +1344,9 @@ just now 1: अधुनैव, सद्यः
 just so 1: यथावत्
 just then 1: तत्क्षण
 jut out 1: बहिर्गत होना, प्रलंबित होना
+kauri copal 1: | प्राकृतिक राल-विशेष
+kauri gum 1: | प्राकृतिक राल-विशेष
+kauri resin 1: | प्राकृतिक राल-विशेष
 keel over 1: मूर्च्छित होकर पतित होना
 keep abreast 1: अद्यतन रहना
 keep apart 1: पृथक् रखना
@@ -2132,6 +2144,7 @@ rush hour 1: संकुल-यातायात काल
 rush off 1: त्वरित प्रस्थान करना
 rush out 1: गुप्त स्थान से सहसा निर्गत होना
 safe-conduct 1: अभयपत्र
+salad burnet 1: शाकीय पादप-विशेष
 sales force 1: विक्रय-बल
 sales tax 1: विक्रय-कर
 sally forth 1: साहसपूर्वक प्रस्थान करना
@@ -2156,6 +2169,7 @@ scratch off 1: त्वरित लेखन करना
 scratch out 1: घर्षण से लोप करना
 screen off 1: आवरण से पृथक् करना
 scrub up 1: सम्यक् प्रक्षालन करना
+sea bass 2: अटलांटिक खाद्य-मत्स्य
 search warrant 1: अन्वेषण-आज्ञापत्र
 second cousin 1: द्वितीय-कोटि भ्रातृव्य
 second half 1: उत्तरार्ध
@@ -2561,9 +2575,11 @@ talk out of 1: अनुनय से निवारित करना
 talk shop 1: व्यवसाय-चर्चा करना
 talk turkey 1: स्पष्ट वार्ता करना
 tangle with 1: कलह में प्रवृत्त होना
+tapa bark 1: वल्कल-विशेष
 tape record 1: ध्वन्यंकन करना
 tape recorder 1: ध्वन्यंकन-यंत्र
 taper off 1: क्रमशः क्षीण होना
+tappa bark 1: वल्कल-विशेष
 target area 1: लक्ष्यक्षेत्र
 target language 1: लक्ष्य-भाषा
 target practice 1: लक्ष्यवेध-अभ्यास

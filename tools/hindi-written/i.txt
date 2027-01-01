@@ -18,8 +18,12 @@ ic 2: नवनवति
 icao 1: अंतर्राष्ट्रीय नागर-विमानन संगठन
 icbm 1: अंतरमहाद्वीपीय प्रक्षेपास्त्र
 ice 2: हिमतल
+ice 5: फलयुक्त हिममिष्टान्न
+ice 6: स्फटिक-उत्तेजक मादकद्रव्य
 ice 7: शर्करा-लेप करना
-iceberg 2: | सघन-शीर्ष सलाद-शाक
+ice 8: हिमीभूत करना
+ice 9: हिमाच्छादित करना
+iceberg 2: | सघनपत्र सलाद-शाक
 icebound 1: हिमावरुद्ध
 icebox 1: प्रशीतक मंजूषा
 icebreaker 1: हिमभंजक पोत
@@ -55,6 +59,7 @@ icosahedron 1: विंशतिफलक
 icteric 1: कामलाग्रस्त
 icterogenic 1: कामलाजनक
 icterus 1: पांडुरोग, कामला
+icterus 2: पीतपक्षी-वंश
 ictic 1: छंदाघात-संबंधी
 ictus 1: आकस्मिक आघात | दौरा
 icu 1: गहन चिकित्सा कक्ष | गहन चिकित्सा इकाई
@@ -63,6 +68,7 @@ icy 3: हिममय, हिमाच्छादित
 iddm 1: बाल्यकालीन मधुमेह
 idea 2: अभिप्राय, आशय
 idea 3: निजी विचार, मत
+idea 4: स्थूल अनुमान
 idea 5: राग-विषय
 ideal 1: आदर्श, सर्वथा उपयुक्त
 ideal 2: प्रत्ययात्मक, काल्पनिक
@@ -73,19 +79,24 @@ idealism 3: आदर्शनिष्ठा
 idealistic 1: प्रत्ययवादी, आदर्शवादी
 idealistic 2: उदात्त, आदर्शपरक
 ideality 1: आदर्शता
+idealization 3: आदर्श-कल्पना
 idealize 1: आदर्श रूप देना
 idealize 2: आदर्श रचना
 idealized 1: आदर्शीकृत
 idempotent 1: वर्गसम
+identical 4: समदैशिक
 identically 1: अभिन्न रूप से, समरूपतः
 identifiable 1: अभिज्ञेय
 identification 1: अभिज्ञान | पहचान
 identification 2: परिचय-प्रमाण
 identification 3: अभिनिर्धारण, सिद्ध परिचय
+identification 5: तादात्म्य
 identified 1: अभिज्ञात
 identify 1: अभिनिर्धारित करना | पहचानना
 identify 2: नाम-निर्देश करना
 identify 3: तादात्म्य स्थापित करना
+identify 4: एकात्म मानना
+identify 6: अभिन्न मानना
 identikit 1: मुखाकृति-संयोजन चित्र
 identity 1: व्यक्तित्व, अस्मिता
 identity 2: अस्मिता, व्यक्तित्व
@@ -137,6 +148,7 @@ ignobility 1: नीचता, अधमता
 ignorant 2: अशिक्षित, अनभिज्ञ
 ignore 1: उपेक्षा करना, अवहेलना करना
 ignore 3: लक्ष्य न करना
+ignore 5: अनभिज्ञ होना
 ignored 1: उपेक्षित
 iguanodon 1: विशाल शाकाहारी दैत्य-सरट
 iii 1: तृतीय, त्रय
@@ -152,7 +164,10 @@ ilk 1: प्रकार, कोटि
 ill 1: रुग्ण, अस्वस्थ
 ill 2: अनिष्टकारी, अशुभ
 ill 3: क्लेशकर, दुःखद
+ill 4: शत्रुतापूर्ण, दुर्भावपूर्ण
 ill 6: अनुचित रूप से
+ill 7: प्रतिकूलतः
+ill 8: कठिनतापूर्वक, कृच्छ्रतः
 illegal 1: अवैध, विधिविरुद्ध
 illegibility 1: अपठनीयता
 illegitimacy 1: अवैधता, जारजता
@@ -176,6 +191,7 @@ illustrate 1: उदाहरण द्वारा स्पष्ट करन
 illustrate 2: चित्रित करना
 illustrate 3: चित्रसज्जित करना
 illustration 1: दृष्टांत-चित्र, चित्रण
+illustration 4: सचित्र निदर्शन
 illustrative 1: दृष्टांतपरक, उदाहरणात्मक
 illustrative 2: निदर्शनात्मक
 illustrious 2: यशस्वी, कीर्तिमान्
@@ -185,6 +201,8 @@ ilxx 1: नवषष्टि, उनहत्तर
 ilxxx 1: नवसप्तति | उनासी
 image 1: प्रतिमा, चित्र
 image 2: छवि, प्रतिच्छवि
+image 5: आलंकारिक बिंब
+image 6: प्रतिरूप, समरूप व्यक्ति
 image 7: चित्रित करना, प्रतिबिंबित करना
 imagination 3: युक्तिकौशल, प्रत्युत्पन्नमतित्व
 imagism 1: बिंबवाद
@@ -213,6 +231,7 @@ immediacy 2: तात्कालिक अंतर्बोध
 immediate 1: तात्कालिक
 immediate 2: निकटतम, संनिहित
 immediate 3: अव्यवहित, प्रत्यक्ष
+immediate 4: अव्यवहित, अनंतर
 immediately 1: तत्काल, तत्क्षण
 immediately 2: अव्यवहित, समीपतः
 immediately 3: प्रत्यक्षतः
@@ -315,6 +334,7 @@ imperialism 3: साम्राज्यवाद
 imperialistic 1: साम्राज्यवादी
 imperiously 1: अहंकारपूर्वक
 imperishability 1: अविनश्वरता
+imperium 2: परमसत्ता, पूर्ण प्रभुत्व
 impermanence 1: अनित्यता
 impermeability 1: अपारगम्यता
 impermissibility 1: अननुज्ञेयता
@@ -323,6 +343,7 @@ impersonate 2: हास्यार्थ अनुकरण करना
 impersonation 2: पररूपधारण, छद्मरूपण
 impersonator 1: छद्मवेशी, पररूपधारी
 impertinence 1: धृष्टोक्ति, अशिष्टता
+impertinence 3: अनुचित परिहास, धृष्ट विनोद
 imperturbability 1: अविचलता, स्थिरचित्तता
 impetuous 1: आवेशी | उतावला
 impetuous 2: प्रचंड, वेगवान्
@@ -357,9 +378,12 @@ imply 2: तर्कतः सूचित करना
 imponderable 1: अननुमेय कारक
 import 1: आयातित वस्तु
 import 6: आयात करना | देशांतर से लाना
+import 8: सूचित करना, द्योतित करना
 importance 1: महत्त्व, महत्ता
 important 1: महत्त्वपूर्ण
 important 2: महत्त्वपूर्ण, सारगर्भित
+important 4: प्रभावशाली, अधिकारसंपन्न
+important 5: गर्वित, आत्मगौरवयुक्त
 importantly 2: महत्त्वपूर्ण रीति से
 importation 2: | आयातित माल
 imported 1: आयातित
@@ -386,8 +410,12 @@ impregnate 2: संसिक्त करना, परिपूरित क�
 impregnate 3: गर्भित करना, निषेचित करना
 impress 2: अनुकूल प्रभाव डालना
 impress 3: प्रभावित करना
+impress 5: मुद्रण से पुनरुत्पादित करना
 impressed 1: प्रभावित
 impression 1: प्रभाव, धारणा | छाप
+impression 4: दाब-चिह्न
+impression 5: मुद्राचिह्न
+impression 6: मुद्रित संस्करण
 impressionist 2: प्रभाववाद-संबंधी
 impressive 1: प्रभावशाली
 impressive 2: प्रभावोत्पादक
@@ -395,6 +423,7 @@ impressment 1: बलात् सैन्य-नियुक्ति | बल
 imprint 1: मन में अंकित करना
 imprint 2: मुद्रांकित करना
 imprint 3: विशिष्ट प्रभाव, संस्कार
+imprint 4: दाब-चिह्न
 imprinting 1: प्रारंभिक अध्यंकन
 imprison 1: कारावासित करना, बंदी बनाना
 imprison 2: परिरुद्ध करना, कारावत् रोकना
@@ -403,6 +432,8 @@ improbable 2: अविश्वसनीय
 improbable 3: अविश्वसनीय, चमत्कारिक
 impromptu 1: आशु-भाषण
 impromptu 2: आशु संगीत-रचना
+impropriety 2: अनौचित्य, अनुपयुक्तता
+impropriety 3: अशिष्ट आचरण, अनुचित कृत्य
 improvable 1: सुधारयोग्य
 improve 1: सुधारना, उन्नत करना
 improve 2: उन्नत होना | सुधरना
@@ -432,11 +463,15 @@ imputrescible 1: अपूतिशील
 in 1: अंतः | भीतर
 in 2: द्वादशांश-पाद माप
 in 4: पदासीन
+in 5: अंतर्मुखी, अंतर्गामी
+in 6: प्रचलित
 inability 2: असमर्थता, अक्षमता
 inaccessible 2: अप्राप्य, अलभ्य
 inactivation 1: निष्क्रियण
 inactivation 2: सैन्यदल-विघटन
 inactive 2: अप्रगामी, निष्क्रिय
+inactive 4: निष्प्रभाव
+inactive 6: निरुत्साह, निश्चेष्ट
 inactivity 2: अकर्मण्यता, निष्क्रियता
 inactivity 3: निष्क्रियता
 inadequacy 2: अक्षमता
@@ -469,6 +504,7 @@ inboard 1: पोत-अंतर्वर्ती
 inborn 2: सहज, जन्मजात
 inbound 1: अंतर्गामी, आगामी
 inc 1: निगमित, पंजीकृत
+incan 1: इंका-जन
 incan 2: इंका-सभ्यता संबंधी
 incandesce 1: तापदीप्त होना
 incandescence 1: तापदीप्ति
@@ -499,6 +535,7 @@ incidence 1: घटना-आवृत्ति | आपतन-दर
 incidence 2: आपतन, किरण-पात
 incident 2: सार्वजनिक उपद्रव
 incident 3: आपतित
+incident 4: आनुषंगिक
 incidental 2: गौण, आनुषंगिक
 incidental 4: आनुषंगिक व्यय
 incidentally 1: प्रसंगतः, प्रसंगवश
@@ -528,8 +565,10 @@ inclose 1: परिवेष्टित करना
 include 1: अंतर्भूत करना, समाविष्ट करना
 include 2: सम्मिलित करना
 include 3: अंतर्भूत करना, समाविष्ट करना
+include 4: सम्मिलित करना, प्रवेश देना
 included 1: समाविष्ट, सम्मिलित, अंतर्गत
 inclusion 3: अंतर्वेश-पिंड
+inclusion 4: समावेशन
 incognito 1: छद्मनामी, प्रच्छन्न
 incognizable 1: अबोधगम्य
 incognizance 1: अनभिज्ञता
@@ -590,6 +629,7 @@ incorruption 1: अभ्रष्टता, सत्यनिष्ठा
 increase 1: वर्धित होना | बढ़ना
 increase 2: वर्धित करना, वृद्धि करना
 increase 3: वृद्धि-परिमाण
+increase 4: वृद्धिकारी परिवर्तन
 increased 1: वर्धित, संवर्धित
 increasingly 1: उत्तरोत्तर
 incredibility 1: अविश्वसनीयता
@@ -650,6 +690,7 @@ independency 1: स्वाधीनता
 independent 1: स्वतंत्र, स्वाधीन
 independent 2: स्वायत्त, स्वतंत्र
 independent 3: प्रधान, स्वतंत्र
+independent 4: निर्दलीय, स्वतंत्र
 independent 5: निर्दलीय व्यक्ति
 indestructible 1: अविनाशी, अविनश्य
 indeterminate 2: अनियत-वृद्धि
@@ -658,14 +699,20 @@ index 1: अनुक्रमणिका, सूची
 index 2: सूचकांक
 index 3: घातांक
 index 4: अनुक्रमणिका
+index 5: तर्जनी
 index 6: अनुक्रमणिका में अंकित करना
+index 7: अनुक्रमणिका बनाना, अनुक्रमणिका-युक्त करना
+index 8: सूचकांक से समायोजित करना
 indexless 1: अनुक्रमणिकाहीन
 indiaman 1: भारत-व्यापार पोत
 indian 2: अमेरिकी आदिवासी-संबंधी
+indian 4: अमेरिकी-आदिवासी भाषा
 indic 1: भारतीय-आर्य भाषाएँ
 indicate 3: संक्षेप में कहना, निर्दिष्ट करना
+indicate 5: उपचार-संकेत देना
 indication 1: संकेत, सूचना
 indication 3: चिकित्सा-संकेत
+indication 4: उपचार-निर्देश
 indicative 1: निश्चयार्थक वृत्ति
 indicative 2: निश्चयार्थक
 indicator 2: ध्यानाकर्षक संकेत
@@ -694,6 +741,8 @@ indisputable 2: निर्विवाद, असंदिग्ध
 indistinguishability 1: अभेद्यता, अविभेद्यता
 indium 1: इंडियम, मृदु रजताभ धातु
 individual 2: एकक जीव
+individual 4: पृथक्, विशिष्ट
+individual 5: वैयक्तिक, एकव्यक्तीय
 individualism 2: व्यक्तिवाद
 individualist 2: व्यक्तिवादी
 individualistic 2: स्वच्छंद-व्यापारिक
@@ -729,6 +778,7 @@ induration 1: कठोरीभवन
 indusium 1: कलाच्छद
 industrial 2: उद्योग-प्रधान
 industrial 3: उद्योग-नियोजित
+industrial 4: चिरस्थायी, सुदृढ़
 industrialise 1: औद्योगीकृत करना
 industrialised 1: औद्योगीकृत
 industrialize 2: औद्योगीकरण करना
@@ -782,6 +832,7 @@ infancy 2: प्रारंभिक अवस्था
 infantile 2: शिशु-संबंधी
 infantile 3: शिशुसुलभ, बालिश
 infantilism 1: शिशुवत्ता
+infantilism 2: बालिशता
 infantry 1: पदाति-सेना, पदाति
 infeasibility 1: असाध्यता, अव्यवहार्यता
 infect 1: संक्रमित करना
@@ -791,12 +842,15 @@ infected 1: संक्रमित, संक्रामित
 infection 1: संक्रमण, संक्रमण-रोग
 infection 2: स्वर-प्रभाव परिवर्तन
 infection 3: संक्रमण
+infection 6: नैतिक संदूषण
 infectious 2: सहज-प्रसारी, संचारी
 infectious 3: संक्रमण-संबंधी
 infective 2: संक्रामक, संक्रमणजनित
 infelicitous 1: अनुपयुक्त, असंगत
 infelicity 1: अनौचित्य
 infer 2: निष्कर्ष निकालना, आगमन करना
+infer 4: सटीक अनुमान करना
+infer 5: अनुमान करना | मानना
 inferential 1: अनुमानात्मक
 inferential 2: निगमनात्मक
 inferential 3: अनुमानाश्रित, आनुमानिक
@@ -818,6 +872,7 @@ infiltrate 3: अंतःस्यंदित होना, निस्यं
 infiltration 1: प्रच्छन्न प्रवेश | घुसपैठ
 infiltrator 1: गुप्त प्रवेशक | घुसपैठिया
 infiltrator 2: शत्रु-अंतःप्रवेशी | घुसपैठिया
+infinite 4: सर्वव्यापी, परिपूर्ण
 infinitive 1: क्रियार्थक संज्ञा, तुमुनंत
 infirm 2: अस्थिरचित्त, दृढ़ताहीन
 inflamed 2: अग्निप्रभ, रक्तदीप्त
@@ -840,9 +895,12 @@ inflection 3: नति, विचलन
 inflectional 1: विभक्तिप्रधान, रूपसाधक
 inflexible 3: अनम्य
 inflexibly 1: अनम्य रूप से, दृढ़तापूर्वक
+infliction 2: आघात-कृत्य, पीड़न
 inflorescence 2: पुष्पक्रम
 influence 2: प्रभाव
 influence 3: प्रभावक तत्त्व
+influence 4: प्रभाव
+influence 5: प्रभावशाली व्यक्ति
 influence 6: प्रभावित करना
 influent 1: अंतर्वाही
 info 1: सूचना | जानकारी
@@ -855,6 +913,7 @@ informant 2: सूचनादाता
 information 1: सूचना, ज्ञातव्य
 information 2: ज्ञान, सूचना
 information 3: औपचारिक अभियोग
+information 5: सूचना-माप, अनिश्चितता-माप
 informing 2: सूचना-प्रदान, ज्ञापन
 infract 1: उल्लंघन करना
 infrahuman 1: अवमानवीय
@@ -922,6 +981,7 @@ iniquity 2: अन्याय-कर्म
 initial 2: आद्याक्षर
 initial 3: आद्याक्षर अंकित करना
 initialise 1: आरंभिक मान देना
+initialism 2: आद्याक्षर-संक्षेप
 initialize 2: चक्रिका-आरूपण करना
 initially 1: आरंभतः, प्रारंभ में
 initiate 2: उपक्रम करना, सूत्रपात करना
@@ -942,6 +1002,8 @@ injure 3: क्षति पहुँचाना, हानि करना
 injury 1: क्षति, आघात, व्रण
 injury 2: दुर्घटनाजन्य क्षति
 injury 3: युद्ध-आहत
+injury 4: क्षतिकारी कृत्य
+injury 5: अन्याय, अपकार
 injustice 2: अन्यायाचरण
 ink 1: मसि | स्याही
 ink 2: मसिमत्स्य-स्राव
@@ -963,15 +1025,19 @@ inmost 1: अंतरतम
 inner 1: आंतरिक, आभ्यंतर
 inner 2: आंतरिक, अंतर्वर्ती
 inner 3: अंतरतम, मर्मगत
+inner 5: केंद्रीय-प्रभाववर्ती
+inner 6: अंतर्देहीय
 innermost 2: अंतरतम
 innervate 1: तंत्रिका-युक्त करना
 innervation 1: तंत्रिका-उद्दीपन
+innervation 2: तंत्रिका-वितरण
 inning 1: क्रीड़ा-पारी
 innings 1: क्रीड़ा-पारी
 innocency 1: निर्दोषता
 innocent 1: निर्दोष, निरपराध
 innocent 2: निरीह, अहानिकर
 innocent 4: सरल, निष्कपट
+innocent 5: अनभिज्ञ
 innocent 7: अबोध व्यक्ति
 innocuous 2: निरापद, अनापत्तिकर
 innocuous 3: निरीह, अहानिकर
@@ -985,6 +1051,7 @@ inoffensive 1: निरापद, अनाक्रामक
 inoffensive 2: अनापत्तिजनक, निरीह
 inorganic 2: अजैव, निर्जीव
 input 1: निविष्ट संकेत
+input 4: उत्पादन-निवेश
 input 5: निविष्ट करना
 inquest 1: मरणान्वेषण | अपमृत्यु-जाँच
 inquire 2: जिज्ञासा करना
@@ -1030,6 +1097,8 @@ insert 1: निविष्ट करना, प्रविष्ट करन
 insert 2: प्रविष्ट करना, निविष्ट करना
 insert 3: अंतर्निविष्ट करना
 insert 5: अंतर्निवेशित पत्र
+insert 7: स्थानीय उद्घोषणा
+insert 8: अंतर्वेशित स्थिरचित्र
 inset 1: अंतर्निविष्ट चित्र
 inset 2: अंतर्निविष्ट खंड
 inset 3: वस्त्र-निविष्ट खंड
@@ -1038,6 +1107,8 @@ inshore 2: तटनिकट
 inside 1: अंतः | भीतर
 inside 2: अंतर्भाग में
 inside 7: अंतःपार्श्विक | भीतरी-पार्श्वस्थ
+inside 8: अंतर्गृहीय, आंतरिक
+inside 10: अंतःपार्श्वीय
 insider 1: अंतरंग सूचनाधारी
 insidious 2: छलपूर्ण, कपटजालिक
 insignificant 2: नगण्य, प्रभावहीन
@@ -1065,6 +1136,7 @@ inspect 2: आधिकारिक निरीक्षण करना
 inspectorship 1: निरीक्षक-पद
 inspiration 1: प्रेरणा, स्फूर्ति
 inspiration 3: आकस्मिक प्रेरणा, अंतःस्फूर्ति
+inspiration 4: दैवी प्रेरणा
 inspire 2: प्रेरणा देना, अंतःप्रेरित करना
 inspired 1: अंतःप्रेरित, दिव्यप्रेरित
 inspissate 1: सांद्र करना | गाढ़ा करना
@@ -1086,6 +1158,7 @@ instar 1: निर्मोचन-मध्यावस्था
 instead 1: के स्थान पर
 instead 2: अपितु, प्रत्युत
 instep 1: पादचाप
+instep 2: पादत्राण का पादपृष्ठ-भाग
 instigate 1: उत्प्रेरित करना | उकसाना
 instigation 2: प्रवर्तन | उकसावा
 instigator 1: प्रवर्तक | उकसाने वाला
@@ -1110,7 +1183,10 @@ instructor 1: शिक्षक, अनुदेशक
 instructorship 1: अनुदेशक-पद
 instructress 1: अनुदेशिका
 instrument 1: उपकरण, यंत्र
+instrument 4: विधिक लिखत, संलेख
+instrument 5: करण (व्याकरण)
 instrument 7: मापन-यंत्रों से सज्जित करना
+instrument 9: विधिक संलेख संबोधित करना
 instrumental 1: साधनभूत, सहायक
 instrumentalism 1: साधनवाद
 instrumentality 1: साधन, माध्यम-संस्था
@@ -1166,6 +1242,7 @@ intellectual 2: बौद्धिक, बुद्धिपरक
 intellectual 4: बुद्धिजीवी
 intellectualization 1: बौद्धिकीकरण
 intelligence 2: गुप्तचर-विभाग
+intelligence 5: गुप्तचर्या
 intelligentsia 1: बुद्धिजीवी-वर्ग
 intelligible 2: सुश्रव्य, स्पष्टोच्चरित
 intemperate 1: अतिविषम, असंयमी
@@ -1203,6 +1280,8 @@ intercept 3: अंतःखंड, प्रतिच्छेद-बिंद�
 interchange 1: बहुस्तरीय मार्ग-संगम
 interchange 2: परस्पर विनिमय, आदान-प्रदान
 interchange 3: विनिमय, आदान-प्रदान
+interchange 4: समतुल्य विनिमय
+interchange 8: विपर्यस्त करना
 interchangeable 1: परस्पर विनिमेय
 interchangeably 1: परस्पर विनिमेय रूप से
 intercom 1: अंतःसंचार यंत्र
@@ -1221,6 +1300,9 @@ interdict 3: अग्निवर्षा से अवरुद्ध कर�
 interest 1: रुचि, अभिरुचि
 interest 2: हित, प्रयोजन
 interest 3: आकर्षण, रोचकता
+interest 4: कुसीद, वृद्धि
+interest 5: स्वत्व, वित्तीय हित
+interest 6: हित-समूह
 interested 1: उत्सुक, रुचि रखने वाला
 interested 2: हितबद्ध
 interestedness 1: रुचि
@@ -1228,6 +1310,7 @@ interestingly 1: रोचक रूप से
 interface 1: अंतरापृष्ठ
 interface 2: उपयोक्ता-अंतरापृष्ठ
 interface 3: अंतःक्रिया-क्षेत्र
+interface 4: संगणक-द्वार, संयोजन-द्वार
 interfere 1: हस्तक्षेप करना, बाधा डालना
 interference 2: बाधा, व्यवधान
 interference 3: विद्युत्-रव, संकेत-रव
@@ -1235,6 +1318,7 @@ interfering 1: हस्तक्षेपकारी
 interim 1: अंतरिम
 interior 1: अंतर्भाग, आभ्यंतर
 interior 4: आंतरिक, अंतर्गृही
+interior 7: अंतर्मुख, केंद्राभिमुख
 interject 1: मध्य में निक्षिप्त करना | बीच में डालना, बोल उठना
 interlace 2: अंतर्बद्ध करना
 interlaced 1: परस्पर-ग्रथित
@@ -1265,6 +1349,7 @@ intermediate 1: मध्यवर्ती, मध्यस्थ
 intermediate 3: मध्यवर्ती यौगिक
 intermediation 1: मध्यस्थता
 intermezzo 1: अंतराल-संगीत
+intermezzo 2: मध्यवर्ती वाद्यरचना
 intermit 1: स्थगित करना, विराम देना
 intermittency 1: आंतरायिकता
 intermix 1: परस्पर मिलाना
@@ -1274,6 +1359,7 @@ intern 1: प्रशिक्षु
 intern 2: निरुद्ध करना | नज़रबंद करना
 intern 3: अंतःशिक्षु कार्य करना
 internal 1: आंतरिक, आभ्यंतर
+internal 5: अंतरतम, सारभूत
 internality 1: अंतर्मुखता
 international 1: अंतरराष्ट्रीय
 international 2: अंतरराष्ट्रीय
@@ -1311,6 +1397,7 @@ interreflection 1: अंतःपरावर्तन
 interrogate 1: संकेत-पृच्छा करना
 interrogation 1: प्रश्नवाचक वाक्य, पृच्छा
 interrogation 2: प्रश्न-संकेत प्रेषण
+interrogative 2: प्रश्नार्थक वृत्ति
 interrogatory 1: परिप्रश्न
 interrogatory 2: प्रश्नात्मक
 interrupt 2: शांति भंग करना
@@ -1323,6 +1410,8 @@ interruption 3: अस्थायी विराम
 intersecting 1: प्रतिच्छेदी
 intersection 1: प्रतिच्छेद-बिंदु
 intersection 3: सर्वनिष्ठ बिंदु-समुच्चय
+intersection 4: समुच्चय-सर्वनिष्ठ
+intersection 6: प्रतिच्छेदन
 intersex 1: अंतर्लिंगी
 intersexual 1: अंतर्लैंगिक
 interspersal 1: अंतर्विकिरण
@@ -1343,10 +1432,12 @@ intervening 1: मध्यवर्ती, अंतरवर्ती
 intervenor 1: हस्तक्षेपी पक्षकार
 intervention 2: हस्तक्षेप-नीति
 intervention 3: अंतःस्थापन
+intervention 4: तृतीयपक्ष-प्रवेश
 intervertebral 1: अंतराकशेरुकी
 interview 1: साक्षात्कार लेना
 interview 2: साक्षात्कार लेना
 interview 3: साक्षात्कार देना
+interview 5: विचार-विमर्श | परामर्श-भेंट
 interweave 1: परस्पर बुनना
 intestacy 1: इच्छापत्रहीनता
 intestate 1: निर्वसीयती
@@ -1355,6 +1446,7 @@ inti 1: पेरू की मुद्रा
 intifada 1: फ़िलिस्तीनी जन-विद्रोह
 intima 1: अंतःस्तर
 intimacy 1: घनिष्ठता, आत्मीयता
+intimate 4: घनिष्ठ, सुहृद्
 intimate 7: सूचित करना, संकेत देना
 intimately 2: आत्मीयतापूर्वक, गहन परिचय से
 intimidate 1: भयभीत करना | डराना
@@ -1406,9 +1498,13 @@ intrinsical 1: स्वाभाविक, आंतरिक
 intro 2: संगीत-प्रस्तावना
 introduce 1: परिचय कराना
 introduce 3: प्रविष्ट करना, निविष्ट करना
+introduce 4: नवीन व्यक्ति को प्रविष्ट कराना
+introduce 5: प्रचलित करना
 introduction 1: परिचय, प्रस्तावना
 introduction 2: प्रस्तावना, भूमिका
 introduction 3: परिचय
+introduction 4: प्रवेशिका
+introduction 5: नूतन प्रस्ताव
 introductory 2: प्रारंभिक, आधारभूत
 introit 1: प्रवेश-स्तोत्र
 introitus 1: प्रवेशद्वार
@@ -1416,7 +1512,7 @@ introject 1: अंतःक्षेपित प्रतिमूर्ति
 introjected 1: अंतःक्षेपित
 introjection 1: अंतःक्षेपण
 intromission 1: अंतःप्रवेशन
-intron 1: गुणसूत्र का असंकेतक खंड | जीन का असंकेतक खंड
+intron 1: गुणसूत्र का असंकेतक खंड, जीन का असंकेतक खंड
 introspect 1: आत्मनिरीक्षण करना
 introuvable 1: अप्राप्य
 introversive 1: अंतर्मुखी
@@ -1483,6 +1579,7 @@ invertebrate 2: अकशेरुकी
 inverted 1: व्युत्क्रमित, अधोमुख
 inverter 1: प्रतीपक, प्रत्यावर्तित्र
 invest 3: पदाधिकार देना, अभिषिक्त करना
+invest 5: पदासीन करना, प्रतिष्ठित करना
 investigate 1: अन्वेषण करना, अनुसंधान करना
 investigating 1: अन्वेषण, अनुसंधान
 investigation 1: अनुसंधान, अन्वेषण
@@ -1492,16 +1589,20 @@ investigator 2: अनुसंधानकर्ता, अन्वेषक
 investiture 2: पदचिह्न-प्रदान संस्कार
 investment 2: निवेशित धन
 investment 3: समर्पण, समय-विनियोग
+investment 4: अंगावरण
+investment 5: परिधान-धारण
 inveterate 2: चिराभ्यस्त रूप से
 invidia 1: ईर्ष्या, द्वेष
 invigorate 2: प्राणसंचार करना
 invigorating 1: स्फूर्तिदायक, बलवर्धक
 invigorator 1: स्फूर्तिदायक, बलवर्धक
 invincibility 1: अजेयता
+inviolable 4: अनुल्लंघनीय
 invitational 1: आमंत्रणमूलक
 invitatory 1: आमंत्रणात्मक
 invite 1: आमंत्रित करना, निमंत्रित करना
 invite 3: प्रलोभित करना, आकृष्ट करना
+invite 4: सविनय आमंत्रित करना
 invite 7: आमंत्रण
 invocation 2: आवाहन-मंत्र
 invoke 2: आश्रय लेना, उद्धृत करना
@@ -1512,13 +1613,18 @@ involuntariness 1: अनैच्छिकता
 involuntary 1: अनैच्छिक
 involuntary 2: स्वायत्त-तंत्रिकीय
 involute 1: अंतर्वलित
+involute 2: अंतर्वलित
 involution 1: अंग-संकोचन
+involution 2: जटिल वाक्यरचना
 involve 1: संबद्ध करना, अंतर्ग्रस्त करना
 involve 2: सम्मिलित करना
 involve 3: आवश्यक बनाना, अपेक्षित होना
+involve 5: अंतर्भूत रखना
+involve 6: रुचि आकृष्ट करना
 involved 1: संबद्ध, सन्निहित
 involved 2: जटिल | उलझा हुआ
 involved 3: भावनात्मक रूप से संलग्न
+involved 5: आवृत, निमग्न
 involvement 1: संलग्नता, सहभागिता
 involvement 2: अंतर्ग्रस्तता, समावेश
 invulnerability 1: अभेद्यता
@@ -1538,6 +1644,7 @@ iodized 1: जंबुकी-युक्त
 iol 1: अंतर्नेत्र कृत्रिम-ताल
 ion 1: आवेशित कण | आयन
 ionate 1: आयनयुक्त करना
+ionian 2: प्राचीन यवन-जाति
 ionic 1: आयनिक
 ionic 2: आयोनिक-स्तंभशैली संबंधी
 ionic 3: आयोनियाई
@@ -1554,6 +1661,7 @@ ipecac 1: वमनकारी औषधि
 ipod 1: लघु संगीत-वादक यंत्र
 ipsedixitism 1: अप्रमाणित मताग्रह
 ipsilateral 1: समपार्श्वी
+ir 2: ब्रिटिश राजस्व-मंडल
 ira 1: व्यक्तिगत सेवानिवृत्ति-लेखा
 iranian 1: ईरानवासी
 iranian 2: आधुनिक ईरानी भाषा
@@ -1580,6 +1688,7 @@ iris 3: छिद्र-नियंत्रक पटल
 irish 1: आयरलैंड-संबंधी
 irish 2: आयरलैंडवासी
 irish 3: आयरिश यवसुरा
+irish 4: आयरी भाषा
 irishwoman 1: आयरिश महिला
 iritic 1: परितारिका-शोथ संबंधी
 iritis 1: परितारिका-शोथ
@@ -1587,6 +1696,7 @@ irk 1: उद्विग्न करना | खिझाना
 iron 1: लोह, अयस्
 iron 2: लौहशीर्ष गोल्फ-प्रहारक
 iron 3: अंकन-शलाका
+iron 4: वस्त्र-समतलक यंत्र
 iron 5: वस्त्रों को समतल करना
 ironclad 1: लौहकवचित युद्धपोत
 ironclad 2: लौहकवचयुक्त
@@ -1620,6 +1730,7 @@ irrational 2: अपरिमेय (संख्या)
 irrational 3: अपरिमेय संख्या
 irreality 1: अवास्तविकता
 irreconcilable 1: असमाधेय, असंगत
+irredeemable 2: अपरिवर्त्य (पत्रमुद्रा)
 irredenta 1: पराधीन स्वजातीय भूभाग
 irredentism 1: क्षेत्र-पुनरुद्धारवाद
 irredentist 1: पूर्वभूभाग-पुनःप्राप्तिवादी
@@ -1695,9 +1806,13 @@ isomerise 1: समावयवित करना
 isomerism 1: समावयवता
 isomerization 1: समावयवीकरण
 isometric 1: सममापी रेखा
+isometric 3: सममापीय
 isometrical 1: सममितीय
+isometrics 1: सममापीय व्यायाम
 isometropia 1: समनेत्रापवर्तन
 isometry 1: सममापता
+isometry 2: समदूरीकता
+isometry 3: सम-उच्चता
 isopod 1: समपाद कवचप्राणी
 isopropanol 1: विलायक मद्यसार
 isopteran 1: समपक्षी-गणीय
@@ -1716,7 +1831,11 @@ israelites 1: इज़राइली जन
 issue 1: प्रकाशित करना | जारी करना
 issue 2: वितरित करना, प्रसारित करना
 issue 3: निर्गमित करना
+issue 5: निर्गत करना
 issue 6: विवाद्य विषय, प्रश्न
+issue 7: आवधिक अंक
+issue 10: वितरित सामग्री
+issue 11: आय, लाभांश
 isthmus 2: ऊतक-संयोजक, संकीर्ण ऊतक-सेतु
 it 1: सूचना-प्रौद्योगिकी
 italian 1: इटली-संबंधी
@@ -1735,10 +1854,14 @@ itchy 2: खुजलीकारक
 item 1: मद, पदार्थ
 item 2: सूक्ष्म अंश | ब्यौरा
 item 3: मद, पदार्थ
+item 5: प्रतीक-दृष्टांत
 item 6: तथा च, अपि च
 itemisation 1: पदशः विवरण | मदवार विवरण
 itemise 1: पदशः लिखना | मदवार लिखना
 itemize 1: पदशः लिखना | मदवार लिखना
+iterate 2: पुनरावृत्त होना
+iteration 2: आदेश-पुनरावर्तन
+iteration 3: पुनरावृत्ति
 iterative 1: पौनःपुन्यवाचक पक्ष
 iterative 2: पुनरावर्ती
 itinerary 2: यात्रा-निर्देशिका
@@ -1746,6 +1869,7 @@ itinerary 3: यात्रा-मार्ग
 itinerate 1: परिभ्रमण करना
 itineration 1: परिभ्रमण
 iv 1: चतुष्टय
+iv 2: अंतःशिरा-पोषण
 iv 3: चतुः | चार
 ivied 1: लता-आच्छादित
 ivory 2: अस्थिवर्ण
