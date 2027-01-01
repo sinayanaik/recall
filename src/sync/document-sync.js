@@ -49,6 +49,7 @@ import { mergeNoteBodies } from "./notes-merge3.js?v=__BUILD__";
 import { tsMs } from "./stats.js?v=__BUILD__";
 import { mergeReadingLogs } from "../stats/reading-log.js?v=__BUILD__";
 import { QUICK_NOTES_DELETED_KEY } from "../quick-notes/palette.js?v=__BUILD__";
+import { withoutDeletedAnchors } from "../quick-notes/word-places.js?v=__BUILD__";
 
 // ── Deleted-highlight tombstones ────────────────────────────────────────────
 //
@@ -666,11 +667,11 @@ export function mergeDeckMeta(cloudMeta, localMeta, { prefer = "local" } = {}) {
 
   // meta.noteAnchors — { [cardId]: anchor }, one entry per pinned note. A plain
   // key union: the anchors are per-card and two devices pinning different notes
-  // is the ordinary case, not a conflict.
+  // is the ordinary case, not a conflict. A word met in more than one file has more
+  // than one key (src/quick-notes/word-places.js), and they go when it does.
   if ((cloud.noteAnchors && typeof cloud.noteAnchors === "object")
       || (local.noteAnchors && typeof local.noteAnchors === "object")) {
-    next.noteAnchors = { ...(loser.noteAnchors || {}), ...(winner.noteAnchors || {}) };
-    for (const id of Object.keys(quickNotesDeleted || {})) delete next.noteAnchors[id];
+    next.noteAnchors = withoutDeletedAnchors({ ...(loser.noteAnchors || {}), ...(winner.noteAnchors || {}) }, quickNotesDeleted);
   }
 
   // meta.pdfBlocks — the markdown blocks on a paper's pages. Merged by id on

@@ -67,8 +67,10 @@ const SECTIONS = [
 const POST_SPLIT = {
   "b9-words.css":
     "The dictionary and Words: the card a word opens (src/dictionary/popup.js), " +
-    "the board's Notes | Words tabs, the list of words, and Practise " +
-    "(src/quick-notes/words-tab.js, practise.js).",
+    "the board's Notes | Words tabs, the list of words, there and in the drawer, " +
+    "Practise and Export (src/quick-notes/words-tab.js, practise.js, " +
+    "words-export-dialog.js, src/panels/drawer-words.js), and the colour of a " +
+    "looked-up word and the line under a saved one.",
   "b8-web-search.css":
     "The Search prefix box in the ☰ menu (src/ui/web-search.js): as wide as its " +
     "label leaves it, where the Auto-sync picker beside it is as wide as its " +

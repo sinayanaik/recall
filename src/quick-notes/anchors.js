@@ -9,6 +9,7 @@ import { ensureQuickNotesDeck, qnBoard, renderQuickNotesBoard } from "./board.js
 import { cachedUserId, getQuickNotesDeckId, isQuickNotesDeck } from "./categories.js?v=__BUILD__";
 import { quickNotesDeletedIn } from "./palette.js?v=__BUILD__";
 import { patchQuickNote } from "./store.js?v=__BUILD__";
+import { withoutDeletedAnchors } from "./word-places.js?v=__BUILD__";
 import { isWordCard } from "./words.js?v=__BUILD__";
 import { forEachDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 
@@ -127,8 +128,7 @@ export function queuePendingQuickNoteAnchors(patch) {
 export function dropPendingQuickNoteAnchors(ids) {
   const existing = readPendingQuickNoteAnchors();
   if (!existing) return;
-  const patch = { ...existing.patch };
-  for (const id of ids || []) delete patch[String(id)];
+  const patch = withoutDeletedAnchors(existing.patch, new Set((ids || []).map(String)));
   if (!Object.keys(patch).length) { clearPendingQuickNoteAnchors(); return; }
   try {
     localStorage.setItem(PENDING_QN_ANCHORS_KEY, JSON.stringify({
@@ -185,10 +185,7 @@ export async function writeQuickNoteAnchors(deckId, patch) {
       "read quick-note anchors"
     );
     const base = existing?.meta && typeof existing.meta === "object" ? existing.meta : {};
-    const anchors = { ...noteAnchorsFromMeta(base), ...patch };
-    for (const id of Object.keys(quickNotesDeletedIn(base))) {
-      if (!patch[id]) delete anchors[id];
-    }
+    const anchors = { ...withoutDeletedAnchors(noteAnchorsFromMeta(base), quickNotesDeletedIn(base)), ...patch };
     const meta = { ...base, noteAnchors: anchors };
     // `.select()` because an UPDATE matching no row is not an error — it just
     // does nothing, which is exactly what happens on an account whose

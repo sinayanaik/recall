@@ -38,34 +38,66 @@ export function findSavedWord(cards, word) {
 
 // The answer is Markdown, because a card's is, but what goes in it is not: a
 // sentence out of a PDF can hold $ and * and < and must come out as it went in.
-const escapeWordText = (text) => String(text || "").replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]<>$#|~=^]/g, "\\$&");
+export const escapeWordText = (text) => String(text || "").replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]<>$#|~=^]/g, "\\$&");
 const unescapeWordText = (text) => String(text || "").replace(/\\([\\`*_{}[\]<>$#|~=^])/g, "$1");
 
-// `sentence` is { before, word, after } (src/dictionary/context.js) or null.
-export function wordAnswer({ pos = "", ipa = "", meaning = "", sentence = null }) {
+// The Hindi has a line of its own, which reads as one in Cards and is taken apart
+// again here: हिन्दी: उज्ज्वल · चमकीला (बोलचाल). The everyday words are the ones marked;
+// in the brackets before the colon is what the card said of it — written by an AI,
+// or borrowed from another word.
+const HINDI_LINE = /^हिन्दी(?: \(([^)]*)\))?: (.+)$/;
+const EVERYDAY_MARK = " (बोलचाल)";
+
+function hindiLine({ formal = "", everyday = "", ai = false, from = "" }) {
+  const words = [formal, everyday && `${everyday}${EVERYDAY_MARK}`].filter(Boolean).join(" · ");
+  const note = [ai && "AI", from && `from ${from}`].filter(Boolean).join(", ");
+  return words && `हिन्दी${note ? ` (${note})` : ""}: ${words}`;
+}
+
+function readHindiLine(text) {
+  const [, note = "", words] = HINDI_LINE.exec(text) || [];
+  if (!words) return null;
+  const parts = words.split(" · ");
+  const isEveryday = (part) => part.endsWith(EVERYDAY_MARK);
+  return {
+    formal: parts.filter((part) => !isEveryday(part)).join(", "),
+    everyday: parts.filter(isEveryday).map((part) => part.slice(0, -EVERYDAY_MARK.length)).join(", "),
+    ai: /^AI\b/.test(note),
+    from: /(?:^|, )from (.+)$/.exec(note)?.[1] || ""
+  };
+}
+
+// The sentence as Markdown with its word in bold, and read back.
+function sentenceMarkdown(sentence) {
+  const space = (text, side) => (side.test(text) ? " " : "");
+  return `${escapeWordText(sentence.before)}${space(sentence.before, /\s$/)}**${escapeWordText(sentence.word)}**${space(sentence.after, /^\s/)}${escapeWordText(sentence.after)}`;
+}
+
+// `sentence` is { before, word, after } (src/dictionary/context.js) or null;
+// `hindi` is { formal, everyday, ai, from } or null.
+export function wordAnswer({ pos = "", ipa = "", meaning = "", hindi = null, sentence = null }) {
   const head = [pos && `*${escapeWordText(pos)}*`, ipa && `/${escapeWordText(ipa)}/`].filter(Boolean).join(" · ");
-  const parts = [head, escapeWordText(meaning)];
-  if (sentence?.word) {
-    const space = (text, side) => (side.test(text) ? " " : "");
-    parts.push(`> ${escapeWordText(sentence.before)}${space(sentence.before, /\s$/)}**${escapeWordText(sentence.word)}**${space(sentence.after, /^\s/)}${escapeWordText(sentence.after)}`);
-  }
+  const parts = [head, hindi && escapeWordText(hindiLine(hindi)), escapeWordText(meaning)];
+  if (sentence?.word) parts.push(`> ${sentenceMarkdown(sentence)}`);
   return parts.filter(Boolean).join("\n\n");
 }
 
-// The same, read back: { pos, ipa, meaning, sentence }. Lenient, because the
+// The same, read back: { pos, ipa, hindi, meaning, sentence }. Lenient, because the
 // card can be edited in Cards like any other: what is not recognised is meaning.
 export function readWordAnswer(answer) {
-  const out = { pos: "", ipa: "", meaning: "", sentence: null };
+  const out = { pos: "", ipa: "", hindi: null, meaning: "", sentence: null };
   const meaning = [];
   const quote = [];
   String(answer || "").split(/\r?\n/).forEach((line, i) => {
     const text = line.trim();
     if (!text) return;
     const head = i === 0 ? /^(?:\*((?:[^*\\]|\\.)+)\*)?(?:(?:^| · )\/(.+)\/)?$/.exec(text) : null;
+    const hindi = out.hindi ? null : readHindiLine(unescapeWordText(text));
     if (head && (head[1] || head[2])) {
       out.pos = unescapeWordText(head[1]);
       out.ipa = unescapeWordText(head[2]);
-    } else if (/^>/.test(text)) quote.push(text.replace(/^>\s?/, ""));
+    } else if (hindi) out.hindi = hindi;
+    else if (/^>/.test(text)) quote.push(text.replace(/^>\s?/, ""));
     else meaning.push(unescapeWordText(text));
   });
   out.meaning = meaning.join(" ");

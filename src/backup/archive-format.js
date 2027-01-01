@@ -398,6 +398,7 @@ export const BACKED_UP_SETTINGS_KEYS = {
   "recall:view-only-v1": "Whether the PDFs and the Canvas are View only on this device — read and zoomed, nothing on the page moved.",
   "recall:canvas-pages-panel-v1": "Whether the Canvas's Pages panel (every page as a picture down the left) is open.",
   "recall:notes-map-v1": "What the Map draws besides the headings: Leaves (items, bold terms, highlights), Summaries and Mentions.",
+  "recall:dictionaryShow-v1": "What the dictionary shows: the Hindi, how a word is said, phonetic symbols, and lines under saved words.",
   "recall:readingProgressShown": "Whether the reading-progress row is shown at the foot of Notes and PDFs.",
   "recall:teleprompter-v1": "The teleprompter's speed, type, reading band and behaviour.",
   "recall:pdf-teleprompter-v1": "The PDF teleprompter's speed, layout, reading band and behaviour.",

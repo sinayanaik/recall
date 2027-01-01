@@ -8,6 +8,7 @@ import { canReachS3 } from "../cloud/s3-config.js?v=__BUILD__";
 import { canSignStorageUrls, resolveImageUrls } from "../cloud/storage-urls.js?v=__BUILD__";
 import { BUILD_STAMP } from "../core/build.js?v=__BUILD__";
 import { fetchLiveRelease, requestedAppVersion } from "./release-info.js?v=__BUILD__";
+import { HINDI_CACHE_NAME } from "../dictionary/hindi.js?v=__BUILD__";
 import { DICTIONARY_CACHE_NAME } from "../dictionary/lookup.js?v=__BUILD__";
 import { enableSwipeDismiss, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { isHomeVisible, onHomeShown } from "../ui/home-state.js?v=__BUILD__";
@@ -228,7 +229,7 @@ const UPDATE_ACTIVATE_BUDGET_MS = 8_000;
 // The caches a release owns, and only those. Everything else is addressed by
 // URLs that carry their own version, and is spared for the reasons sw.js's
 // activate handler gives.
-const SPARED_CACHES = new Set(["recall-images-v1", "recall-vendor-v1", "recall-cdn-v1", "recall-share-target-v1", DICTIONARY_CACHE_NAME]);
+const SPARED_CACHES = new Set(["recall-images-v1", "recall-vendor-v1", "recall-cdn-v1", "recall-share-target-v1", DICTIONARY_CACHE_NAME, HINDI_CACHE_NAME]);
 
 function readSession(key) {
   try { return sessionStorage.getItem(key); } catch (_) { return null; }
@@ -462,7 +463,7 @@ export function registerServiceWorker() {
         // when shell caches were "recall-v…" the prefix alone happened to
         // exclude it. The dictionary's is spared with it: cleared on every load,
         // it would also reload the page every time a word had been looked up.
-        .then((keys) => keys.filter((key) => key.startsWith("recall-") && key !== "recall-images-v1" && key !== DICTIONARY_CACHE_NAME))
+        .then((keys) => keys.filter((key) => key.startsWith("recall-") && key !== "recall-images-v1" && key !== DICTIONARY_CACHE_NAME && key !== HINDI_CACHE_NAME))
         .then((stale) => Promise.all(stale.map((key) => caches.delete(key))).then(() => stale.length))
         .then((cleared) => {
           // Reload only when something was actually removed, so this settles

@@ -774,10 +774,13 @@ function shareUnchanged(next, prev, depth) {
   return sameJson(next, prev) ? prev : next;
 }
 
-export function finishSaveDeckToLibrary({ snapshot, localId, previousSnapshot, silent, updatedAt, lastSyncedAt, synced, loadToken, base = null }) {
+export function finishSaveDeckToLibrary({ snapshot, localId, previousSnapshot, silent, updatedAt, lastSyncedAt, synced, loadToken, openId, base = null }) {
   // What this window's state said, before any merge — the copy its edits are in.
   const mine = snapshot;
-  const stillOpen = loadToken === undefined || loadToken === activeDeckLoadToken;
+  // Still the open file: nothing else was asked for, and what is open is what was open
+  // then, or (for one that had no id yet) what this or another save has made of it.
+  const stillOpen = loadToken === undefined
+    || (loadToken === activeDeckLoadToken && (state.localDeckId === openId || state.localDeckId === localId));
   const forOpenDeck = Boolean(base) && stillOpen && String(base.localId) === String(localId);
 
   // ── Merge, never overwrite ────────────────────────────────────────────────
@@ -1081,6 +1084,11 @@ export async function saveDeckToLibrary({ id = null, silent = false, updatedAt =
   // which "right now" that was, so finishSaveDeckToLibrary can tell whether the
   // user has since opened something else.
   const loadToken = activeDeckLoadToken;
+  // The token says which open was asked for, which is not yet the one that has
+  // happened: loadDeckFromLibrary takes its token and then reads the disk, and an
+  // autosave that fires during that read has the NEW token and the OLD file. An
+  // import takes no token at all. So which file this was is remembered too.
+  const openId = state.localDeckId;
   // The agreement this window's state was built on — captured with the snapshot,
   // before any await, because both describe the same moment.
   const base = openDeckBase(localId);
@@ -1091,7 +1099,7 @@ export async function saveDeckToLibrary({ id = null, silent = false, updatedAt =
     // Read the copy we're about to replace, BEFORE writing — from disk, not this
     // tab's cache, since another window may have written it a moment ago.
     const previousSnapshot = await readDeckSnapshotFresh(localId);
-    return finishSaveDeckToLibrary({ snapshot, localId, previousSnapshot, silent, updatedAt, lastSyncedAt, synced, loadToken, base });
+    return finishSaveDeckToLibrary({ snapshot, localId, previousSnapshot, silent, updatedAt, lastSyncedAt, synced, loadToken, openId, base });
   });
 }
 

@@ -45,6 +45,7 @@
 import { el } from "../core/dom.js?v=__BUILD__";
 import { fillHeadingTitle } from "../notes/heading-numbers.js?v=__BUILD__";
 import { scheduleNoteJump } from "../notes/anchors.js?v=__BUILD__";
+import { buildDrawerWords, renderDrawerWords } from "./drawer-words.js?v=__BUILD__";
 import { documentHighlightEntries, noteHighlightEntries } from "./highlight-index.js?v=__BUILD__";
 import { mountRegionPreview } from "../documents/pdf-region-embed.js?v=__BUILD__";
 import { filterBySections, isSectionFilterActive, mountSectionPicker, onSectionsChanged } from "./highlight-sections.js?v=__BUILD__";
@@ -191,7 +192,7 @@ export function installDrawerSections(drawer) {
   const tabs = document.createElement("div");
   tabs.className = "drawer-tabs";
   tabs.setAttribute("role", "tablist");
-  tabs.append(drawerSectionButton("Contents", "contents"), drawerSectionButton("Highlights", "highlights"));
+  tabs.append(drawerSectionButton("Contents", "contents"), drawerSectionButton("Highlights", "highlights"), drawerSectionButton("Words", "words"));
   head.after(tabs);
 
   // The head said "On this page" / "Contents", which is what the first tab now
@@ -250,11 +251,15 @@ export function installDrawerSections(drawer) {
   empty.hidden = true;
   section.append(modes, sections, list, empty);
   scroll.after(section);
+  const words = buildDrawerWords(() => closeDrawerForJump(drawer));
+  words.hidden = true;
+  section.after(words);
 
   // The existing scroll box is the contents section from here on, so the switch
   // has something to switch away from.
   scroll.setAttribute(DRAWER_SECTION_ATTR, "contents");
   section.setAttribute(DRAWER_SECTION_ATTR, "highlights");
+  words.setAttribute(DRAWER_SECTION_ATTR, "words");
 
   tabs.addEventListener("click", (event) => {
     const tab = event.target.closest("[data-drawer-tab]");
@@ -267,7 +272,7 @@ export function installDrawerSections(drawer) {
 
 export function setDrawerSection(drawer, section) {
   if (!drawer) return;
-  const next = section === "highlights" ? "highlights" : "contents";
+  const next = section === "highlights" || section === "words" ? section : "contents";
   drawerShowing.set(drawer, next);
   drawer.querySelectorAll("[data-drawer-tab]").forEach((tab) => {
     const active = tab.dataset.drawerTab === next;
@@ -278,6 +283,7 @@ export function setDrawerSection(drawer, section) {
     pane.hidden = pane.getAttribute(DRAWER_SECTION_ATTR) !== next;
   });
   if (next === "highlights") renderDrawerHighlights(drawer);
+  if (next === "words") renderDrawerWords(drawer.querySelector(".drawer-words"));
 }
 
 // ── The rows ──────────────────────────────────────────────────────────────
@@ -468,6 +474,8 @@ export function renderDrawerHighlights(drawer) {
 export function refreshDrawerOnOpen(drawer) {
   if (!drawer) return;
   installDrawerSections(drawer);
+  // Another file may be open since, and it is a short list: drawn again each time.
+  if (drawerSection(drawer) === "words") renderDrawerWords(drawer.querySelector(".drawer-words"));
   if (drawerSection(drawer) !== "highlights") return;
   if (drawerDirty.get(drawer) === false) return;
   renderDrawerHighlights(drawer);

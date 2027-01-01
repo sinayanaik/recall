@@ -151,6 +151,14 @@ export function captureSourceAnchor() {
   return anchor;
 }
 
+// The open file and no place in it, for what was taken from somewhere that has none —
+// an editor, a sheet. Null with no file open.
+export function openFileAnchor() {
+  return state.localDeckId || state.deckId
+    ? { text: "", source: "", deckLocalId: state.localDeckId || null, deckId: state.deckId || null, deckTitle: state.deckTitle || "" }
+    : null;
+}
+
 // The note anchor to use for a card: its stored anchor, or a content fallback
 // when the card's answer text still appears in the notes. Returns null when
 // there's nothing to link to.

@@ -45,6 +45,10 @@ const help = start >= 0 && end > start
 const FEATURES = [
   ["Deleting a quick note", "src/quick-notes/store.js", ["deletes one note, with Undo"]],
   ["Looking a word up", "src/dictionary/popup.js", ["one to three words", "open book", "Save word", "tap the one that fits first", "press Enter to look it up"]],
+  ["A word's Hindi, and how it is said", "src/dictionary/hindi.js", ["Hindi and English", "Everyday", "AI was written by a computer", "in Hindi letters and in plain English", "chooses what it shows"]],
+  ["Saved words, underlined and in several files", "src/dictionary/saved-marks.js", ["thin dotted line", "Add to this file", "Take out of this file"]],
+  ["A file's own words", "src/panels/drawer-words.js", ["only the words saved from this file", "↪ Go to it"]],
+  ["Words exported", "src/quick-notes/words-export.js", ["for Excel (CSV), as Markdown, or for Anki"]],
   ["The dictionary offline, and what is asked online", "src/dictionary/download.js", ["Download the dictionary", "only that word is sent", "dictionaryapi.dev"]],
   ["Words, and practising them", "src/quick-notes/practise.js", ["▶ Practise", "Still learning or Mastered", "Mastered words are not asked again"]],
   ["Sign Out syncs first", "src/ui/sign-out.js", ["Signing out keeps them", "syncs everything first"]],
@@ -108,7 +112,7 @@ const RETIRED = [
 // [file text, file name, phrases it must hold]
 const OWNED = [
   [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "Save word", "qn:words", "words-tab.js", "recall-dictionary-wn31-1", "The Map", "meta.notesMap", "map-model.js", "Location", "recall:myFilesScroll-v1"]],
-  [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage", "build-dictionary.mjs", "dictionary/LICENSE.txt", "api.dictionaryapi.dev"]]
+  [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage", "build-dictionary.mjs", "build-hindi.mjs", "dictionary/LICENSE.txt", "dictionary/GPL-3.txt", "api.dictionaryapi.dev"]]
 ];
 
 let ran = 0;

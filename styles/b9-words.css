@@ -3,9 +3,12 @@
  * tools/split-css.mjs.
  *
  *   .dict-pop      the card a word opens (src/dictionary/popup.js)
+ *   ::highlight    the word being looked up, and the saved ones in a file's text
  *   .qn-tab(s)     Notes | Words on the Quick Notes board
  *   .qw-*          the list of words (src/quick-notes/words-tab.js) and
  *                  Practise (src/quick-notes/practise.js)
+ *   .drawer-words  the same list for one file (src/panels/drawer-words.js)
+ *   .words-export  Export words (src/quick-notes/words-export-dialog.js)
  */
 
 /* ── The dictionary card ──────────────────────────────────────────────────── */
@@ -18,7 +21,7 @@
   flex-direction: column;
   box-sizing: border-box;
   width: min(380px, calc(100vw - 16px));
-  max-height: min(440px, calc(100vh - 16px));
+  max-height: min(560px, calc(100vh - 16px));
   border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
   border-radius: 14px;
   background: var(--panel);
@@ -46,13 +49,27 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+/* Where the text could not be scrolled clear of it: the other end of the screen. */
+.dict-pop.is-sheet.is-top {
+  inset: 0 0 auto;
+  border-width: 0 0 1px;
+  border-radius: 0 0 18px 18px;
+  padding: env(safe-area-inset-top, 0px) 0 0;
+}
+
 .dict-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 2px 10px;
+  gap: 2px 8px;
   position: relative;
-  padding: 14px 52px 8px 16px;
+  padding: 12px 92px 8px 16px;
+}
+
+/* Under the word, and never squeezed beside it. */
+.dict-head .dict-say {
+  flex: 1 0 100%;
+  margin-right: -76px;
 }
 
 .dict-word {
@@ -62,17 +79,190 @@
 }
 
 /* The app's own face for these letters can be missing ɝ or ˈ. */
-.dict-ipa,
-.qw-ipa {
-  color: var(--muted);
+.dict-ipa {
   font-family: "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
-  font-size: 0.92rem;
 }
 
-.dict-close {
+.dict-say {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 7px;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+/* Hindi sits smaller than English set at the same size, and its faces are the
+   device's: the reading fonts have no Devanagari. */
+.dict-pop [lang="hi"],
+.qw-row [lang="hi"],
+.qw-practise [lang="hi"] {
+  font-family: "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", Mangal, sans-serif;
+  line-height: 1.5;
+}
+
+.dict-speak {
+  flex: none;
+  min-width: 34px;
+  min-height: 34px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  font-size: 1rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .dict-speak:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+}
+
+.dict-close,
+.dict-gear {
   position: absolute;
   top: 8px;
   right: 8px;
+}
+
+.dict-gear {
+  right: 48px;
+}
+
+.dict-gear[aria-expanded="true"] {
+  color: var(--accent-strong);
+}
+
+/* ── The Hindi ── */
+
+.dict-hindi {
+  display: block;
+  margin-bottom: 1px;
+}
+
+.dict-hindi-formal {
+  font-size: 1.14rem;
+  font-weight: 700;
+}
+
+.dict-hindi-formal.is-everyday {
+  font-weight: 600;
+}
+
+.dict-hindi-everyday {
+  display: inline-block;
+  color: var(--muted);
+  font-size: 0.96rem;
+}
+
+.dict-hindi-label {
+  font-size: 0.78rem;
+}
+
+.dict-hindi-label::after {
+  content: ":";
+}
+
+/* Who wrote it is part of what it says. */
+.dict-ai {
+  display: inline-block;
+  border: 1px solid color-mix(in srgb, var(--text) 34%, transparent);
+  border-radius: 5px;
+  color: var(--muted);
+  padding: 0 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  line-height: 1.5;
+  vertical-align: 2px;
+}
+
+.dict-borrowed,
+.dict-hint-en {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.dict-hint-en {
+  display: block;
+}
+
+.dict-more {
+  margin: 8px 8px 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.dict-none {
+  margin: 4px 8px 6px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+/* ── What it shows, under the ⚙ and in Export words ── */
+
+.dict-settings {
+  margin: 4px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 4px 12px 8px;
+}
+
+.dict-settings legend {
+  color: var(--muted);
+  padding: 0 4px;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.dict-switch {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 34px;
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.dict-switch input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--accent);
+}
+
+/* ── Words in the text ────────────────────────────────────────────────────── */
+
+/* The one being looked up. The accent, as the selection it was a moment ago. */
+::highlight(recall-dict-word) {
+  background-color: color-mix(in srgb, var(--accent, #f59e0b) 42%, transparent);
+  text-decoration: underline 2px var(--accent, #f59e0b);
+}
+
+/* The saved ones. A colour of its own on the line, because a PDF's letters here are
+   transparent ones laid over the picture of the page. */
+::highlight(recall-saved-words) {
+  text-decoration: underline dotted 1.5px color-mix(in srgb, var(--accent, #f59e0b) 85%, transparent);
+  text-underline-offset: 0.18em;
+}
+
+/* Where a word cannot be painted, over it. */
+#dictWordBoxes {
+  position: fixed;
+  inset: 0;
+  z-index: 644;
+  pointer-events: none;
+}
+
+#dictWordBoxes > span {
+  position: fixed;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent, #f59e0b) 34%, transparent);
+  box-shadow: 0 2px 0 var(--accent, #f59e0b);
 }
 
 .dict-body {
@@ -143,6 +333,11 @@
 
 .dict-sense:focus-visible,
 .dict-foot button:focus-visible,
+.dict-speak:focus-visible,
+.qw-word:focus-visible,
+.qw-export-btn:focus-visible,
+.qw-remove:focus-visible,
+.qw-select:focus-visible,
 .dict-link:focus-visible,
 .qn-tab:focus-visible,
 .qw-state:focus-visible,
@@ -234,6 +429,7 @@
 
 .dict-save,
 .dict-web,
+.qw-export-btn,
 .qw-practise-btn,
 .qw-lookup-btn,
 .qw-answer-btn {
@@ -325,14 +521,35 @@
 
 /* ── The list of words ────────────────────────────────────────────────────── */
 
-.qw-practise-btn {
+.qw-actions {
+  display: inline-flex;
+  gap: 6px;
   margin-left: auto;
+}
+
+.qw-practise-btn,
+.qw-export-btn {
   min-height: 30px;
   border-radius: 999px;
   font-size: 0.8rem;
   white-space: nowrap;
 }
 
+.qw-select {
+  min-height: 30px;
+  max-width: min(260px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  padding: 0 10px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+}
+
+.qw-export-btn:disabled,
 .qw-practise-btn:disabled {
   color: var(--muted);
   cursor: default;
@@ -368,9 +585,43 @@
   gap: 2px 10px;
 }
 
+/* It opens the word's card, and reads as the word. */
 .qw-word {
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  padding: 2px 0;
+  font: inherit;
   font-size: 1.05rem;
+  font-weight: 800;
+  text-align: left;
   overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .qw-word:hover {
+    color: var(--accent-strong);
+  }
+}
+
+.qw-row .dict-speak {
+  min-height: 30px;
+  margin: 0 -6px;
+  font-size: 0.9rem;
+}
+
+.qw-row .dict-say {
+  font-size: 0.86rem;
+}
+
+.qw-hindi {
+  margin: 4px 0 0;
+}
+
+.qw-hindi .dict-hindi-formal {
+  font-size: 1.05rem;
 }
 
 .qw-pos {
@@ -420,6 +671,92 @@
 
 .qw-foot .qn-card-source {
   max-width: 60%;
+}
+
+.qw-remove {
+  min-height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 9px;
+  font: inherit;
+  font-size: 0.76rem;
+  cursor: pointer;
+}
+
+/* ── One file's words, in the drawer beside it ────────────────────────────── */
+
+.drawer-words .qw-row {
+  padding: 12px 2px 10px;
+}
+
+.drawer-words-count {
+  margin: 2px 2px 8px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.drawer-words-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.drawer-words-actions > button {
+  flex: 1 1 auto;
+  width: auto;
+  padding-inline: 5px;
+  white-space: nowrap;
+}
+
+.drawer-words-actions > :disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+/* Three tabs where there were two: the longest of them has to fit its third. */
+.drawer-tabs .drawer-tab {
+  flex: 1 1 auto;
+  padding-inline: 6px;
+}
+
+/* ── Export words ─────────────────────────────────────────────────────────── */
+
+.words-export-content {
+  width: min(480px, 100%);
+}
+
+.words-export-which {
+  margin: 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.words-export .dict-settings {
+  margin: 0;
+}
+
+.words-export-formats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.words-export-formats .sync-modal-btn {
+  display: grid;
+  justify-content: start;
+  align-content: center;
+  gap: 2px;
+  height: auto;
+  min-height: 54px;
+  padding: 8px 12px;
+  text-align: left;
+}
+
+.words-export-formats span {
+  color: var(--muted);
+  font-size: 0.78rem;
+  font-weight: 500;
 }
 
 /* ── Practise ─────────────────────────────────────────────────────────────── */
@@ -523,9 +860,21 @@
   overflow-wrap: anywhere;
 }
 
-.qw-face .qw-ipa {
+.qw-said {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
   margin-top: 6px;
+}
+
+.qw-said .dict-say {
+  justify-content: center;
   font-size: 1.05rem;
+}
+
+.qw-face .dict-hindi-formal {
+  font-size: 1.35rem;
 }
 
 .qw-face .qw-tap {
@@ -622,12 +971,22 @@
     flex: none;
   }
 
-  /* Its own row, and all of it: beside three chips it had room for none of them. */
-  .qw-practise-btn {
+  /* Their own row, and all of it: beside three chips there was room for neither. */
+  .qw-actions {
     flex: 1 0 100%;
+  }
+
+  .qw-actions > button {
+    flex: 1;
     min-height: 40px;
     border-radius: 10px;
     font-size: 0.9rem;
+  }
+
+  .qw-select {
+    flex: 1 1 40%;
+    min-width: 0;
+    min-height: 38px;
   }
 
   .qw-state {

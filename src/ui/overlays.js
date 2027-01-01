@@ -100,6 +100,8 @@ export function anyModalOpen() {
     document.getElementById("calloutEditorModal")?.hidden === false ||
     // Mermaid diagram… in the / menu (src/notes/mermaid-builder.js), the same way.
     document.getElementById("mermaidBuilderModal")?.hidden === false ||
+    // Export words (src/quick-notes/words-export-dialog.js), there only while open.
+    Boolean(document.getElementById("wordsExportModal")) ||
     (el.stylePanel && !el.stylePanel.hidden) ||
     (el.storagePanel && !el.storagePanel.hidden) ||
     (el.bucketPanel && !el.bucketPanel.hidden) ||

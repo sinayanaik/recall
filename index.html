@@ -281,6 +281,14 @@
     <link rel="modulepreload" href="src/dictionary/lookup-text.js?v=__BUILD__">
     <link rel="modulepreload" href="src/dictionary/lookup.js?v=__BUILD__">
     <link rel="modulepreload" href="src/dictionary/popup.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/files.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/hindi.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/saved-marks.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/say.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/settings.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/show.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/speak.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/dictionary/word-mark.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-export.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-highlights.js?v=__BUILD__">
     <link rel="modulepreload" href="src/documents/pdf-ink.js?v=__BUILD__">
@@ -514,6 +522,7 @@
     <link rel="modulepreload" href="src/notes/touch-selection.js?v=__BUILD__">
     <link rel="modulepreload" href="src/panels/cloze-panel.js?v=__BUILD__">
     <link rel="modulepreload" href="src/panels/drawer-highlights.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/panels/drawer-words.js?v=__BUILD__">
     <link rel="modulepreload" href="src/panels/highlight-cycle.js?v=__BUILD__">
     <link rel="modulepreload" href="src/panels/highlight-index.js?v=__BUILD__">
     <link rel="modulepreload" href="src/panels/highlight-sections.js?v=__BUILD__">
@@ -533,6 +542,11 @@
     <link rel="modulepreload" href="src/quick-notes/practise.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/words.js?v=__BUILD__">
     <link rel="modulepreload" href="src/quick-notes/words-tab.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/word-files.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/word-hindi.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/word-places.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/words-export.js?v=__BUILD__">
+    <link rel="modulepreload" href="src/quick-notes/words-export-dialog.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/block-cache.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callout-types.js?v=__BUILD__">
     <link rel="modulepreload" href="src/render/callouts.js?v=__BUILD__">
@@ -2829,14 +2843,25 @@
             <p><strong>Signing out keeps them.</strong> Sign Out saves and syncs everything first. If something could not be sent, it says what, and lets you stay signed in.</p>
             <h4 class="help-subsection-title">Look up a word</h4>
             <ul class="help-list">
-              <li>Select <strong>one to three words</strong> and press the <strong>open book</strong> on the bar. You see how the word is said, what it means, and the sentence you met it in. Any form will do: <em>ran</em> finds <em>run</em>, and <em>gave up</em> finds <em>give up</em>.</li>
-              <li><strong>Save word</strong> keeps it in Words, with that sentence. If it has several meanings, tap the one that fits first: that is the one saved.</li>
+              <li>Select <strong>one to three words</strong> and press the <strong>open book</strong> on the bar. The word stays coloured in the text while its card is open. Any form will do: <em>ran</em> finds <em>run</em>, and <em>gave up</em> finds <em>give up</em>.</li>
+              <li><strong>Hindi and English</strong> — the formal, Sanskrit-based Hindi is in large letters, with the <strong>Everyday</strong> word beside it, and the English meaning below. Hindi marked <strong>AI</strong> was written by a computer because no dictionary had the word, and <strong>from</strong> another word means it is borrowed from one that means the same.</li>
+              <li><strong>How to say it</strong> — in Hindi letters and in plain English, with the strong part in capitals: <em>इफ़ेमरल · ih-FEM-er-uhl</em>. <strong>🔊</strong> says it aloud, where your device has an English voice.</li>
+              <li><strong>⚙</strong> on the card chooses what it shows: Hindi, each way to say the word, phonetic symbols, and the line under saved words.</li>
+              <li><strong>Save word</strong> keeps it in Words, with that sentence. If it has several meanings, tap the one that fits first: the card says what it is <strong>Saving</strong>.</li>
+              <li><strong>Saved words are underlined</strong> with a thin dotted line, in the Notes and PDFs of the file you saved them from. Tap one to open its card again. If you meet the word in another file, <strong>Add to this file</strong> puts it in that file's list too, with its new sentence.</li>
               <li>In <strong>Words</strong>, type a word in the search box and press <kbd>Enter</kbd> to look it up without selecting anything.</li>
               <li>On a phone, the book takes the place of <em>highlight and write a note</em> while only a word or two is selected. That button is then the first one behind <kbd>⋯</kbd>.</li>
             </ul>
-            <p><strong>It works offline.</strong> The dictionary comes with the app. The parts you use are kept on this device, and <strong>Download the dictionary</strong>, under <strong>App</strong> in the ☰ menu, keeps all of it (about 6&nbsp;MB). Only a word that is not in it is looked up online, at dictionaryapi.dev, and only that word is sent.</p>
+            <p><strong>It works offline.</strong> The dictionary comes with the app. The parts you use are kept on this device, and <strong>Download the dictionary</strong>, under <strong>App</strong> in the ☰ menu, keeps all of it (about 7&nbsp;MB). Only a word that is not in it is looked up online, at dictionaryapi.dev, and only that word is sent.</p>
+            <h4 class="help-subsection-title">Your words, file by file</h4>
+            <ul class="help-list">
+              <li><strong>Inside a file</strong> — open the list beside the tabs (<strong>Contents</strong>, <strong>Highlights</strong>, <strong>Words</strong>) and choose <strong>Words</strong>: only the words saved from this file, each with <strong>↪ Go to it</strong>.</li>
+              <li><strong>All of them</strong> — <strong>☰ → Quick Notes → Words</strong>. Choose one file or <strong>All files</strong>, and newest first or A to Z. The search box finds a word by its Hindi too.</li>
+              <li><strong>Take out of this file</strong>, on a word you met in several, removes it from that file's list and keeps it in the others. <strong>🗑</strong> deletes the word everywhere. Both have <strong>Undo</strong>.</li>
+              <li><strong>Export</strong> — as a PDF, for Excel (CSV), as Markdown, or for Anki. It takes the words in the list in front of you, says how many, and lets you tick what goes with each.</li>
+            </ul>
             <h4 class="help-subsection-title">Practise your words</h4>
-            <p>Every saved word starts as <strong>Learning</strong>. <strong>▶ Practise</strong> shows up to 20 of them one at a time: recall the meaning, tap to check it, then choose <strong>Still learning</strong> or <strong>Mastered</strong>. On a keyboard, <kbd>Space</kbd> shows the meaning, <kbd>1</kbd> is Still learning and <kbd>2</kbd> is Mastered. Mastered words are not asked again, and you can change a word back at any time by pressing its label in the list. All of it syncs to your other devices.</p>
+            <p>Every saved word starts as <strong>Learning</strong>. <strong>▶ Practise</strong> shows up to 20 from the list you are looking at, one at a time: recall the meaning, tap to check it, then choose <strong>Still learning</strong> or <strong>Mastered</strong>. On a keyboard, <kbd>Space</kbd> shows the meaning, <kbd>1</kbd> is Still learning and <kbd>2</kbd> is Mastered. Mastered words are not asked again, and you can change a word back at any time by pressing its label in the list. All of it syncs to your other devices.</p>
           </section>
 
           <section class="help-section">

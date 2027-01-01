@@ -60,7 +60,7 @@ import { myDecksSearchTop, renderMyDecksList, repaintMyDecks, restoreMyFilesScro
 import { FOLDERS_SYNCED_EVENT, pushFoldersSoon } from "./cloud/folder-sync.js?v=__BUILD__";
 import { clearMyDecksSelection, selectAllShownMyDecks, selectedMyDecks, selectedMyFolders, updateMyDecksBulkBar } from "./library/my-decks-selection.js?v=__BUILD__";
 import { openTrashDialog } from "./library/trash-dialog.js?v=__BUILD__";
-import { captureNotesAnchor, captureSourceAnchor, jumpToNoteForCurrentCard, scheduleNoteJump } from "./notes/anchors.js?v=__BUILD__";
+import { captureNotesAnchor, captureSourceAnchor, jumpToNoteForCurrentCard, openFileAnchor, scheduleNoteJump } from "./notes/anchors.js?v=__BUILD__";
 import { createCardFromNotesSelection } from "./notes/frame-card.js?v=__BUILD__";
 import { markOpenOffsets, noteMarkNode, verifiedSourceMarkIndexFor } from "./notes/anchors.js?v=__BUILD__";
 import { refreshHighlightBadges, setHighlightBadgeHandler } from "./notes/highlight-badges.js?v=__BUILD__";
@@ -80,7 +80,7 @@ import { initNotesHeadOverflow } from "./notes/notes-head-overflow.js?v=__BUILD_
 import { initNotesFoldTwisties, invalidateRenderedBlockCache } from "./render/block-cache.js?v=__BUILD__";
 import { initNotesSectionLines } from "./notes/section-lines-gutter.js?v=__BUILD__";
 import { installCodeCopyCleaner } from "./render/code-marks.js?v=__BUILD__";
-import { commitNotesEditIfActive, enterNotesEditing, isNotesEditing, isProgrammaticNotesScroll, renderNotesViewPinned, setNotesScrolledSource, toggleAllNotesHeadings } from "./notes/notes-view.js?v=__BUILD__";
+import { commitNotesEditIfActive, enterNotesEditing, isNotesEditing, isProgrammaticNotesScroll, onDeckSwap, renderNotesViewPinned, setNotesScrolledSource, toggleAllNotesHeadings } from "./notes/notes-view.js?v=__BUILD__";
 import { sourceFromRawEditor } from "./notes/notes-edit-split.js?v=__BUILD__";
 import { initPagedNotes } from "./notes/paged-view.js?v=__BUILD__";
 import { initNotesResizeHold, noteSettledNotesPosition, scheduleSettledNotesCapture } from "./notes/resize-hold.js?v=__BUILD__";
@@ -145,10 +145,14 @@ import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, se
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
 import { openPractise } from "./quick-notes/practise.js?v=__BUILD__";
-import { toggleWordMastered } from "./quick-notes/words-tab.js?v=__BUILD__";
+import { boardExport, handleWordPress, wordsOnBoard } from "./quick-notes/words-tab.js?v=__BUILD__";
+import { openWordsExport } from "./quick-notes/words-export-dialog.js?v=__BUILD__";
 import { sentenceAroundRange, sentenceAroundSelection } from "./dictionary/context.js?v=__BUILD__";
 import { downloadWholeDictionary, refreshDictionaryRow } from "./dictionary/download.js?v=__BUILD__";
-import { openDictionary } from "./dictionary/popup.js?v=__BUILD__";
+import { closeDictionary, openDictionary } from "./dictionary/popup.js?v=__BUILD__";
+import { initSavedMarks } from "./dictionary/saved-marks.js?v=__BUILD__";
+import { onDictionaryShowsChange } from "./dictionary/settings.js?v=__BUILD__";
+import { onVoicesChange } from "./dictionary/speak.js?v=__BUILD__";
 import { WEB_SEARCH_PREFIX_KEY, getWebSearchPrefix, openWebSearchFor, setWebSearchPrefix } from "./ui/web-search.js?v=__BUILD__";
 import { mapOwnsEditPill, paintMapEditPill, showNotesMap, toggleMapReadMode } from "./notes/map-view.js?v=__BUILD__";
 import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setEditPillHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
@@ -1202,12 +1206,21 @@ el.lookupSelectionBtn?.addEventListener("pointerdown", (event) => {
   if (!text) return;
   const editing = activeEditingTarget();
   const live = window.getSelection();
-  const range = !editing && live?.rangeCount ? live.getRangeAt(0) : null;
+  // A copy: the selection's own range goes with the selection, and this one is what
+  // stays lit while the card is open.
+  const range = !editing && live?.rangeCount ? live.getRangeAt(0).cloneRange() : null;
+  // A text box keeps its selection when it loses the focus, so it can go on being
+  // asked where the word is.
+  const inBox = editing && (() => [textareaSelectionRect(editing.edit)]);
   const found = {
     text,
-    rect: editing ? textareaSelectionRect(editing.edit) : range?.getBoundingClientRect() || null,
+    rect: editing ? inBox()[0] : range?.getBoundingClientRect() || null,
+    range,
+    rects: inBox || null,
     sentence: editing ? sentenceAroundSelection(editing.edit) : sentenceAroundRange(range),
-    anchor: captureSourceAnchor()
+    // A word on a card, or in the editor, has no place in the text to go back to. It
+    // is still a word from this file.
+    anchor: captureSourceAnchor() || openFileAnchor()
   };
   dismissSelectionAfterUse();
   openDictionary(found);
@@ -2813,7 +2826,8 @@ el.qnTabs?.addEventListener("keydown", (event) => {
   el.qnTabs.querySelector(`[data-qn-tab="${qnBoard.tab}"]`)?.focus();
 });
 el.qnFilters?.addEventListener("click", (event) => {
-  if (event.target.closest("[data-qw-practise]")) { openPractise(); return; }
+  if (event.target.closest("[data-qw-practise]")) { openPractise(() => wordsOnBoard().map(({ card }) => card)); return; }
+  if (event.target.closest("[data-qw-export]")) { openWordsExport(boardExport()); return; }
   const words = event.target.closest("[data-qw-filter]");
   if (words) {
     qnBoard.wordFilter = words.dataset.qwFilter;
@@ -2829,6 +2843,25 @@ el.qnFilters?.addEventListener("click", (event) => {
   else qnBoard.filters.add(key);
   renderQuickNotesBoard();
 });
+// The words' two menus: which file, and in what order. Painting replaces them, so the
+// keyboard is put back on the one that was used.
+el.qnFilters?.addEventListener("change", (event) => {
+  const which = "qwFile" in event.target.dataset ? "data-qw-file" : "qwSort" in event.target.dataset ? "data-qw-sort" : "";
+  if (!which) return;
+  qnBoard[which === "data-qw-file" ? "wordFile" : "wordSort"] = event.target.value;
+  renderQuickNotesBoard();
+  el.qnFilters.querySelector(`[${which}]`)?.focus({ preventScroll: true });
+});
+// The ⚙ on the dictionary card says what the words show too; and the device's voices,
+// which come late, whether they have a 🔊.
+const repaintWordsShown = () => {
+  if (el.quickNotesBoard && !el.quickNotesBoard.hidden && qnBoard.tab === "words") renderQuickNotesBoard();
+};
+onDictionaryShowsChange(repaintWordsShown);
+onVoicesChange(repaintWordsShown);
+initSavedMarks();
+// The word it is about is in the file that is going.
+onDeckSwap(closeDictionary);
 // Column count changes on resize, so the cards rewrap and every span is stale.
 window.addEventListener("resize", () => {
   if (el.quickNotesBoard && !el.quickNotesBoard.hidden) layoutQuickNotesGrid();
@@ -2842,7 +2875,7 @@ el.qnSearch?.addEventListener("input", () => {
 el.qnSearch?.addEventListener("keydown", (event) => {
   // On Words, Enter looks up what was typed when it is not a word already kept.
   if (event.key === "Enter" && !event.isComposing && qnBoard.tab === "words") {
-    el.qnBody.querySelector("[data-qw-lookup]")?.click();
+    el.qnBody.querySelector(".qw-lookup-btn")?.click();
     return;
   }
   if (event.key !== "Escape" || !el.qnSearch.value) return;
@@ -2852,14 +2885,14 @@ el.qnSearch?.addEventListener("keydown", (event) => {
   renderQuickNotesBoard();
 });
 el.qnBody?.addEventListener("click", (event) => {
+  if (qnBoard.tab === "words") {
+    handleWordPress(event, (text, rect) => openDictionary({ text, rect, savedAs: text }));
+    return;
+  }
   const jump = event.target.closest("[data-qn-jump]");
   if (jump) { jumpToQuickNoteSource(jump.dataset.qnJump); return; }
   const copy = event.target.closest("[data-qn-copy]");
   if (copy) { copyQuickNote(copy.dataset.qnCopy, copy); return; }
-  const mastered = event.target.closest("[data-qw-state]");
-  if (mastered) { toggleWordMastered(mastered.dataset.qwState); return; }
-  const look = event.target.closest("[data-qw-lookup]");
-  if (look) { openDictionary({ text: look.dataset.qwLookup, rect: look.getBoundingClientRect() }); return; }
   const del = event.target.closest("[data-qn-delete]");
   if (del) { deleteQuickNote(del.dataset.qnDelete); return; }
   const catBtn = event.target.closest("[data-qn-cat-btn]");

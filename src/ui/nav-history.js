@@ -75,6 +75,7 @@ export function currentNavLocation(hint = {}) {
         query: qnBoard.query,
         tab: qnBoard.tab,
         wordFilter: qnBoard.wordFilter,
+        wordFile: qnBoard.wordFile,
         scrollTop: el.qnBody ? el.qnBody.scrollTop : 0
       }
     };
