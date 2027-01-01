@@ -184,16 +184,27 @@ const CASES = [
       await new Promise((resolve) => wait(resolve, 1500));
       const saving = await download.dictionaryOnThisDevice();
       Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: false, effectiveType: "4g" } });
+      const workers = [];
+      const RealWorker = window.Worker;
+      window.Worker = class extends RealWorker { constructor(url, options) { super(url, options); workers.push(options?.name); } };
       const keen = await import("/src/dictionary/download.js?keen=1");
       keen.startDictionaryDownload();
       await new Promise((resolve) => wait(resolve, 300));
       window.setTimeout = wait;
       let after = null;
       for (let i = 0; i < 150; i++) { after = await download.dictionaryOnThisDevice(); if (!after.missing) break; await t.wait(200); }
-      return { before, saving, after, row: await row(), toast: text(".toast") };`),
+      const found = { row: await row(), toast: text(".toast") };
+      // ...and where a browser will not run the worker.
+      for (const name of await caches.keys()) if (/^recall-dictionary-/.test(name)) await caches.delete(name);
+      window.Worker = class { constructor() { throw new Error("no workers here"); } };
+      const problems = await download.downloadDictionary();
+      window.Worker = RealWorker;
+      return { before, saving, after, ...found, workers, without: { problems, left: (await download.dictionaryOnThisDevice()).missing } };`),
     expect: (o) => [
       [o.before?.missing > 60 && o.saving?.missing === o.before.missing, "nothing is fetched on a device set to save data", [o.before, o.saving]],
       [o.after?.missing === 0, "otherwise all of it is fetched without being asked for", o.after],
+      [o.workers?.includes("recall-dictionary"), "...away from the page's own thread, where it would make a phone stutter", o.workers],
+      [o.without?.left === 0 && !o.without.problems.length, "...and on it where a browser will not run the worker", o.without],
       [/is on this device/.test(o.row?.text) && o.row.disabled && !/dictionary/i.test(o.toast || ""), "...saying nothing but what the row in the menu says", [o.row, o.toast]]
     ]
   },

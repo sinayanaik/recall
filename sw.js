@@ -484,6 +484,7 @@ const APP_SHELL = [
   `./src/core/text.js?v=${STAMP}`,
   `./src/dictionary/context.js?v=${STAMP}`,
   `./src/dictionary/download.js?v=${STAMP}`,
+  `./src/dictionary/download-worker.js?v=${STAMP}`,
   `./src/dictionary/lookup-text.js?v=${STAMP}`,
   `./src/dictionary/lookup.js?v=${STAMP}`,
   `./src/dictionary/popup.js?v=${STAMP}`,

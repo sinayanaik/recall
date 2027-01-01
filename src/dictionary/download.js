@@ -10,8 +10,8 @@
 import { el } from "../core/dom.js?v=__BUILD__";
 import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { dictionaryProblemText } from "./files.js?v=__BUILD__";
-import { hindiFiles } from "./hindi.js?v=__BUILD__";
-import { englishFiles } from "./lookup.js?v=__BUILD__";
+import { HINDI_CACHE_NAME, HINDI_EDITION, hindiFiles } from "./hindi.js?v=__BUILD__";
+import { DICTIONARY_CACHE_NAME, DICTIONARY_EDITION, englishFiles } from "./lookup.js?v=__BUILD__";
 
 const DICTIONARY_ROW_LABEL = "\u{1F4D6} Download the dictionary";
 // Past the work of starting up, and past anyone who only looks in.
@@ -29,14 +29,41 @@ export async function dictionaryOnThisDevice() {
   return { missing: both[0].missing.length + both[1].missing.length, bytes: both[0].bytes + both[1].bytes, canKeep: both.every((one) => one.canKeep) };
 }
 
-// `onProgress(done, of)`. Resolves with why each file that could not be fetched wasn't.
 // The Hindi first: for the English, there is an online dictionary to ask meanwhile.
+const DOWNLOAD_ORDER = [[HINDI_EDITION, HINDI_CACHE_NAME], [DICTIONARY_EDITION, DICTIONARY_CACHE_NAME]];
+
+// download-worker.js doing it, so that nothing on the screen waits for it. Resolves as
+// downloadDictionary does, or with null where there is no such worker to be had, or it
+// stopped: what it had kept by then is kept.
+function downloadInWorker(how, onPart) {
+  return new Promise((resolve, reject) => {
+    let worker;
+    try {
+      worker = new Worker(new URL("src/dictionary/download-worker.js?v=__BUILD__", document.baseURI), { type: "module", name: "recall-dictionary" });
+    } catch (_) {
+      resolve(null);
+      return;
+    }
+    const settle = (finish, value) => { worker.terminate(); finish(value); };
+    worker.onerror = (event) => { event.preventDefault?.(); settle(resolve, null); };
+    worker.onmessage = ({ data }) => {
+      if (data.part) onPart();
+      else if (data.problems) settle(resolve, data.problems);
+      else settle(reject, Object.assign(new Error(data.error), { why: data.why }));
+    };
+    worker.postMessage({ folders: DOWNLOAD_ORDER, base: document.baseURI, how });
+  });
+}
+
+// `onProgress(done, of)`. Resolves with why each file that could not be fetched wasn't.
 export async function downloadDictionary(onProgress = () => {}, { quietly = false } = {}) {
   const { missing } = await dictionaryOnThisDevice();
   let done = 0;
-  const how = { onPart: () => onProgress(++done, missing), atOnce: quietly ? 2 : 4, quietly };
-  const problems = await hindiFiles.download(how);
-  return [...problems, ...await englishFiles.download(how)];
+  const onPart = () => onProgress(Math.min(++done, missing), missing);
+  const how = { atOnce: quietly ? 2 : 4, quietly };
+  const problems = await downloadInWorker(how, onPart);
+  if (problems) return problems;
+  return [...await hindiFiles.download({ ...how, onPart }), ...await englishFiles.download({ ...how, onPart })];
 }
 
 const megabytes = (bytes) => `${Math.max(0.1, bytes / 1048576).toFixed(1)} MB`;

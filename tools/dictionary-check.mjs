@@ -225,6 +225,9 @@ if (!QUICK) {
         await caches.delete(DICTIONARY_CACHE_NAME);
         await caches.delete(HINDI_CACHE_NAME);
         const real = window.fetch.bind(window);
+        // The download is done on this page, where what it asks for can be seen and cut
+        // off. A worker runs the same code: words-check ("itself") has it done there.
+        window.Worker = class { constructor() { throw new Error("not here"); } };
         const asked = [];
         let online = true;
         let apiUp = true;

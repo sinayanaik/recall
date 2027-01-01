@@ -98,9 +98,10 @@ async function unpackKeptFile(response) {
   return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("gzip"))).text();
 }
 
-// { rowFor, onThisDevice, download } for the files in dictionary/<edition>/.
-export function dictionaryFolder(edition, cacheName) {
-  const urlOf = (name) => new URL(`dictionary/${edition}/${name}.js`, document.baseURI).href;
+// { rowFor, onThisDevice, download } for the files in dictionary/<edition>/. `base` is
+// the app's own address, which a worker (download-worker.js) has to be told.
+export function dictionaryFolder(edition, cacheName, base = "") {
+  const urlOf = (name) => new URL(`dictionary/${edition}/${name}.js`, base || document.baseURI).href;
   const parts = new Map(); // part → the promise of its words
 
   // null where there is no Cache API (a plain-http address on the LAN): the
