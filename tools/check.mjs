@@ -209,7 +209,10 @@
 //                   same dates and source links? And the words beside them?
 //   dictionary      is every file of the dictionary whole and filed where the
 //                   app looks, does a selection find its word, and is another
-//                   site asked only for a word that is not here?
+//                   site asked only for a word that is not here? The same for
+//                   the Hindi files, and how a word is said
+//   words           does a looked-up word stay lit, get its Hindi, and turn up in
+//                   the lists of the files it was met in, and in the exports?
 //   s3-sign         is the AWS SigV4 signature RIGHT? Pinned to AWS's own
 //                   published presigned-URL vector, and cross-checked against a
 //                   second implementation written from the spec with
@@ -649,6 +652,7 @@ const checks = [
     // modules, where no check above could see it.
     ["quick-notes   ", ["node", ["tools/quick-notes-check.mjs"], ROOT]],
     ["dictionary    ", ["node", ["tools/dictionary-check.mjs"], ROOT]],
+    ["words         ", ["node", ["tools/words-check.mjs"], ROOT]],
     ["ui-smoke      ", ["node", ["tools/ui-smoke.mjs"], ROOT]],
     // ☰ → Extensions downloads the zip, and Chrome loads it unzipped; then
     // Recall Web Clipper itself — Clean this page and Save as PDF — loaded unpacked.

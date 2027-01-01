@@ -4284,7 +4284,7 @@ try {
     `${drawer.seen.width}px in a ${drawer.seen.stageWidth}px stage, left=${drawer.seen.left}`);
 
   check("the Document panel's drawer carries a Highlights section",
-    drawer.tabs.join("/") === "Contents/Highlights" && drawer.contentsHidden,
+    drawer.tabs.join("/") === "Contents/Highlights/Words" && drawer.contentsHidden,
     drawer.tabs.join(" / ") || "no tabs");
   check("...listing this document's own highlights, with their pages",
     drawer.rows.length === drawer.records && drawer.rows.length > 0

@@ -9,6 +9,10 @@
 // on somebody's phone. Then what a selection is turned into: the full stop after
 // a word, the hyphen a PDF broke it with, the ending to take off.
 //
+// The same again for the Hindi in dictionary/hi1/, and two lists checked by hand: of
+// Hindi words, which are formal and which everyday; and of English ones, how each is
+// said, in Hindi letters and in plain English.
+//
 // The second drives the app's own lookup in a browser: kept after the first use
 // and answering with the network gone, the online dictionary asked only for what
 // is not here and sent only the word, and what is said when nobody can be asked.
@@ -78,14 +82,84 @@ const swName = /DICTIONARY_CACHE_NAME = "([^"]+)"/.exec(readFileSync(path.join(R
 check(edition === index.edition && swName === `recall-dictionary-${edition}`, "the app, the service worker and the files are of one edition", { edition, files: index.edition, swName });
 // What the worker steps aside for is the data, and not the code of the same name:
 // unanswered offline, one module is an app that does not start.
-const aside = /url\.pathname\.includes\("([^"]+)"\)\) return;/.exec(readFileSync(path.join(ROOT, "sw.js"), "utf8"))?.[1] || "";
-check("/recall/dictionary/wn31/ru.json.gz".includes(aside) && aside && !"/recall/src/dictionary/lookup.js".includes(aside), "the service worker leaves the words to the page, and still serves the code", aside);
+const swSource = readFileSync(path.join(ROOT, "sw.js"), "utf8");
+const asideText = /if \(isSameOrigin && \/(.+)\/\.test\(url\.pathname\)\) return;/.exec(swSource)?.[1] || "(?!)";
+const aside = new RegExp(asideText);
+check(aside.test("/recall/dictionary/wn31/ru.json.gz") && aside.test("/recall/dictionary/hi1/ru.json.gz") && !aside.test("/recall/src/dictionary/lookup.js"), "the service worker leaves the words to the page, and still serves the code", asideText);
 const licence = readFileSync(path.join(ROOT, "dictionary/LICENSE.txt"), "utf8");
 check(/Princeton University/.test(licence) && /Carnegie Mellon University/.test(licence), "both works' licences are beside them");
 
 const first = (word) => { const e = row(word); return Array.isArray(e) ? e.find(Array.isArray) : null; };
 check(first("run")?.[0] === "v" && first("book")?.[0] === "n", "a word opens with what it mostly is: run a verb, book a noun", [first("run"), first("book")]);
 check(row("ephemeral")?.[0] === "ɪˈfɛmɚəl", "said as IPA, with the stress where it falls", row("ephemeral")?.[0]);
+
+// ── The Hindi ──────────────────────────────────────────────────────────────
+console.log("── the Hindi ──");
+const { HINDI_EDITION, hindiLineFor, readHindiRow } = await load("src/dictionary/hindi.js");
+const HINDI_DIR = path.join(ROOT, "dictionary/hi1");
+const hindiIndex = JSON.parse(readFileSync(path.join(HINDI_DIR, "index.json"), "utf8"));
+const hindi = {};
+const hindiWrong = { unpacking: [], misfiled: [], empty: [], letters: [], orphans: [], meanings: [] };
+let hindiWords = 0;
+let hindiBytes = 0;
+let hindiCommon = 0;
+for (const file of readdirSync(HINDI_DIR).filter((f) => f.endsWith(".json.gz"))) {
+  const key = file.slice(0, -8);
+  const packed = readFileSync(path.join(HINDI_DIR, file));
+  hindiBytes += packed.length;
+  if (packed.length !== hindiIndex.files[key]) hindiWrong.unpacking.push(`${key}: size`);
+  let entries = {};
+  try { entries = JSON.parse(gunzipSync(packed)); } catch (error) { hindiWrong.unpacking.push(`${key}: ${error.message}`); }
+  for (const [word, value] of Object.entries(entries)) {
+    hindiWords++;
+    hindi[`=${word}`] = value;
+    if (dictionaryShardOf(word) !== key) hindiWrong.misfiled.push(word);
+    const lines = readHindiRow(value);
+    if (!lines.length || lines.some((line) => !line.formal && !line.everyday)) hindiWrong.empty.push(word);
+    // Hindi is in Hindi: a stray English letter is a gloss that got in with it.
+    if (lines.some((line) => !/\p{Script=Devanagari}/u.test(line.formal + line.everyday) || /[<>{}|]|[a-z]{4,}/i.test(line.formal + line.everyday))) hindiWrong.letters.push(`${word}: ${lines.map((line) => line.formal + line.everyday).join(" / ")}`);
+    const senses = (Array.isArray(row(word)) ? row(word) : []).filter(Array.isArray);
+    for (const line of lines) if (line.sense && ({ n: "noun", v: "verb", a: "adjective", r: "adverb" })[senses[line.sense - 1]?.[0]] !== line.pos) hindiWrong.meanings.push(word);
+    if (lines.some((line) => line.from && !line.from.trim())) hindiWrong.orphans.push(word);
+  }
+}
+const hindiRow = (word) => readHindiRow(hindi[`=${word}`]);
+check(same(Object.keys(hindiIndex.files).length, readdirSync(HINDI_DIR).length - 1) && !hindiWrong.unpacking.length, "every file is listed and unpacks, at the size it is listed with", hindiWrong.unpacking.slice(0, 5));
+check(!hindiWrong.misfiled.length && hindiWords === hindiIndex.words, "every word is in the file the app looks for it in", { misfiled: hindiWrong.misfiled.slice(0, 5), hindiWords, listed: hindiIndex.words });
+check(!hindiWrong.empty.length && !hindiWrong.letters.length, "every line has Hindi in it, and nothing but", [hindiWrong.empty.slice(0, 5), hindiWrong.letters.length, hindiWrong.letters.slice(0, 8)]);
+check(!hindiWrong.meanings.length, "a line said to be for one meaning names one that is there, of its part of speech", hindiWrong.meanings.slice(0, 5));
+check(hindiWords > 50000 && hindiBytes < 6 * 1048576, "over 50,000 words, in under 6 MB", { hindiWords, mb: (hindiBytes / 1048576).toFixed(1) });
+const said = Object.values(shards).flatMap((entries) => Object.entries(entries)).filter(([word, value]) => Array.isArray(value) && value[0] && !word.includes(" "));
+for (const [word] of said) if (hindi[`=${word}`]) hindiCommon++;
+check(hindiCommon / said.length > 0.8, "four in five of the commoner words have Hindi", `${hindiCommon} of ${said.length}`);
+const hindiSw = /HINDI_CACHE_NAME = "([^"]+)"/.exec(swSource)?.[1];
+check(HINDI_EDITION === hindiIndex.edition && hindiSw === `recall-dictionary-${HINDI_EDITION}`, "the app, the service worker and the Hindi files are of one edition", { HINDI_EDITION, files: hindiIndex.edition, hindiSw });
+check(/CC BY-SA|ShareAlike/.test(licence) && /FreeDict/.test(licence) && /GNU GENERAL PUBLIC LICENSE/.test(readFileSync(path.join(ROOT, "dictionary/GPL-3.txt"), "utf8")), "the Hindi works' licences are beside them");
+const meant = [["ephemeral", "क्षणभंगुर"], ["justice", "न्याय"], ["constitution", "संविधान"], ["society", "समाज"], ["light", "प्रकाश"], ["knowledge", "ज्ञान"], ["freedom", "स्वतंत्रता"], ["hypothesis", "परिकल्पना"], ["with", "के साथ"]]
+  .filter(([word, want]) => !hindiRow(word).some((line) => `${line.formal} ${line.everyday}`.includes(want))).map(([word]) => [word, hindiRow(word)]);
+check(!meant.length, "well-known words mean what they mean", meant);
+const justice = hindiRow("justice");
+check(justice[hindiLineFor(justice, "noun", 1)]?.formal === "न्याय" && hindiLineFor([{ pos: "noun", sense: 2 }, { pos: "noun", sense: 0 }], "noun", 3) === -1 && hindiLineFor([{ pos: "verb", sense: 0 }, { pos: "noun", sense: 0 }], "noun", 3) === 1, "a meaning is given its own Hindi, or the word's when none is tied to a meaning, or none");
+const light = hindiRow("light");
+check(/प्रकाश/.test(light[hindiLineFor(light, "noun", 1, true)]?.formal), "...and a word's main meaning the main Hindi", light);
+
+const { registerOf } = await import("./hindi-register.mjs");
+const FORMAL_WORDS = "न्याय संविधान समाज प्रकाश ज्ञान स्वतंत्रता परिकल्पना क्षणिक क्षणभंगुर सिद्धांत विज्ञान प्रयोग परिणाम अनुसंधान विश्लेषण संस्कृति सभ्यता अर्थव्यवस्था राजनीति लोकतंत्र अधिकार कर्तव्य दायित्व न्यायालय न्यायाधीश विधि अधिनियम संशोधन विधेयक संसद राष्ट्र राष्ट्रीय अंतरराष्ट्रीय प्रशासन मंत्रालय निर्वाचन मतदान प्रतिनिधि पर्यावरण प्रदूषण जलवायु वातावरण पृथ्वी ग्रह नक्षत्र ब्रह्मांड गुरुत्वाकर्षण ऊर्जा द्रव्यमान वेग त्वरण घनत्व तापमान रसायन अभिक्रिया परमाणु अणु कोशिका ऊतक जीवाणु विषाणु रोग चिकित्सा उपचार औषधि शल्यचिकित्सा हृदय मस्तिष्क रक्त श्वसन पाचन साहित्य कविता उपन्यास व्याकरण वाक्य शब्द अक्षर भाषा इतिहास भूगोल".split(" ");
+const EVERYDAY_WORDS = "किताब दुनिया ज़िंदगी आदमी औरत दोस्त दुश्मन मुश्किल आसान ज़रूरत कोशिश मदद इंतज़ार फ़ैसला अदालत वकील जज कानून सरकार हुकूमत ताक़त कमज़ोर मज़बूत खूबसूरत बदसूरत अमीर ग़रीब मालिक नौकर मज़दूर किसान बाज़ार दुकान क़ीमत सस्ता पैसा हिसाब क़र्ज़ मकान दरवाज़ा खिड़की दीवार रास्ता सफ़र जहाज़ हवा बारिश बर्फ़ आग रोशनी अंधेरा सुबह शाम रोज़ हफ़्ता महीना साल वक़्त जल्दी देर शुरू ख़त्म बीमारी दवा डॉक्टर अस्पताल दर्द".split(" ");
+const wrongly = [...FORMAL_WORDS.map((w) => [w, "formal"]), ...EVERYDAY_WORDS.map((w) => [w, "everyday"])].filter(([word, want]) => registerOf(word) !== want).map(([word, want]) => `${word} is ${want}`);
+check(wrongly.length <= 4, `formal Hindi is told from everyday: ${FORMAL_WORDS.length + EVERYDAY_WORDS.length - wrongly.length} of ${FORMAL_WORDS.length + EVERYDAY_WORDS.length}`, wrongly);
+
+// ── How a word is said ─────────────────────────────────────────────────────
+console.log("── how a word is said ──");
+const { sayIt } = await load("src/dictionary/say.js");
+const SAID = [["ephemeral", "इफ़ेमरल", "ih-FEM-er-uhl"], ["hypothesis", "हाइपॉथिसिस", "hy-POTH-ih-sis"], ["constitution", "कॉन्स्टिट्यूशन"], ["problem", "प्रॉब्लम"], ["market", "मार्केट"], ["photograph", "फ़ोटोग्राफ़"], ["society", "सोसायटी"], ["poem", "पोएम"], ["statement", "स्टेटमेंट"], ["near", "नियर"], ["care", "केयर"], ["class", "क्लास"], ["watch", "वॉच"], ["new", "न्यू"]]
+  .map(([word, inHindi, inEnglish]) => [word, inHindi, inEnglish, sayIt(word, row(word)?.[0])])
+  .filter(([, inHindi, inEnglish, got]) => got?.hindi !== inHindi || (inEnglish && got.english !== inEnglish));
+check(!SAID.length, "words are said as an Indian speaker of English says them", SAID);
+const unsaid = said.filter(([word, value]) => !sayIt(word, value[0])).map(([word]) => word);
+check(said.length > 30000 && unsaid.length <= 2, "every pronunciation there is can be written out", { of: said.length, not: unsaid.slice(0, 5) });
+const badly = said.map(([word, value]) => [word, sayIt(word, value[0])]).filter(([, got]) => got && (!/^[\u0900-\u097F\u200C\u200D -]+$/u.test(got.hindi) || !/^[a-zA-Z' -]+$/.test(got.english) || /^[\u093E-\u094D]/u.test(got.hindi)));
+check(!badly.length, "...in Hindi letters and in plain ones, with no mark left standing by itself", badly.slice(0, 5));
 
 // ── From a selection to a word ─────────────────────────────────────────────
 console.log("── what a selection is taken to mean ──");
@@ -112,8 +186,11 @@ check(same(sentenceAround("One. It is an exam-\nple of ", "ephemeral", " joys. T
 check(sentenceAround("", "ephemeral", "") === null, "a word alone has no sentence");
 const long = sentenceAround("word ".repeat(200), "ephemeral", " word".repeat(200));
 check(long.before.length + long.after.length < 300 && /^…/.test(long.before) && /…$/.test(long.after), "one with no end is cut to the words nearest", [long.before.length, long.after.length]);
-const kept = { pos: "adjective", ipa: "ɪˈfɛm", meaning: "a <b>bold</b> $x$ *claim* | [1]", sentence: { before: "Costs $5 & *more*, an ", word: "ephemeral", after: " one_off > two." } };
+const kept = { pos: "adjective", ipa: "ɪˈfɛm", hindi: null, meaning: "a <b>bold</b> $x$ *claim* | [1]", sentence: { before: "Costs $5 & *more*, an ", word: "ephemeral", after: " one_off > two." } };
 check(same(readWordAnswer(wordAnswer(kept)), kept), "what is kept reads back exactly, whatever characters it holds", readWordAnswer(wordAnswer(kept)));
+const keptHindi = [{ formal: "उज्ज्वल, दीप्त", everyday: "चमकीला", ai: false, from: "" }, { formal: "", everyday: "रोशन", ai: true, from: "" }, { formal: "निराशाजनक", everyday: "", ai: true, from: "to frustrate" }]
+  .map((each) => ({ ...kept, hindi: each })).filter((each) => !same(readWordAnswer(wordAnswer(each)), each)).map((each) => readWordAnswer(wordAnswer(each)));
+check(!keptHindi.length, "...and the Hindi with it, and where that was from", keptHindi);
 check(readWordAnswer("my own words").meaning === "my own words" && readWordAnswer("").meaning === "", "a card rewritten by hand still reads");
 const deck = [{ id: "1", category: "qn:words", question: "Run", status: "known" }, { id: "2", category: "qn:words", question: "ebb", status: null }, { id: "3", category: null, question: "ebb" }];
 check(findSavedWord(deck, " run ")?.id === "1" && findSavedWord(deck, "ebb")?.id === "2", "a word is found whatever its capitals, and a note is not a word");
@@ -137,8 +214,10 @@ if (!QUICK) {
       await page.goto(`${server.base}/dictionary/wn31/index.json`, { waitUntil: "domcontentloaded" });
       const seen = await page.evaluate(async () => {
         document.head.innerHTML = '<base href="/">';
-        const { lookUp, dictionaryOnThisDevice, downloadDictionary, DICTIONARY_CACHE_NAME } = await import("/src/dictionary/lookup.js?v=__BUILD__");
+        const { lookUp, dictionaryOnThisDevice, downloadDictionary, DICTIONARY_CACHE_NAME } = { ...(await import("/src/dictionary/lookup.js?v=__BUILD__")), ...(await import("/src/dictionary/download.js?v=__BUILD__")) };
+        const { HINDI_CACHE_NAME, hindiFor, hindiForText } = await import("/src/dictionary/hindi.js?v=__BUILD__");
         await caches.delete(DICTIONARY_CACHE_NAME);
+        await caches.delete(HINDI_CACHE_NAME);
         const real = window.fetch.bind(window);
         const asked = [];
         let online = true;
@@ -156,6 +235,7 @@ if (!QUICK) {
         const brief = (a) => ({ word: a.entries[0]?.word || "", all: a.entries.map((e) => e.word), from: a.from, problem: a.problem });
         const api = () => asked.filter((a) => a.url.includes("dictionaryapi")).map((a) => a.url.split("/").pop());
         const out = { found: {} };
+        out.hindi = { ephemeral: (await hindiFor("ephemeral"))[0]?.formal, none: (await hindiFor("zzqx")).length, with: (await hindiForText("With,"))?.word };
         for (const w of ["Ephemeral,", "ran", "mice", "found", "gave up", "hot dogs", "exam-ple", "well-being", "cities", "constructor"]) out.found[w] = brief(await lookUp(w));
         out.apiAfterFound = api();
         const files = asked.length;
@@ -178,8 +258,16 @@ if (!QUICK) {
         const failed = await downloadDictionary((done, of) => { last = [done, of]; });
         const after = await dictionaryOnThisDevice();
         online = false;
-        out.download = { missingBefore: before.missing.length, failed, last, missingAfter: after.missing.length, bytesAfter: after.bytes, now: brief(await again.lookUp("quixotic")) };
+        out.download = { missingBefore: before.missing, failed, last, missingAfter: after.missing, bytesAfter: after.bytes, now: brief(await again.lookUp("quixotic")) };
+        const { hindiFor: hindiAgain } = await import("/src/dictionary/hindi.js?fresh=1");
+        out.hindiOffline = (await hindiAgain("quixotic")).length;
         online = true;
+        // A Hindi file that cannot be had is told, and is not "no Hindi".
+        await caches.delete(HINDI_CACHE_NAME);
+        window.fetch = async () => { throw new TypeError("refused"); };
+        const { hindiFor: hindiBroken } = await import("/src/dictionary/hindi.js?fresh=2");
+        let told = false;
+        out.hindiBroken = { lines: (await hindiBroken("ephemeral", () => { told = true; })).length, told };
         // A sign-in page with a 200, in place of a file: not kept as the dictionary.
         await caches.delete(DICTIONARY_CACHE_NAME);
         window.fetch = async () => new Response("<html>Sign in to Hotel WiFi</html>");
@@ -205,8 +293,11 @@ if (!QUICK) {
       check(seen.keptCount > 5, "what was used is kept on the device", seen.keptCount);
       check(seen.offlineKept.word === "ephemeral", "a word looked up before works offline after a restart", seen.offlineKept);
       check(seen.offlineNever.problem === "offline", "one never fetched says it is offline", seen.offlineNever);
-      check(seen.download.missingBefore > 400 && seen.download.failed === 0 && seen.download.missingAfter === 0 && seen.download.bytesAfter === 0, "Download fetches every file that is missing", seen.download);
+      check(seen.download.missingBefore > 900 && seen.download.failed === 0 && seen.download.missingAfter === 0 && seen.download.bytesAfter === 0, "Download fetches every file that is missing", seen.download);
       check(seen.download.now.word === "quixotic", "...and then any word works offline", seen.download.now);
+      check(seen.hindi.ephemeral?.includes("क्षणभंगुर") && seen.hindi.none === 0 && seen.hindi.with === "with", "the Hindi is found with it, and for a word with no English entry", seen.hindi);
+      check(seen.hindiOffline > 0, "...and after the download it is there offline too", seen.hindiOffline);
+      check(seen.hindiBroken.lines === 0 && seen.hindiBroken.told, "Hindi that could not be fetched is said, not called a no", seen.hindiBroken);
       check(seen.hotelKept === 0, "a Wi-Fi sign-in page is never kept as the dictionary", seen.hotelKept);
       check(!errors.length, "no page errors", errors.slice(0, 3));
     } catch (error) {
