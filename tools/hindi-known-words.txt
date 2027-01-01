@@ -1,0 +1,370 @@
+# Ordinary English words, and a formal Hindi word each must have on its card.
+#
+# Chosen and checked by hand, so that a rebuild of dictionary/hi-3/ cannot quietly lose
+# or spoil what people look up most. tools/dictionary-check.mjs reads it: a word passes
+# when one of the words after the colon is among its formal Hindi.
+
+# A page of a children's story, where many were once missing
+descent: अवरोहण, अवतरण
+fortune: भाग्य
+privilege: विशेषाधिकार
+ankle: गुल्फ
+cruelty: क्रूरता
+guava: पेरुक, दृढ़बीज, अमृतफल
+indigo: नील
+estate: संपत्ति, संपदा
+racehorse: अश्व
+patronize: संरक्षण
+bowl: पात्र
+mansion: प्रासाद
+creature: प्राणी, जंतु
+dwarf: वामन
+moustache: श्मश्रु
+bicycle: द्विचक्रिका
+movie: चलचित्र
+tiger: व्याघ्र
+wind: वायु, पवन
+dance: नृत्य
+shop: विपणि, आपण
+major: प्रमुख
+patronizingly: अनुग्रह
+grandfather: पितामह
+infant: शिशु
+considerable: पर्याप्त, प्रचुर
+neighbourhood: प्रतिवेश
+discover: आविष्कार, अन्वेषण
+freak: विलक्षण
+odd: विषम
+lurch: विचलित
+success: सफलता
+polite: शिष्ट, विनम्र
+jest: परिहास
+charming: मनोहर, आकर्षक
+club: क्रीड़ासंघ
+wealth: धन, संपत्ति, संपन्नता
+servant: सेवक
+school: विद्यालय
+friend: मित्र
+hand: हस्त
+
+# The world
+water: जल
+fire: अग्नि
+earth: पृथ्वी
+air: वायु
+sky: आकाश
+sun: सूर्य
+moon: चंद्रमा
+star: तारा, नक्षत्र
+river: नदी, सरिता
+mountain: पर्वत
+sea: समुद्र
+forest: वन
+tree: वृक्ष
+flower: पुष्प
+fruit: फल
+leaf: पत्र, पर्ण
+root: मूल
+seed: बीज
+grass: तृण
+stone: पाषाण, शिला
+sand: बालुका
+rain: वर्षा
+snow: हिम
+cloud: मेघ
+storm: झंझावात
+lightning: तड़ित्, विद्युत्
+summer: ग्रीष्म
+winter: शीत
+spring: वसंत
+autumn: शरद
+day: दिवस
+night: रात्रि
+morning: प्रातःकाल
+evening: संध्या
+week: सप्ताह
+month: मास
+year: वर्ष
+time: समय, काल
+hour: होरा, घंटा
+
+# People
+man: पुरुष
+woman: महिला, स्त्री
+child: बालक, शिशु
+boy: बालक
+girl: बालिका, कन्या
+father: पिता
+mother: माता
+brother: भ्राता
+sister: भगिनी
+son: पुत्र
+daughter: पुत्री
+husband: पति
+wife: पत्नी
+king: राजा, नृप
+queen: राज्ञी, महिषी
+prince: राजकुमार
+princess: राजकुमारी
+soldier: सैनिक
+teacher: शिक्षक, अध्यापक
+student: छात्र, विद्यार्थी
+doctor: चिकित्सक
+farmer: कृषक
+merchant: वणिक्
+priest: पुरोहित
+poet: कवि
+author: लेखक
+artist: कलाकार
+judge: न्यायाधीश, निर्णय
+lawyer: अधिवक्ता
+thief: तस्कर
+enemy: शत्रु, रिपु
+guest: अतिथि
+neighbour: प्रतिवेशी
+
+# The body
+head: शिर, मस्तक
+hair: केश
+eye: नेत्र
+ear: कर्ण
+nose: नासिका
+mouth: मुख
+tooth: दंत
+tongue: जिह्वा
+neck: ग्रीवा
+shoulder: स्कंध
+arm: भुजा, बाहु
+finger: अंगुलि
+chest: वक्ष
+stomach: उदर, आमाशय
+leg: जंघा
+knee: जानु
+foot: चरण, पाद
+skin: त्वचा
+bone: अस्थि
+blood: रक्त
+heart: हृदय
+brain: मस्तिष्क
+lung: फुप्फुस
+liver: यकृत्
+
+# Places and things
+house: गृह, भवन
+door: द्वार
+window: वातायन, गवाक्ष
+wall: भित्ति
+roof: छदि
+floor: तल
+room: कक्ष
+kitchen: पाकशाला
+garden: उद्यान, वाटिका
+road: मार्ग, पथ
+bridge: सेतु
+city: नगर
+village: ग्राम
+country: देश
+market: विपणि
+temple: मंदिर
+hospital: चिकित्सालय
+library: पुस्तकालय
+palace: प्रासाद
+prison: कारागार
+machine: यंत्र
+weapon: शस्त्र
+sword: खड्ग, असि
+arrow: बाण, शर
+bow: धनुष
+army: सेना
+book: पुस्तक
+pen: लेखनी
+ink: मसि
+letter: पत्र
+gold: स्वर्ण
+silver: रजत
+iron: लोह
+copper: ताम्र
+money: धन, मुद्रा
+price: मूल्य
+debt: ऋण
+tax: शुल्क
+trade: व्यापार
+
+# Food
+food: आहार, खाद्य
+bread: रोटिका
+rice: तंडुल
+milk: दुग्ध
+butter: नवनीत
+salt: लवण
+sugar: शर्करा
+honey: मधु
+meat: मांस
+egg: अंड
+vegetable: शाक
+oil: तैल
+medicine: औषध
+poison: विष
+
+# Animals
+cow: गो
+horse: अश्व
+dog: श्वान, कुक्कुर
+cat: मार्जार, विडाल
+elephant: गज
+lion: सिंह
+monkey: वानर
+deer: मृग, हरिण
+goat: अज, छाग
+sheep: मेष
+bird: पक्षी, खग
+crow: काक
+parrot: शुक
+peacock: मयूर
+snake: सर्प
+fish: मत्स्य
+frog: मंडूक
+tortoise: कूर्म, कच्छप
+ant: पिपीलिका
+bee: मधुमक्षिका
+butterfly: चित्रपतंग
+mosquito: मशक
+
+# What cannot be touched
+war: युद्ध
+peace: शांति
+victory: विजय
+defeat: पराजय, पराजित
+word: शब्द
+language: भाषा
+story: कथा
+poem: कविता, काव्य
+history: इतिहास
+science: विज्ञान
+mathematics: गणित
+knowledge: ज्ञान
+wisdom: प्रज्ञा, बुद्धिमत्ता
+truth: सत्य
+lie: असत्य, मिथ्या
+question: प्रश्न
+answer: उत्तर
+lesson: पाठ
+examination: परीक्षा
+love: प्रेम, स्नेह
+hate: घृणा
+anger: क्रोध
+fear: भय
+joy: आनंद, हर्ष
+sorrow: शोक
+hope: आशा
+pride: गर्व
+shame: लज्जा
+courage: साहस
+patience: धैर्य
+kindness: दया
+beauty: सौंदर्य
+strength: शक्ति, बल
+weakness: दुर्बलता
+health: स्वास्थ्य
+disease: रोग
+pain: पीड़ा, वेदना
+death: मृत्यु
+birth: जन्म
+life: जीवन
+soul: आत्मा
+mind: मन
+dream: स्वप्न
+sleep: निद्रा
+hunger: क्षुधा
+thirst: तृष्णा, पिपासा
+god: ईश्वर
+prayer: प्रार्थना
+worship: पूजा
+religion: धर्म
+law: विधि
+justice: न्याय
+crime: अपराध
+punishment: दंड
+government: शासन
+nation: राष्ट्र
+freedom: स्वतंत्रता
+duty: कर्तव्य
+right: अधिकार
+election: निर्वाचन
+
+# What things are like
+big: विशाल, बृहत्
+small: लघु
+long: दीर्घ
+high: उच्च
+low: निम्न
+narrow: संकीर्ण
+deep: गहन, गंभीर
+heavy: गुरु
+light: प्रकाश
+strong: बलवान, शक्तिशाली
+weak: दुर्बल
+fast: तीव्र, द्रुत
+slow: मंद
+hot: उष्ण
+cold: शीत, शीतल
+new: नवीन, नूतन
+old: वृद्ध, प्राचीन
+young: युवा, तरुण
+rich: धनी
+poor: निर्धन, दरिद्र
+good: उत्तम, श्रेष्ठ
+beautiful: सुंदर
+ugly: कुरूप
+clean: स्वच्छ
+dirty: मलिन
+dry: शुष्क
+wet: आर्द्र
+hard: कठिन, कठोर
+soft: कोमल, मृदु
+sweet: मधुर
+bitter: कटु, तिक्त
+sour: अम्ल
+empty: रिक्त
+full: पूर्ण
+happy: प्रसन्न
+brave: वीर
+clever: चतुर
+foolish: मूर्ख
+honest: सत्यनिष्ठ
+white: श्वेत
+black: कृष्ण, श्याम
+red: रक्त, लोहित
+yellow: पीत
+green: हरित
+blue: नील
+eleven: एकादश
+
+# What is done
+give: प्रदान, दान
+take: ग्रहण
+go: गमन
+eat: भोजन, भक्षण
+drink: पान
+see: अवलोकन, दर्शन
+hear: श्रवण
+read: पठन
+write: लेखन
+think: विचार
+buy: क्रय
+sell: विक्रय
+build: निर्माण
+break: भंग
+begin: आरंभ, प्रारंभ
+end: अंत
+help: सहायता
+protect: रक्षा
+destroy: नष्ट, नाश
+create: सृजन
+increase: वृद्धि, वर्धित
+remember: स्मरण
+forgive: क्षमा
+quickly: शीघ्र
+always: सदा
+today: अद्य
+together: एकत्र

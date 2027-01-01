@@ -17,7 +17,7 @@ import { MS, iso, quickNotesCloud, runCases } from "./quick-notes-harness.mjs";
 const ONLY = (process.argv.find((a) => a.startsWith("--only=")) || "").slice(7);
 
 const BIOLOGY = "# Cells\n\nThe colony showed an ephemeral response to heat. [An ephemeral link](https://example.com) and a {{ephemeral}} blank.\n\nIt ran with great speed.\n";
-const HISTORY = "# Empires\n\nTheir ephemeral empire left no laws behind. Justice was slow.\n";
+const HISTORY = "# Empires\n\nTheir ephemeral empire left no laws behind. Justice was slow.\n\nThe people waited.\n";
 
 // Two files, and a word saved before there was any Hindi, unless `words` says otherwise.
 function twoFiles({ words = [], notes = 0 } = {}) {
@@ -295,6 +295,13 @@ const CASES = [
       const savingJudge = text(".dict-saving");
       await saveIt();
       const savedAnswer = (await t.local()).find((c) => c.question === "justice").answer;
+      // A dictionary's everyday word and an AI's formal one: the label is the formal word's.
+      await t.openFile("d-hist");
+      await t.lookUpInNotes("people");
+      await ready();
+      const halfAi = text("#dictPop [data-dict-sense] .dict-hindi");
+      await saveIt();
+      const halfAnswer = (await t.local()).find((c) => c.question === "people").answer;
       // The ⚙: off goes the Hindi, here and from what is saved.
       t.press("[data-dict-settings]");
       const switches = [...document.querySelectorAll("[data-dict-show]")].map((n) => [n.dataset.dictShow, n.checked]);
@@ -322,11 +329,12 @@ const CASES = [
       const search = $("#qnSearch");
       search.value = "क्षणभंगुर";
       search.dispatchEvent(new Event("input", { bubbles: true }));
-      return { senses, saving, savingJudge, savedAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.words().map((w) => w.word) };`),
+      return { senses, saving, savingJudge, savedAnswer, halfAi, halfAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.words().map((w) => w.word) };`),
     expect: (o) => [
       [/न्याय/.test(o.senses?.[0]?.[0]) && o.senses.some(([h, e]) => /न्यायाधीश/.test(h) && /court/.test(e)), "the Hindi made for a meaning is with that meaning", o.senses],
       [/न्याय/.test(o.saving || "") && /न्यायाधीश/.test(o.savingJudge || "") && /court/.test(o.savingJudge || ""), "pressing a meaning says what will be saved, in both", [o.saving, o.savingJudge]],
       [/न्यायाधीश/.test(o.savedAnswer || "") && /court/.test(o.savedAnswer || ""), "...and that is what is", o.savedAnswer],
+      [/जनता[^A-Z]*AI\s*Everyday\s*लोग\s*$/.test(o.halfAi || "") && /हिन्दी: [^\n]*जनता[^\n]* \(AI\) · लोग \(बोलचाल\)/.test(o.halfAnswer || ""), "where only the formal word is an AI's, the label stands with it, on the card and in what is saved", [o.halfAi, o.halfAnswer]],
       [JSON.stringify(o.switches) === '[["hindi",true],["hindiSound",true],["englishSound",true],["symbols",false],["marks",true]]', "the ⚙ has a switch for each part, symbols off", o.switches],
       [/^\/.+\/$/.test(o.symbols || "") && o.hindiOff === 0 && !/हिन्दी/.test(o.withoutHindi || "x हिन्दी"), "a switch is obeyed at once, and by what is saved", o],
       [/के साथ/.test(o.withWord || "") && /के साथ/.test(o.withAnswer || ""), "a word with no English entry still has its Hindi, and can be saved", [o.withWord, o.withAnswer]],
@@ -567,7 +575,7 @@ const CASES = [
     seed: () => {
       const seed = twoFiles({ words: ["ephemeral", "justice"] });
       seed.cards.push({ id: "card-1767950000000-risk", deck_id: "quick-notes-user-1", user_id: "user-1", position: 9, status: "known", category: "qn:words", updated_at: iso(MS),
-        question: "sum", answer: '*noun* · /ˈsəm/\n\nहिन्दी (AI): योग · जोड़ (बोलचाल)\n\n=HYPERLINK("x"), a \\*total\\*\n\n> The **sum**, "five", is <b>.' });
+        question: "sum", answer: '*noun* · /ˈsəm/\n\nहिन्दी: योग (AI) · जोड़ (बोलचाल)\n\n=HYPERLINK("x"), a \\*total\\*\n\n> The **sum**, "five", is <b>.' });
       return seed;
     },
     run: inPage(`
@@ -617,9 +625,9 @@ const CASES = [
         [/^3 words from all your files\.$/.test(o.which || ""), "the dialog says how many, and from where", o.which],
         [JSON.stringify(o.bom) === "[239,187,191]" && o.csvName === "My words.csv", "the spreadsheet is marked as UTF-8, which is how Excel reads Hindi", [o.bom, o.csvName]],
         [rows.length === 4 && rows.every((r) => r.length === rows[0].length) && /क्षणभंगुर/.test(o.csv || ""), "a row for each word, an older one's Hindi with it", rows.slice(0, 2)],
-        [sum.Hindi === "योग" && sum["Hindi (everyday)"] === "जोड़" && sum["Hindi note"] === "AI" && sum.Status === "Mastered" && sum.Sentence === 'The sum, "five", is <b>.', "every part of a word in its own column, quotes and all", sum],
+        [sum.Hindi === "योग" && sum["Hindi (everyday)"] === "जोड़" && sum["Hindi note"] === "AI; not the everyday words" && sum.Status === "Mastered" && sum.Sentence === 'The sum, "five", is <b>.', "every part of a word in its own column, quotes and all", sum],
         [sum.Meaning === `'=HYPERLINK("x"), a *total*`, "a cell that looks like a formula is kept as text", sum.Meaning],
-        [/^# My words\n/.test(o.markdown || "") && /## ephemeral/.test(o.markdown || "") && /\*\*क्षणभंगुर/.test(o.markdown || "") && /a \\\*total\\\*/.test(o.markdown || ""), "the Markdown reads as it should", (o.markdown || "").slice(0, 500)],
+        [/^# My words\n/.test(o.markdown || "") && /## ephemeral/.test(o.markdown || "") && /\*\*क्षणभंगुर/.test(o.markdown || "") && /a \\\*total\\\*/.test(o.markdown || "") && /योग\*\* \(AI\) · Everyday: जोड़/.test(o.markdown || ""), "the Markdown reads as it should", (o.markdown || "").slice(0, 500)],
         [/^#separator:tab\n#html:true\n/.test(o.anki || "") && anki.length === 3 && anki.every((r) => r.length === 3) && anki.some((r) => r[0] === "ephemeral" && /क्षणभंगुर/.test(r[1]) && r[2] === "Biology") && anki.some((r) => /&lt;b&gt;/.test(r[1])), "Anki gets a front, a back and the file as a tag", anki],
         [o.pdf?.printed && o.pdf.words.length === 3 && o.pdf.hindi && o.pdf.title === "My words" && !o.pdf.tags, "the printed page has them all, in Hindi too", o.pdf],
         [/^1 word from all your files, mastered\.$/.test(o.narrowed || "") && o.narrowedRows === 1, "filtered, only what is shown is exported, and it says so", [o.narrowed, o.narrowedRows]],

@@ -1,7 +1,7 @@
 // A dictionary's files: fetched as they are needed, kept on the device.
 //
 // There are two dictionaries — dictionary/en-2/, the English (lookup.js), and
-// dictionary/hi-2/, the Hindi (hindi.js) — in some forty parts each, with an index
+// dictionary/hi-3/, the Hindi (hindi.js) — in some forty parts each, with an index
 // that lists them. Each has a cache of its own that an app update leaves alone (see
 // sw.js), so a word looked up once works with no connection, and a new edition of one
 // is not a new download of the other.

@@ -1,0 +1,54 @@
+# The words an English dictionary like this one leaves out: of, because, without. They have no numbered meaning, so the number is 0.
+# See README.md here.
+# One line for each meaning: the word, the number of its meaning in dictionary/en-2, the formal words, and after | the everyday ones.
+
+against 0: विरुद्ध, प्रतिकूल | के ख़िलाफ़
+albeit 0: यद्यपि | हालाँकि
+although 0: यद्यपि | हालाँकि
+amid 0: मध्य में | के बीच
+amidst 0: मध्य में | के बीच
+among 0: मध्य में, अंतर्गत | के बीच
+amongst 0: मध्य में, अंतर्गत | के बीच
+and 0: एवं, तथा | और
+because 0: कारण कि, यतः | क्योंकि
+beside 0: समीप, पार्श्व में | के पास
+concerning 0: विषयक, संबंधी | के बारे में
+during 0: कालावधि में, पर्यंत | के दौरान
+everybody 0: सर्वजन, प्रत्येक व्यक्ति | हर कोई
+everyone 0: सर्वजन, प्रत्येक व्यक्ति | हर कोई
+everything 0: सर्वस्व, प्रत्येक वस्तु | सब कुछ
+for 0: हेतु, निमित्त | के लिए
+herself 0: स्वयं | वह ख़ुद
+himself 0: स्वयं | वह ख़ुद
+if 0: यदि | अगर
+into 0: अंतः | के अंदर, में
+itself 0: स्वयं, स्वतः | अपने आप
+lest 0: अन्यथा | कहीं ऐसा न हो
+myself 0: स्वयं | मैं ख़ुद
+of 0: संबंधी | का, की, के
+oneself 0: स्वयं, आत्म | अपने आप
+onto 0: उपरि | के ऊपर
+or 0: अथवा, वा | या
+others 0: अन्यजन | दूसरे
+ourselves 0: स्वयं | हम ख़ुद
+per 0: प्रति | हर
+provided 0: यदि, प्रतिबंध सहित | बशर्ते
+regarding 0: विषयक, संबंधी | के बारे में
+since 0: तत्पश्चात्, यतः | तब से, चूँकि
+sunday 0: रविवार | इतवार
+than 0: की अपेक्षा, की तुलना में | से
+themselves 0: स्वयं | वे ख़ुद
+to 0: प्रति, पर्यंत | को, तक
+toward 0: प्रति, अभिमुख | की ओर
+towards 0: प्रति, अभिमुख | की ओर
+until 0: पर्यंत | जब तक
+upon 0: उपरि | पर, के ऊपर
+via 0: मार्गेण, द्वारा | से होकर
+whereas 0: प्रत्युत | जबकि
+whereby 0: जिसके द्वारा | जिससे
+whereupon 0: तदनंतर | जिस पर
+whether 0: यदि वा | चाहे
+with 0: सहित, सह | के साथ
+without 0: विना, रहित | बिना
+yourself 0: स्वयं | आप ख़ुद
+yourselves 0: स्वयं | आप लोग ख़ुद

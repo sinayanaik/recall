@@ -1,9 +1,10 @@
 // The Hindi for an English word.
 //
-// From dictionary/hi-2/, which tools/build-hindi.mjs makes and describes. The
+// From dictionary/hi-3/, which tools/build-hindi.mjs makes and describes. The
 // formal, Sanskrit-derived words and the everyday ones are kept apart, and a line
 // says so when it is not a dictionary's own answer: written by an AI, or borrowed
-// from a word that means the same.
+// from a word that means the same. It can be so of the formal words alone, beside
+// everyday ones that are a dictionary's.
 //
 // Nothing waits for this. The English is shown as soon as it is found, and a Hindi
 // file that cannot be had leaves the card as it would be without one.
@@ -13,18 +14,20 @@ import { baseFormsOf, cleanLookupText, spellingsOf } from "./lookup-text.js?v=__
 
 // As for the English: sw.js and the folder's own index say the same, and
 // tools/dictionary-check.mjs fails when they part ways.
-export const HINDI_EDITION = "hi-2";
+export const HINDI_EDITION = "hi-3";
 export const HINDI_CACHE_NAME = `recall-dictionary-${HINDI_EDITION}`;
 export const hindiFiles = dictionaryFolder(HINDI_EDITION, HINDI_CACHE_NAME);
 
 const HINDI_POS = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
 
-// One line of Hindi: { pos, formal, everyday, hint, sense, ai, from }.
-//   sense  which of the English entry's meanings it is for, from 1; 0 = not known
-//   from   the word it was borrowed from, or ""
+// One line of Hindi: { pos, formal, everyday, hint, sense, ai, from, formalOnly }.
+//   sense       which of the English entry's meanings it is for, from 1; 0 = not known
+//   from        the word it was borrowed from, or ""
+//   formalOnly  `ai` and `from` are about the formal words, and not the everyday ones
 export function readHindiRow(row) {
   return (Array.isArray(row) ? row : []).map(([pos, formal = "", everyday = "", hint = "", sense = 0, note = ""]) => ({
-    pos: HINDI_POS[pos] || "", formal, everyday, hint, sense, ai: note.startsWith("ai"), from: note.split("=")[1] || ""
+    pos: HINDI_POS[pos] || "", formal, everyday, hint, sense,
+    ai: /^(?:f:)?ai/.test(note), from: note.split("=")[1] || "", formalOnly: note.startsWith("f:")
   }));
 }
 
@@ -55,14 +58,15 @@ export async function hindiForText(text, onProblem) {
 }
 
 // Which line goes with a meaning. The one made for it. Else, for a word's main meaning
-// (`isMain`: the first of its part of speech), the main line: two dictionaries divide
-// "light" differently, and begin with the same thing. Else, where no line of that part
-// of speech is tied to any meaning, the first of them, which is for the word at large.
+// (`isMain`: the first of its part of speech), the main line for the word at large: two
+// dictionaries divide "light" differently, and begin with the same thing. A line made
+// for another meaning is taken only when there is no other. Else, where no line of that
+// part of speech is tied to any meaning, the first of them.
 // -1 when there is none of those, which is said rather than guessed at.
 export function hindiLineFor(lines, pos, senseNumber, isMain = false) {
   const own = lines.filter((line) => line.pos === pos);
   const line = own.find((each) => each.sense === senseNumber && senseNumber)
-    || (isMain || own.every((each) => !each.sense) ? own[0] : null);
+    || (isMain || own.every((each) => !each.sense) ? own.find((each) => !each.sense) || own[0] : null);
   return lines.indexOf(line);
 }
 

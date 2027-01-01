@@ -302,7 +302,7 @@ function chosenWord() {
   const line = hindiOf(entry)[l];
   return {
     word: entry.word, ipa: entry.ipa, pos: sense?.pos || line?.pos || "", meaning: sense?.meaning || "",
-    hindi: line ? { formal: line.formal, everyday: line.everyday, ai: line.ai, from: line.from } : null
+    hindi: line ? { formal: line.formal, everyday: line.everyday, ai: line.ai, from: line.from, formalOnly: line.formalOnly } : null
   };
 }
 

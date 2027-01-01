@@ -1,0 +1,1360 @@
+# Words that follow from another by rule: an adverb from its adjective (-ly, रूप से), a quality from its adjective (-ness, ता),
+# "relating to" from its noun (-संबंधी). See README.md here.
+# One line for each meaning: the word, the number of its meaning in dictionary/en-2, the formal words, and after | the everyday ones.
+
+abasic 1: गमन-अक्षमता-संबंधी
+abatic 1: गमन-अक्षमता-संबंधी
+abaxially 1: अपाक्ष रूप से
+abient 1: परिहार-प्रवृत्ति-संबंधी
+abolitionary 1: उन्मूलन-संबंधी
+abomasal 1: चतुर्थ-आमाशय संबंधी
+abrasiveness 1: रूक्षता
+acanthotic 1: कंटकस्तर-स्थूलता-संबंधी
+acapnial 1: रक्त-कार्बनडाइऑक्साइड-न्यूनता संबंधी
+acapnic 1: रक्त-कार्बनडाइऑक्साइड-न्यूनता संबंधी
+acapnotic 1: रक्त-कार्बनडाइऑक्साइड-न्यूनता संबंधी
+accentual 1: बलाघात-संबंधी
+accessional 1: परिवर्धन-संबंधी
+accommodational 1: नेत्र-समायोजन-संबंधी
+acculturational 1: आत्मसातीकरण-संबंधी
+acculturative 1: आत्मसातीकरण-संबंधी
+accusingly 1: अभियोगात्मक रूप से
+acervate 1: बीजाणु-पुंज-संबंधी
+acetonic 1: शुक्ता-संबंधी
+achenial 1: एकबीजक-शुष्कफल संबंधी
+achondroplastic 1: उपास्थि-अविकास-संबंधी
+aciculate 1: सूचिका-संबंधी
+acidimetric 1: अम्लमिति-संबंधी
+acinar 1: कोष्ठक-संबंधी
+acinic 1: कोष्ठक-संबंधी
+acinose 1: कोष्ठक-संबंधी
+acinous 1: कोष्ठक-संबंधी
+acneiform 1: युवान-पिटिका-संबंधी
+acronymic 1: संक्षिप्ति-संबंधी
+acronymous 1: संक्षिप्ति-संबंधी
+actinic 1: विकिरण-रासायनिक-प्रभाव संबंधी
+actinometric 1: विकिरणमिति-संबंधी
+actinometrical 1: विकिरणमिति-संबंधी
+actinomycotic 1: पशु-कवकाणु-रोग संबंधी
+adaxially 1: अभ्यक्ष रूप से
+adenocarcinomatous 1: ग्रंथि-कर्कट-संबंधी
+adient 1: अभिगमन-प्रवृत्ति-संबंधी
+adjectivally 1: विशेषणीय रूप से
+adjudicative 1: न्याय-निर्णयन संबंधी
+adjudicatory 1: न्याय-निर्णयन संबंधी
+adnexal 1: उपांग-संबंधी
+adorably 1: मनमोहक रूप से
+advective 1: अभिवहन-संबंधी
+adventitial 1: कंचुक-संबंधी
+adverbially 1: क्रियाविशेषणात्मक रूप से
+aecial 1: कवक-बीजाणुपात्र-संबंधी
+aerolitic 1: पाषाणी-उल्कापिंड संबंधी
+aerological 1: वायुमंडलविज्ञान-संबंधी
+aeromechanic 1: वायुगतिकी-संबंधी
+aeromedical 1: वैमानिक-चिकित्सा संबंधी
+aerophilatelic 1: वायुपत्र-मुद्रांक-संग्रह संबंधी
+aetiologic 1: हेतुविज्ञान-संबंधी
+aetiological 1: हेतुविज्ञान-संबंधी
+affixal 1: उपसर्ग-संबंधी
+affixial 1: उपसर्ग-संबंधी
+agonal 1: यातना-संबंधी
+agonizingly 1: यंत्रणादायक रूप से
+agranulocytic 1: कणिकाकोशिका-अल्पता-संबंधी
+agraphic 1: लेखन-अक्षमता-संबंधी
+agrobiologic 1: कृषि-जीवविज्ञान-संबंधी
+agrobiological 1: कृषि-जीवविज्ञान-संबंधी
+agrologic 1: मृदा-कृषिविज्ञान-संबंधी
+agrological 1: मृदा-कृषिविज्ञान-संबंधी
+agronomic 1: सस्यविज्ञान-संबंधी
+agronomical 1: सस्यविज्ञान-संबंधी
+agrypnotic 1: पर्वपूर्व-जागरण संबंधी
+alabastrine 1: सितशिला-संबंधी
+albinal 1: वर्णकहीनता-संबंधी
+albinic 1: वर्णकहीनता-संबंधी
+albinistic 1: वर्णकहीनता-संबंधी
+albinotic 1: वर्णकहीनता-संबंधी
+albuminous 1: श्वेतक-संबंधी
+albuminuric 1: प्रोटीनमेह-संबंधी
+alchemic 1: रसायनविद्या-संबंधी
+alchemical 1: रसायनविद्या-संबंधी
+alchemistic 1: रसायनवादी-संबंधी
+alchemistical 1: रसायनवादी-संबंधी
+aldehydic 1: ऐल्डिहाइड-संबंधी
+aldermanic 1: पौर-मुख्य संबंधी
+algoid 1: शैवाल-संबंधी
+algolagnic 1: पीड़ा-रति-संबंधी
+algometric 1: पीड़ामिति-संबंधी
+algometrical 1: पीड़ामिति-संबंधी
+alimentative 1: पोषण-संबंधी
+alkahestic 1: सार्वत्रिक-विलायक संबंधी
+alkaloidal 1: क्षाराभ-संबंधी
+alkylic 1: ऐल्किल-मूलक-संबंधी
+allantoic 1: अपरापोषिका-संबंधी
+allelic 1: युग्मविकल्पी-संबंधी
+allelomorphic 1: युग्मविकल्पी-संबंधी
+alliaceous 1: पलांडु-वंश-संबंधी
+alliteratively 1: अनुप्रासयुक्त रूप से
+allogamous 1: परनिषेचन-संबंधी
+allomerous 1: अपरघटकता-संबंधी
+allometric 1: सापेक्षवृद्धि-मिति-संबंधी
+allomorphic 1: उपरूप-संबंधी
+allopathic 1: विषम-चिकित्सा संबंधी
+allophonic 1: संध्वनि-संबंधी
+allotropic 1: अपररूपता-संबंधी
+allotropical 1: अपररूपता-संबंधी
+allusiveness 1: सांकेतिकता
+allylic 1: ऐलिल-मूलक-संबंधी
+aloneness 1: एकाकिता
+alopecic 1: केशपात-संबंधी
+alular 1: अंगुष्ठ-पिच्छ-संबंधी
+aluminous 1: ऐलुमिनियम-संबंधी
+amalgamative 1: विलय-संबंधी
+amativeness 1: प्रणयशीलता
+amaurotic 1: दृष्टिलोप-संबंधी
+amblyopic 1: मंददृष्टि-संबंधी
+amenorrheal 1: अनार्तव-संबंधी
+amenorrheic 1: अनार्तव-संबंधी
+amenorrhoeal 1: अनार्तव-संबंधी
+amenorrhoeic 1: अनार्तव-संबंधी
+aminic 1: अमोनिया-जनित-यौगिक संबंधी
+amitotic 1: असूत्री-विभाजन संबंधी
+ammonitic 1: सर्पिल-शंख-जीवाश्म संबंधी
+amnestic 1: स्मृतिलोप-संबंधी
+amnic 1: उल्ब-संबंधी
+amnionic 1: उल्ब-संबंधी
+amniotic 1: उल्ब-संबंधी
+amoristic 1: प्रणय-रसिक-संबंधी
+ampullar 1: कलशिका-संबंधी
+ampullary 1: कलशिका-संबंधी
+amylolytic 1: मंड-अपघटन-संबंधी
+anabiotic 1: प्रसुप्त-जीवन संबंधी
+anaclitic 1: परनिर्भर-संबंध संबंधी
+anacoluthic 1: वाक्यक्रम-भंग-संबंधी
+anaglyphic 1: द्विवर्णी-त्रिविम-चित्र संबंधी
+anaglyphical 1: द्विवर्णी-त्रिविम-चित्र संबंधी
+anaglyptic 1: द्विवर्णी-त्रिविम-चित्र संबंधी
+anaglyptical 1: द्विवर्णी-त्रिविम-चित्र संबंधी
+anagrammatic 1: वर्णविपर्यय-संबंधी
+anagrammatical 1: वर्णविपर्यय-संबंधी
+analytically 1: विश्लेषणात्मक रूप से
+anamnestic 1: स्मृति-संबंधी
+anapaestic 1: लघु-लघु-गुरु-गण संबंधी
+anapestic 1: लघु-लघु-गुरु-गण संबंधी
+anaphasic 1: पश्चावस्था-संबंधी
+anaphylactic 1: तीव्रग्राहिता-संबंधी
+anaplastic 1: अवभेदन-लोप-संबंधी
+anasarcous 1: सर्वांग-शोफ-संबंधी
+anastigmatic 1: अबिंदुकतारहित-ताल संबंधी
+anastomotic 1: वाहिका-सम्मिलन-संबंधी
+androgenetic 1: पुंजनन-संबंधी
+androgenous 1: पुंजनन-संबंधी
+anemographic 1: पवनलेखन-संबंधी
+anemometric 1: पवनमिति-संबंधी
+anemometrical 1: पवनमिति-संबंधी
+anencephalic 1: अमस्तिष्कता-संबंधी
+anencephalous 1: अमस्तिष्कता-संबंधी
+anestric 1: मदाभाव-काल-संबंधी
+anestrous 1: मदाभाव-काल-संबंधी
+aneurismal 1: धमनीविस्फार-संबंधी
+aneurismatic 1: धमनीविस्फार-संबंधी
+aneurysmal 1: धमनीविस्फार-संबंधी
+aneurysmatic 1: धमनीविस्फार-संबंधी
+anginal 1: हृच्छूल-संबंधी
+anginose 1: हृच्छूल-संबंधी
+anginous 1: हृच्छूल-संबंधी
+angiomatous 1: वाहिकार्बुद-संबंधी
+angiospermous 1: आवृतबीज-संबंधी
+aniseikonic 1: असमप्रतिबिंबता-संबंधी
+anisogametic 1: असमयुग्मक-संबंधी
+anisogamic 1: असमयुग्मन-संबंधी
+anisogamous 1: असमयुग्मन-संबंधी
+anisometropic 1: असम-अपवर्तनता-संबंधी
+ankylotic 1: संधिग्रह-संबंधी
+annalistic 1: इतिवृत्त-संबंधी
+annexal 1: उपांग-संबंधी
+annexational 1: राज्य-समामेलन-संबंधी
+annoyingly 1: कष्टप्रद रूप से
+annunciatory 1: उद्घोषणा-संबंधी
+anodal 1: धनाग्र-संबंधी
+anodic 1: धनाग्र-संबंधी
+anoestrous 1: मदाभाव-काल-संबंधी
+anosmatic 1: घ्राणशक्ति-लोप-संबंधी
+anosmic 1: घ्राणशक्ति-लोप-संबंधी
+anoxemic 1: रक्त-ऑक्सीजन-न्यूनता संबंधी
+antennal 1: शृंगिका-संबंधी
+antennary 1: शृंगिका-संबंधी
+antheridial 1: पुंधानी-संबंधी
+anthropometric 1: मानवमिति-संबंधी
+anthropometrical 1: मानवमिति-संबंधी
+anticlimactical 1: रसापकर्ष-संबंधी
+anticyclonic 1: प्रतिचक्रवात-संबंधी
+antiferromagnetic 1: प्रतिलोहचुंबकत्व-संबंधी
+antimonic 1: अंजन-संबंधी
+antimonious 1: अंजन-संबंधी
+antistrophic 1: प्रत्यावर्ती-पद संबंधी
+antitypic 1: विपरीत-प्ररूप-संबंधी
+antitypical 1: विपरीत-प्ररूप-संबंधी
+anuretic 1: मूत्रावरोध-संबंधी
+anuric 1: मूत्रावरोध-संबंधी
+aoristic 1: सामान्य-भूतकाल संबंधी
+apiarian 1: मधुमक्षिका-पालक-संबंधी
+apicultural 1: मधुमक्षिका-पालन-संबंधी
+apogametic 1: अपयुग्मन-संबंधी
+apogamic 1: अपयुग्मन-संबंधी
+apogamous 1: अपयुग्मन-संबंधी
+apogean 1: भू-दूरबिंदु-संबंधी
+apomictical 1: असंगजनी-पादप संबंधी
+aponeurotic 1: कंडरा-कला-संबंधी
+apophyseal 1: अस्थि-प्रवर्ध-संबंधी
+apoplectiform 1: रक्ताघात-संबंधी
+apoplectoid 1: रक्ताघात-संबंधी
+aposiopetic 1: अर्धोक्ति-विराम-संबंधी
+apostrophic 1: संबोधन-अलंकार-संबंधी
+apothecial 1: चषक-बीजाणुफल-संबंधी
+appetisingness 1: स्वादिष्टता
+appetitive 1: क्षुधा-संबंधी
+aptitudinal 1: अभिक्षमता-संबंधी
+aquiferous 1: भूजल-स्तर-संबंधी
+araneidal 1: मर्कटक-गण-संबंधी
+araneidan 1: मर्कटक-गण-संबंधी
+arbitral 1: मध्यस्थ-निर्णय-संबंधी
+arbitrational 1: मध्यस्थ-निर्णय-संबंधी
+arbitrative 1: मध्यस्थ-निर्णय-संबंधी
+archangelic 1: महादूत-संबंधी
+archangelical 1: महादूत-संबंधी
+archdiocesan 1: प्रधान-धर्मप्रांत संबंधी
+archegonial 1: स्त्रीधानी-संबंधी
+archegoniate 1: स्त्रीधानी-संबंधी
+archepiscopal 1: प्रधान-धर्माध्यक्ष संबंधी
+archesporial 1: प्रप्रसू-संबंधी
+archidiaconal 1: प्रधान-उपधर्माध्यक्ष संबंधी
+archiepiscopal 1: प्रधान-धर्माध्यक्ष संबंधी
+areolar 1: परिवेश-संबंधी
+areolate 1: परिवेश-संबंधी
+arteriolar 1: धमनिका-संबंधी
+arthralgic 1: संधिशूल-संबंधी
+arthromeric 1: संधिखंड-संबंधी
+arthropodal 1: संधिपाद-संघ-संबंधी
+arthropodan 1: संधिपाद-संघ-संबंधी
+arthropodous 1: संधिपाद-संघ-संबंधी
+arthrosporic 1: खंडबीजाणु-संबंधी
+arthrosporous 1: खंडबीजाणु-संबंधी
+ascitic 1: जलोदर-संबंधी
+aspectual 1: भाव-संबंधी
+asterismal 1: तारकपुंज-संबंधी
+astragalar 1: गुल्फास्थि-संबंधी
+astrocytic 1: तारिकाणु-संबंधी
+asynergic 1: पेशी-समन्वयहीनता-संबंधी
+ateleiotic 1: शिशुवत्-वामनता संबंधी
+atonally 1: स्वरमूलहीन रूप से
+attributively 1: विशेषणात्मक रूप से
+attritional 1: क्षयण-संबंधी
+audibly 1: श्रव्य रूप से
+audiometric 1: श्रवणमिति-संबंधी
+aurorean 1: उषाकाल-संबंधी
+auscultatory 1: परिश्रवण-संबंधी
+autolytic 1: स्वलयन-संबंधी
+autoplastic 1: स्वसंधान-शल्यक्रिया संबंधी
+autoradiographic 1: स्वविकिरणी-चित्रण संबंधी
+autotelic 1: कला-स्वसाध्यवाद-संबंधी
+autotomic 1: स्वांगोच्छेदन-संबंधी
+auxinic 1: पादप-वृद्धि-अंतःस्राव संबंधी
+avifaunal 1: पक्षिजात-संबंधी
+avifaunistic 1: पक्षिजात-संबंधी
+avionic 1: विमान-इलेक्ट्रॉनिकी-संबंधी
+avitaminotic 1: विटामिन-हीनता-संबंधी
+avocational 1: उपव्यवसाय-संबंधी
+axially 1: अक्षीय रूप से
+axiological 1: मूल्यमीमांसा-संबंधी
+azimuthal 1: दिगंश-संबंधी
+azotemic 1: मूत्रविषाक्तता-संबंधी
+bacchantic 1: मद्योन्मत्त-उत्सवी संबंधी
+bacteremic 1: जीवाणुरक्तता-संबंधी
+bacteriologic 1: जीवाणु-विज्ञान-संबंधी
+bacteriological 1: जीवाणु-विज्ञान-संबंधी
+bacteriolytic 1: जीवाणु-लयन-संबंधी
+balkiness 1: दुराग्रहिता
+bantoid 1: बांटू-भाषा-परिवार संबंधी
+baptismal 1: ईसाई-दीक्षा-संस्कार संबंधी
+bardic 1: चारण-संबंधी
+barographic 1: वायुदाब-लेखी-संबंधी
+barometric 1: वायुदाबमापी-संबंधी
+barometrical 1: वायुदाबमापी-संबंधी
+baroqueness 1: अत्यलंकृतता
+basaltic 1: असिताश्म-संबंधी
+basilican 1: रोमन-सभामंडप संबंधी
+batholithic 1: वितलीय-शैल-पिंड संबंधी
+batholitic 1: वितलीय-शैल-पिंड संबंधी
+bauxitic 1: ऐलुमिनियम-अयस्क संबंधी
+bentonitic 1: अवशोषी-मृत्तिका संबंधी
+benzylic 1: बेन्ज़िल-मूलक-संबंधी
+bibliomaniacal 1: ग्रंथ-संग्रह-उन्माद संबंधी
+bibliothecal 1: ग्रंथ-संग्रह-संबंधी
+bibliothecarial 1: ग्रंथ-संग्रह-संबंधी
+bibliotic 1: हस्तलेख-परीक्षा-विज्ञान संबंधी
+bigness 1: विशालता
+billiard 1: पटल-कंदुक-क्रीड़ा संबंधी
+bimillenial 1: द्विसहस्राब्दी-संबंधी
+binaurally 1: द्विकर्णी रूप से
+biocatalytic 1: जैव-उत्प्रेरक-संबंधी
+bioclimatic 1: जैव-जलवायुविज्ञान-संबंधी
+biogeographic 1: जैवभूगोल-संबंधी
+biogeographical 1: जैवभूगोल-संबंधी
+biologistic 1: जैविकतावाद-संबंधी
+biosystematic 1: जैव-वर्गिकी-संबंधी
+biotitic 1: कृष्ण-अभ्रक संबंधी
+biotypic 1: समजीनी-समूह संबंधी
+biradially 1: द्विअरीय रूप से
+bisectional 1: समद्विभाजन-संबंधी
+bismuthal 1: भिदातु-संबंधी
+bistroic 1: लघु-पानभोजनालय संबंधी
+bitingly 1: तीक्ष्ण रूप से
+blastemal 1: प्रसू-ऊतक-संबंधी
+blastematic 1: प्रसू-ऊतक-संबंधी
+blastemic 1: प्रसू-ऊतक-संबंधी
+blastocoelic 1: कोरकगुहा-संबंधी
+blastodermatic 1: कोरकचर्म-संबंधी
+blastodermic 1: कोरकचर्म-संबंधी
+blastogenetic 1: कोरकजनन-संबंधी
+blastomeric 1: कोरकखंड-संबंधी
+blastomycotic 1: कोरककवक-रोग-संबंधी
+blastoporal 1: कोरकरंध्र-संबंधी
+blastoporic 1: कोरकरंध्र-संबंधी
+blastospheric 1: कोरकगोलक-संबंधी
+blastular 1: कोरकगोलक-संबंधी
+blondness 1: गौरवर्णता
+blueness 1: नीलता
+bluffness 1: स्पष्टवादिता
+blurriness 1: अस्पष्टता
+bolometric 1: विकिरणमापी-संबंधी
+bombastically 1: शब्दाडंबरपूर्ण रूप से
+boronic 1: टांकण-संबंधी
+bracteal 1: सहपत्र-संबंधी
+branchial 1: क्लोम-संबंधी
+bregmatic 1: ब्रह्मरंध्र-बिंदु-संबंधी
+bristliness 1: कंटकावृतता
+bronchial 1: श्वसनी-संबंधी
+bronchiolar 1: श्वसनिका-संबंधी
+bronchoscopic 1: श्वसनीदर्शी-संबंधी
+bryophytic 1: हरिता-वर्गीय-पादप संबंधी
+bubonic 1: लसीका-शोथ-संबंधी
+bugginess 1: कीटाक्रांतता
+bulginess 1: बहिर्गोलता
+burglarious 1: गृहभेदन-संबंधी
+cacodaemonic 1: प्रेत-संबंधी
+cacodemonic 1: प्रेत-संबंधी
+cacogenic 1: अपकर्ष-आनुवंशिकी-संबंधी
+cadastral 1: भूमि-कर-पंजिका संबंधी
+caducean 1: सर्प-वेष्टित-दंड संबंधी
+caecal 1: अंधांत्र-संबंधी
+caesural 1: यति-संबंधी
+caffeinic 1: कैफ़ीन-संबंधी
+calcaneal 1: पार्ष्णि-अस्थि-संबंधी
+calcitic 1: चूर्ण-स्फटिक-संबंधी
+calculous 1: अश्मरी-संबंधी
+calendric 1: पंचांग-संबंधी
+calendrical 1: पंचांग-संबंधी
+calicular 1: लघु-चषक-संरचना संबंधी
+calisthenic 1: अंग-व्यायाम-संबंधी
+calligraphic 1: सुलेखन-संबंधी
+calligraphical 1: सुलेखन-संबंधी
+calorimetric 1: ऊष्मामिति-संबंधी
+calumniously 1: मानहानिकारक रूप से
+calvinistic 1: केल्विन-मत-संबंधी
+calvinistical 1: केल्विन-मत-संबंधी
+calyceal 1: बाह्यदलपुंज-संबंधी
+calycinal 1: बाह्यदलपुंज-संबंधी
+calycine 1: बाह्यदलपुंज-संबंधी
+calycular 1: लघु-चषक-संरचना संबंधी
+cambial 1: एधा-संबंधी
+camphoraceous 1: कर्पूर-संबंधी
+camphoric 1: कर्पूर-संबंधी
+canalicular 1: सूक्ष्मनलिका-संबंधी
+canicular 1: ग्रीष्म-चंडातप-काल संबंधी
+capsular 1: संपुट-संबंधी
+carcinomatous 1: उपकलार्बुद-संबंधी
+cardiographic 1: हृद्-आलेखी-संबंधी
+cardiologic 1: हृदयशास्त्र-संबंधी
+carinal 1: कूटक-संबंधी
+carpellary 1: अंडप-संबंधी
+caruncular 1: मांसांकुर-संबंधी
+carunculous 1: मांसांकुर-संबंधी
+cataphoretic 1: वैद्युतकणसंचलन-संबंधी
+cataplastic 1: कोशिका-अपकर्ष-संबंधी
+catapultian 1: मध्ययुगीन-शिलाक्षेपक संबंधी
+catapultic 1: मध्ययुगीन-शिलाक्षेपक संबंधी
+catarrhal 1: प्रतिश्याय-संबंधी
+catastrophically 1: विनाशकारी रूप से
+catechetic 1: प्रश्नमाला-संबंधी
+catechetical 1: मौखिक-धर्मशिक्षा संबंधी
+catechismal 1: धर्मप्रश्नोत्तरी-संबंधी
+catechistic 1: प्रश्नमाला-संबंधी
+cathectic 1: मनोऊर्जा-निवेश-संबंधी
+cathodic 1: ऋणाग्र-संबंधी
+catkinate 1: लंबमान-मंजरी संबंधी
+catoptric 1: परावर्तन-प्रकाशिकी-संबंधी
+catoptrical 1: परावर्तन-प्रकाशिकी-संबंधी
+caudally 1: पुच्छीय रूप से
+cecal 1: अंधांत्र-संबंधी
+cellulosid 1: काष्ठ-तंतुद्रव्य-संबंधी
+cenobitic 1: मठवासी-संन्यासी संबंधी
+cenobitical 1: मठवासी-संन्यासी संबंधी
+cenogenetic 1: नवजनन-संबंधी
+censorial 1: अभ्यवेक्षक-संबंधी
+centroidal 1: केंद्रक-संबंधी
+centromeric 1: गुणसूत्रबिंदु-संबंधी
+centrosomic 1: तारककाय-संबंधी
+ceruminous 1: कर्णमल-संबंधी
+chaetal 1: शूक-संबंधी
+chancroidal 1: मृदुव्रण-संबंधी
+changefulness 1: परिवर्तनीयता
+chaotically 1: अस्तव्यस्त रूप से
+charmingly 1: मनोहर रूप से
+cheerlessness 1: विषादजनकता
+cheliceral 1: संदंश-उपांग-संबंधी
+chelicerate 1: संदंश-उपांग-संबंधी
+chemoreceptive 1: रसायन-संवेदक-संबंधी
+chemotherapeutic 1: रसायन-चिकित्सा-संबंधी
+chemotherapeutical 1: रसायन-चिकित्सा-संबंधी
+cherty 1: शृंगाश्म-संबंधी
+chiasmal 1: व्यत्यास-संबंधी
+chiasmatic 1: व्यत्यास-संबंधी
+chiasmic 1: व्यत्यास-संबंधी
+chiromantic 1: हस्तसामुद्रिक-संबंधी
+chitinous 1: कीट-कवच-पदार्थ संबंधी
+chlamydial 1: क्लैमिडिया-यौन-संक्रमण संबंधी
+chlorophyllose 1: पर्णहरित-संबंधी
+chlorophyllous 1: पर्णहरित-संबंधी
+choleraic 1: विसूचिका-संबंधी
+choppiness 1: तरंगाकुलता
+choragic 1: वृंद-नायक-संबंधी
+chordal 1: स्वर-संघात-संबंधी
+choric 1: नाट्य-गायकवृंद-संबंधी
+chorionic 1: जरायु-संबंधी
+christological 1: ख्रीस्त-मीमांसा-संबंधी
+chromatically 1: वर्णिक रूप से
+churlishly 1: अभद्र रूप से
+cilial 1: पक्ष्माभ-संबंधी
+circulative 1: संचरण-संबंधी
+citrous 1: जंबीर-वंश-वृक्ष संबंधी
+clammily 1: शीतार्द्र रूप से
+clamminess 1: शीतार्द्रता
+clamorously 1: शोरगुलपूर्ण रूप से
+classificatory 1: वर्गीकरण-संबंधी
+climatically 1: जलवायवी रूप से
+clitoral 1: भगशिश्निका-संबंधी
+clitoric 1: भगशिश्निका-संबंधी
+clonic 1: क्रमसंकोच-संबंधी
+cloyingly 1: अतिमधुर रूप से
+coarsely 1: रूक्ष रूप से
+coccal 1: गोलाणु-संबंधी
+coccygeal 1: अनुत्रिक-संबंधी
+coenobitic 1: मठवासी-संन्यासी संबंधी
+coenobitical 1: मठवासी-संन्यासी संबंधी
+coital 1: संभोग-संबंधी
+colloidally 1: कलिलीय रूप से
+colorimetric 1: वर्णमिति-संबंधी
+colorimetrical 1: वर्णमिति-संबंधी
+cometary 1: धूमकेतु-संबंधी
+cometic 1: धूमकेतु-संबंधी
+comfortingly 1: सांत्वनादायक रूप से
+commensurateness 1: अनुरूपता
+communicativeness 1: संचारशीलता
+competitively 1: प्रतिस्पर्धात्मक रूप से
+compulsively 1: बाध्यकारी रूप से
+concavely 1: अवतल रूप से
+concaveness 1: अवतलता
+conceptualistic 1: संप्रत्ययवाद-संबंधी
+concretistic 1: मूर्तवाद-संबंधी
+condylar 1: अस्थिकंद-संबंधी
+configurational 1: विन्यास-संबंधी
+congenerical 1: सजातीय-जीव संबंधी
+congenerous 1: सजातीय-जीव संबंधी
+conically 1: शंक्वाकार रूप से
+consolingly 1: सांत्वनादायक रूप से
+constructively 1: रचनात्मक रूप से
+convivially 1: आमोदप्रिय रूप से
+convulsively 1: आक्षेपी रूप से
+copulatory 1: संभोग-संबंधी
+correlational 1: सहसंबंध-संबंधी
+corruptedly 1: भ्रष्ट रूप से
+cortically 1: वल्कुटीय रूप से
+cosmogenic 1: विश्वोत्पत्ति-विज्ञान-संबंधी
+cosmogonic 1: विश्वोत्पत्ति-विज्ञान-संबंधी
+cosmogonical 1: विश्वोत्पत्ति-विज्ञान-संबंधी
+coterminously 1: समसीमांत रूप से
+counteractively 1: प्रतिकारी रूप से
+craniometric 1: कपालमिति-संबंधी
+craniometrical 1: कपालमिति-संबंधी
+creaminess 1: सघनता
+creditworthiness 1: विश्वसनीयता
+criminological 1: अपराध-शास्त्र संबंधी
+crural 1: जंघा-संबंधी
+crushingly 1: विध्वंसकारी रूप से
+crustal 1: भूपर्पटी-संबंधी
+cryonic 1: देह-हिमीकरण-संबंधी
+cryptobiotic 1: प्रसुप्तजीविता-संबंधी
+cryptogamic 1: अपुष्पी-पादप संबंधी
+cryptogamous 1: अपुष्पी-पादप संबंधी
+cubital 1: कूर्पर-संबंधी
+cumbersomeness 1: दुर्वहता
+curatorial 1: संग्रहाध्यक्ष-संबंधी
+currishly 1: नीच रूप से
+cursedly 1: अभिशप्त रूप से
+cursorily 1: असम्यक् रूप से
+cyclothymic 1: चक्रीय-मनोदशा-विकार संबंधी
+cytoarchitectonic 1: कोशिका-विन्यास-संबंधी
+cytoarchitectural 1: कोशिका-विन्यास-संबंधी
+cytogenetic 1: कोशिका-आनुवंशिकी-संबंधी
+cytogenetical 1: कोशिका-आनुवंशिकी-संबंधी
+cytokinetic 1: कोशिकाद्रव्य-विभाजन-संबंधी
+cytologic 1: कोशिकाविज्ञान-संबंधी
+cytological 1: कोशिकाविज्ञान-संबंधी
+cytolytic 1: कोशिका-लयन-संबंधी
+cytophotometric 1: कोशिका-प्रकाशमिति-संबंधी
+cytoplasmically 1: कोशिकाद्रव्यी रूप से
+dactylic 1: गुरु-लघु-लघु-गण संबंधी
+dandily 1: अत्युत्तम रूप से
+dankness 1: शीतार्द्रता
+dauntingly 1: भयोत्पादक रूप से
+dazzlingly 1: चकाचौंधकारी रूप से
+decipherably 1: पाठयोग्य रूप से
+decorativeness 1: आलंकारिकता
+defervescent 1: ज्वर-शमन-संबंधी
+deformational 1: विरूपण-संबंधी
+demeaningly 1: अपमानजनक रूप से
+deprecatively 1: निंदात्मक रूप से
+dermatologic 1: त्वचाविज्ञान-संबंधी
+dermatological 1: त्वचाविज्ञान-संबंधी
+dermic 1: अंतस्त्वचा-संबंधी
+diabolically 1: पैशाचिक रूप से
+diagrammatically 1: आरेखीय रूप से
+diaphyseal 1: अस्थि-दंड-संबंधी
+diaphysial 1: अस्थि-दंड-संबंधी
+diastolic 1: हृद्-अनुशिथिलन-संबंधी
+dictatorially 1: निरंकुश रूप से
+diffusely 1: विसरित रूप से
+diffuseness 1: विसरितता
+digitately 1: अंगुल्याकार रूप से
+dingily 1: मलिन रूप से
+direfully 1: भयंकर रूप से
+dirtiness 1: मलिनता
+disadvantageously 1: अहितकर रूप से
+disconcertingly 1: क्षोभकारी रूप से
+discreditably 1: अपयशकारी रूप से
+discursively 1: विषयांतरी रूप से
+disgracefully 1: अपयशकारी रूप से
+disgustingly 1: घृणास्पद रूप से
+dishonorably 1: अपमानकारक रूप से
+disjointedly 1: असंबद्ध रूप से
+disjointedness 1: असंबद्धता
+disobediently 1: अवज्ञाकारी रूप से
+disparagingly 1: अपमानजनक रूप से
+disputatiously 1: युद्धप्रिय रूप से
+disquietingly 1: व्याकुलताकारी रूप से
+distastefully 1: घृणास्पद रूप से
+distressfully 1: क्लेशप्रद रूप से
+distributively 1: वितरणात्मक रूप से
+dithyrambic 1: उन्मत्त-स्तुति संबंधी
+dolefully 1: शोकपूर्ण रूप से
+dolefulness 1: शोकपूर्णता
+dolomitic 1: डोलोमाइट-संबंधी
+domineeringly 1: प्रभुत्वप्रिय रूप से
+dorsoventrally 1: पृष्ठ-उदरीय रूप से
+dovishness 1: शांतिवादिता
+draggingly 1: मंथर रूप से
+dramaturgic 1: नाट्यकला-संबंधी
+dramaturgical 1: नाट्यकला-संबंधी
+drearily 1: विषादजनक रूप से
+drily 1: शुष्क-व्यंग्यपूर्ण रूप से
+drippily 1: कृत्रिम भावुकतापूर्ण रूप से
+droopingly 1: क्लांत रूप से
+drowsiness 1: निद्रालुता
+drupaceous 1: अष्ठिफल-संबंधी
+dryly 1: शुष्क-व्यंग्यपूर्ण रूप से
+dubiously 1: संदिग्ध रूप से
+dural 1: दृढ़तानिका-संबंधी
+dustiness 1: धूलियुक्तता
+dysgenic 1: अपकर्ष-आनुवंशिकी-संबंधी
+ecclesiastically 1: धर्मसंघीय रूप से
+econometric 1: अर्थमिति-संबंधी
+ectodermal 1: बाह्य-त्वचा-स्तर संबंधी
+ectodermic 1: बाह्य-त्वचा-स्तर संबंधी
+eeriness 1: भयोत्पादकता
+efficaciously 1: प्रभावी रूप से
+effortfulness 1: श्रमसाध्यता
+electrocardiographic 1: हृद्-आलेखी-संबंधी
+electroencephalographic 1: विद्युत्-मस्तिष्कलेखी-संबंधी
+electronically 1: वैद्युतकीय रूप से
+electrophoretic 1: वैद्युतकणसंचलन-संबंधी
+elocutionary 1: वक्तृत्व-कला-संबंधी
+elusiveness 1: दुर्ग्राह्यता
+embarrassingly 1: लज्जाजनक रूप से
+embolic 1: अंतःशल्यता-संबंधी
+emphysematous 1: वातस्फीति-संबंधी
+emulously 1: स्पर्धाशील रूप से
+enamoredness 1: मोहासक्तता
+encouragingly 1: उत्साहवर्धक रूप से
+endearingly 1: मनमोहक रूप से
+endodontic 1: दंतमज्जा-चिकित्सा-संबंधी
+endogenously 1: अंतर्जात रूप से
+endoparasitic 1: अंतःपरजीवी-संबंधी
+endoscopic 1: अंतर्दर्शन-संबंधी
+engagingly 1: चित्ताकर्षक रूप से
+entomologic 1: कीटविज्ञान-संबंधी
+entomological 1: कीटविज्ञान-संबंधी
+environmentally 1: पर्यावरणीय रूप से
+eparchial 1: धर्माध्यक्ष-प्रांत-संबंधी
+epicanthic 1: नेत्रकोण-वलि-संबंधी
+epicarpal 1: बाह्य-फलभित्ति संबंधी
+epiphyseal 1: अस्थिशीर्ष-संबंधी
+epiphysial 1: अस्थिशीर्ष-संबंधी
+ergotropic 1: कार्योन्मुखता-संबंधी
+erratically 1: अनियमित रूप से
+erythematous 1: त्वग्रक्तिमा-संबंधी
+erythropoietic 1: रक्ताणु-उत्पत्ति-संबंधी
+ethnologic 1: नृजाति-विज्ञान-संबंधी
+ethnological 1: नृजाति-विज्ञान-संबंधी
+etiologic 1: हेतुविज्ञान-संबंधी
+etiological 1: हेतुविज्ञान-संबंधी
+eucharistic 1: प्रभुभोज-विधि-संबंधी
+eugenic 1: सुजन-विज्ञान संबंधी
+eutrophic 1: जलाशय-अतिपोषण-संबंधी
+evenhandedly 1: निष्पक्ष रूप से
+exaggeratedly 1: अतिरंजित रूप से
+exasperatingly 1: अत्यंत क्षोभकारी रूप से
+excretory 1: मलोत्सर्ग-संबंधी
+excusably 1: क्षम्य रूप से
+exodontic 1: दंत-निष्कर्षण-विद्या संबंधी
+expectedness 1: प्रत्याशितता
+expiratory 1: निःश्वसन-संबंधी
+exteroceptive 1: बाह्यसंवेदन-संबंधी
+extraneousness 1: अनावश्यकता
+extrasystolic 1: अतिरिक्त-हृद्-प्रकुंचन संबंधी
+extropic 1: बुद्धि-विस्तार-पूर्वकल्पना संबंधी
+exuvial 1: निर्मोक-संबंधी
+eyelessness 1: दृष्टिहीनता
+facetiousness 1: विनोदपूर्णता
+facially 1: मुखीय रूप से
+faddily 1: क्षणिक-प्रचलित रूप से
+faddishly 1: क्षणिक-प्रचलित रूप से
+farcically 1: प्रहसनात्मक रूप से
+farness 1: सुदूरता
+fatness 1: स्थूलता
+faucal 1: गलद्वार-संबंधी
+femoral 1: ऊर्वस्थि-संबंधी
+fenestral 1: झिल्लीमय-गवाक्ष संबंधी
+fetidness 1: दुर्गंधपूर्णता
+feudally 1: सामंती रूप से
+fiberoptic 1: तंतु-प्रकाशिकी-संबंधी
+fibreoptic 1: तंतु-प्रकाशिकी-संबंधी
+fibrinous 1: रक्त-स्कंदन-प्रोटीन संबंधी
+fibrocartilaginous 1: तंतु-उपास्थि-संबंधी
+fidgetiness 1: व्यग्रता
+fiendishly 1: पैशाचिक रूप से
+filarial 1: सूत्रकृमि-संबंधी
+firmamental 1: नभोमंडल-संबंधी
+fleetness 1: द्रुतगामिता
+flimsily 1: जर्जर रूप से
+flimsiness 1: जर्जरता
+floricultural 1: पुष्पकृषि-संबंधी
+floridly 1: अत्यलंकृत रूप से
+focally 1: केंद्रीय रूप से
+follicular 1: पुटक-संबंधी
+foreignness 1: विदेशिता
+forgetfulness 1: विस्मरणशीलता
+foxiness 1: धूर्तता
+frolicsomeness 1: उल्लासपूर्णता
+frostily 1: रूक्ष रूप से
+frostiness 1: तुषाराच्छन्नता
+fugaciousness 1: क्षणिकता
+fugal 1: अनुवर्ती-स्वर-रचना संबंधी
+gainlessly 1: लाभहीन रूप से
+gallinaceous 1: कुक्कुट-वर्गीय-पक्षी संबंधी
+genitourinary 1: जननेंद्रिय-संबंधी
+genotypic 1: जीनप्ररूप-संबंधी
+genotypical 1: जीनप्ररूप-संबंधी
+geodesical 1: भूगणित-संबंधी
+geodetic 1: भूगणित-संबंधी
+geophytic 1: भूगर्भ-कंदी-पादप संबंधी
+geostrategic 1: भू-रणनीति-संबंधी
+gerontological 1: जराचिकित्सा-संबंधी
+gibingly 1: उपहासपूर्ण रूप से
+gingival 1: दंतमांस-संबंधी
+girlishly 1: बालिकोचित रूप से
+glabellar 1: भ्रूमध्य-संबंधी
+glacially 1: हिमानी रूप से
+gladiatorial 1: रोमन-मल्लयोद्धा संबंधी
+glomerular 1: केशिका-गुच्छ-संबंधी
+glottochronological 1: भाषा-कालक्रमविज्ञान-संबंधी
+glycogenic 1: मधुजन-संबंधी
+gonadal 1: जननग्रंथि-संबंधी
+gonadotrophic 1: जननग्रंथि-उद्दीपक-अंतःस्राव संबंधी
+gonadotropic 1: जननग्रंथि-उद्दीपक-अंतःस्राव संबंधी
+gorgeously 1: मनमोहक रूप से
+grandiloquently 1: आडंबरपूर्ण रूप से
+granulocytic 1: कणिकाकोशिका-संबंधी
+granulomatous 1: कणिकार्बुद-संबंधी
+gratifyingly 1: आनंददायी रूप से
+gratuitously 1: अकारण रूप से
+greasily 1: स्निग्ध रूप से
+greasiness 1: स्निग्धता
+greenly 1: हरित रूप से
+gregariously 1: यूथचारी रूप से
+gregariousness 1: यूथचारिता
+griminess 1: मलिनता
+grogginess 1: अर्धचेतनता
+grubbily 1: मलिन रूप से
+grubbiness 1: मलिनता
+gruffness 1: कर्कशता
+grungily 1: मलिन रूप से
+gushingly 1: अत्यधिक भावुक रूप से
+gustative 1: स्वाद-संबंधी
+gustatorial 1: स्वाद-संबंधी
+gustatory 1: स्वाद-संबंधी
+gutlessness 1: साहसहीनता
+gymnosophical 1: दिगंबर-दर्शन-संबंधी
+gyral 1: मस्तिष्क-कर्णक-संबंधी
+heavyheartedness 1: भारी-हृदयता
+helpfully 1: सहायक रूप से
+hiddenness 1: गुप्तता
+hideousness 1: अतिकुरूपता
+hieroglyphical 1: चित्रलिपि-सदृश-लेख संबंधी
+hilar 1: नाभिका-संबंधी
+hinderingly 1: विघ्नकारी रूप से
+hoarsely 1: कर्कश रूप से
+hoarseness 1: कर्कशता
+hoggishness 1: अतिभोजिता
+homeostatically 1: समस्थापी रूप से
+horticulturally 1: औद्यानिक रूप से
+huffishness 1: रुष्टता
+humoral 1: देहद्रव-संबंधी
+huskily 1: कर्कश रूप से
+hyaloplasmic 1: पारदर्श-कोशिकाद्रव्य संबंधी
+hydrocephalic 1: जलशीर्ष-संबंधी
+hydrographic 1: जल-सर्वेक्षण-विज्ञान संबंधी
+hydrographical 1: जल-सर्वेक्षण-विज्ञान संबंधी
+hydrokinetic 1: द्रवगतिकी-संबंधी
+hydropathic 1: जल-चिकित्सा संबंधी
+hymenal 1: योनिच्छद-संबंधी
+hymenopterous 1: कलापक्षी-गण संबंधी
+hyperbolically 1: अतिरंजित रूप से
+hyperthermal 1: अतिताप-संबंधी
+hypodermal 1: अधस्त्वचा-संबंधी
+hypophyseal 1: पीयूष-ग्रंथि-संबंधी
+hypophysial 1: पीयूष-ग्रंथि-संबंधी
+hypothalamically 1: अधश्चेतकी रूप से
+hypothermic 1: अल्पतप्तता-संबंधी
+hypovolaemic 1: अल्परक्तायतनता-संबंधी
+hypovolemic 1: अल्परक्तायतनता-संबंधी
+ichorous 1: पूय-संबंधी
+identifiably 1: अभिज्ञेय रूप से
+ideographically 1: भावलिपिक रूप से
+ignominiously 1: अपयशकारी रूप से
+immunotherapeutic 1: प्रतिरक्षा-चिकित्सा संबंधी
+impenitently 1: पश्चात्तापरहित रूप से
+imperfectly 1: अपूर्ण रूप से
+impetiginous 1: चर्मपूय-संबंधी
+impiously 1: अधर्मी रूप से
+impishly 1: उत्पाती रूप से
+impishness 1: उत्पातिता
+implausibly 1: अविश्वास्य रूप से
+imposingly 1: भव्य रूप से
+impressively 1: प्रभावशाली रूप से
+imprudently 1: अविवेकी रूप से
+inarguably 1: निर्विवाद रूप से
+inattentiveness 1: प्रमत्तता
+incommodiousness 1: असुविधाजनकता
+inconclusively 1: अनिर्णायक रूप से
+inconveniently 1: असुविधाजनक रूप से
+incriminatingly 1: अभियोगात्मक रूप से
+indusial 1: कलाच्छद-संबंधी
+inexpediently 1: अनुचित रूप से
+inexpensiveness 1: अल्पमूल्यता
+inexplicitness 1: अस्पष्टता
+inextricably 1: अविच्छेद्य रूप से
+infelicitously 1: अनुपयुक्त रूप से
+infinitival 1: क्रियार्थक-संज्ञा संबंधी
+ingenuousness 1: सरलता
+ingloriously 1: अपयशकारी रूप से
+ingratiatingly 1: चापलूसीपूर्ण रूप से
+inguinal 1: वंक्षण-संबंधी
+inoffensively 1: अनापत्तिजनक रूप से
+inscriptively 1: अभिलेखीय रूप से
+insensately 1: अचेतन रूप से
+inspiratory 1: अंतःश्वसन-संबंधी
+insurrectional 1: क्रांति-संबंधी
+insurrectionary 1: क्रांति-संबंधी
+intemperately 1: अमर्यादित रूप से
+interconnectedness 1: अंतर्संबद्धता
+interfacial 1: अंतरापृष्ठ-संबंधी
+interoceptive 1: अंतःसंवेदन-संबंधी
+intimal 1: अंतःस्तर-संबंधी
+intradermally 1: अंतस्त्वचीय रूप से
+intramuscularly 1: अंतःपेशीय रूप से
+intricately 1: जटिल रूप से
+iridic 1: घनातु-संबंधी
+islamic 1: इस्लाम-धर्म संबंधी
+jacobinic 1: उग्र-परिवर्तनवादी-संबंधी
+jacobinical 1: उग्र-परिवर्तनवादी-संबंधी
+jaggedly 1: दंतुर रूप से
+jaggedness 1: दंतुरता
+jarringly 1: कर्णकटु रूप से
+jeeringly 1: उपहासपूर्ण रूप से
+jihadi 1: धर्मयुद्ध-संबंधी
+jocoseness 1: परिहासपूर्णता
+joylessly 1: आनंदहीन रूप से
+joylessness 1: आनंदहीनता
+jurisprudentially 1: विधिशास्त्रीय रूप से
+karyokinetic 1: केंद्रक-विभाजन-संबंधी
+katharobic 1: शुद्धजल-जीवी-संबंधी
+laconically 1: संक्षिप्त रूप से
+laryngeal 1: स्वरग्रंथि-संबंधी
+latitudinal 1: अक्षांश-संबंधी
+laxly 1: शिथिल रूप से
+leakiness 1: स्राविता
+lenten 1: ईसाई-उपवास-काल संबंधी
+lexicographic 1: कोशकर्म-संबंधी
+lexicographical 1: कोशकर्म-संबंधी
+lexicostatistic 1: शब्द-सांख्यिकी-संबंधी
+libidinal 1: कामशक्ति-संबंधी
+licitness 1: वैधता
+lienal 1: प्लीहा-संबंधी
+limnologically 1: सरोविज्ञानीय रूप से
+lissomeness 1: सुनम्यता
+lithographic 1: शिलामुद्रण-संबंधी
+lithomantic 1: अश्म-शकुनविद्या-संबंधी
+lithophytic 1: शैलोद्भिद्-संबंधी
+litigiousness 1: युद्धप्रियता
+lividly 1: क्रोधोन्मत्त रूप से
+logarithmically 1: लघुगणकीय रूप से
+logogrammatically 1: शब्दचिह्नात्मक रूप से
+lordliness 1: राजोचितता
+lugubriously 1: अतिशोकमय रूप से
+lugubriousness 1: अतिशोकमयता
+lumbosacral 1: कटि-संबंधी
+macrobiotic 1: दीर्घायु-आहारशास्त्र-संबंधी
+macromolecular 1: वृहदाणु-संबंधी
+macroscopically 1: स्थूल रूप से
+magniloquently 1: आडंबरपूर्ण रूप से
+malodorousness 1: दुर्गंधयुक्तता
+manipulatively 1: छलयोजक रूप से
+manorial 1: सामंत-गृह-संबंधी
+marly 1: चूर्णमय-मृत्तिका संबंधी
+maturational 1: वृद्धि-संबंधी
+meanspiritedly 1: नीच रूप से
+mediatorial 1: मध्यस्थ-संबंधी
+medicolegal 1: चिकित्साशास्त्र-संबंधी
+megakaryocytic 1: महाकेंद्रक-कोशिका-संबंधी
+megaloblastic 1: महालोहितकोरक-संबंधी
+memorably 1: स्मरणीय रूप से
+menacingly 1: भयप्रद रूप से
+menially 1: दासोचित रूप से
+mercuric 1: पारद-संबंधी
+mercurous 1: पारद-संबंधी
+meridional 1: यामोत्तर-संबंधी
+mesoblastic 1: मध्यजनस्तर-संबंधी
+mesodermal 1: मध्यजनस्तर-संबंधी
+messily 1: अव्यवस्थित रूप से
+metabolically 1: चयापचयी रूप से
+metacentric 1: आप्लव-केंद्र-संबंधी
+metastatic 1: रोग-विक्षेपण-संबंधी
+meteoritic 1: उल्कापिंड-संबंधी
+meteoritical 1: उल्कापिंड-संबंधी
+meteorologically 1: मौसमविज्ञानीय रूप से
+metrological 1: मापविज्ञान-संबंधी
+mettlesomeness 1: तेजस्विता
+microelectronic 1: सूक्ष्म-इलेक्ट्रॉनिकी-संबंधी
+micrometeoric 1: सूक्ष्म-उल्का-संबंधी
+micrometeoritic 1: सूक्ष्म-उल्का-संबंधी
+micropylar 1: बीजांडद्वार-संबंधी
+microsomal 1: अणुकाय-संबंधी
+migrational 1: प्रव्रजन-संबंधी
+millennial 1: सहस्राब्दी-संबंधी
+millennian 1: सहस्राब्दी-संबंधी
+misleadingly 1: भ्रामक रूप से
+missional 1: अभियान-संबंधी
+mnemotechnic 1: स्मृति-सहायक-विद्या संबंधी
+mnemotechnical 1: स्मृति-सहायक-विद्या संबंधी
+moistly 1: आर्द्र रूप से
+moldiness 1: कवकयुक्तता
+monaurally 1: एककर्णिक रूप से
+mordaciously 1: मर्मभेदी रूप से
+morosely 1: विषादशील रूप से
+morphophonemic 1: रूपस्वनिमविज्ञान-संबंधी
+motional 1: स्थान-परिवर्तन-संबंधी
+movingly 1: मर्मस्पर्शी रूप से
+mucoidal 1: श्लेष्मल-संबंधी
+mucosal 1: श्लेष्मकला-संबंधी
+mugginess 1: आर्द्र-उष्णता
+multitudinousness 1: असंख्यता
+musicologically 1: संगीतशास्त्रीय रूप से
+mustiness 1: कवकयुक्तता
+myalgic 1: पेशी-शूल-संबंधी
+myelinic 1: तंत्रिका-आच्छद-वसा संबंधी
+myopathic 1: मांसपेशी-रोग संबंधी
+myotonic 1: पेशीतानता-संबंधी
+myrmecophytic 1: पिपीलिकाश्रयी-पादप संबंधी
+narial 1: नासारंध्र-संबंधी
+nasopharyngeal 1: नासाग्रसनी-संबंधी
+naughtiness 1: उद्दंडता
+neanderthalian 1: निएंडरथल-मानव संबंधी
+nebulously 1: अनिश्चित रूप से
+necromantic 1: प्रेतसिद्धि-संबंधी
+necromantical 1: प्रेतसिद्धि-संबंधी
+neoclassicistic 1: नवशास्त्रीयतावाद-संबंधी
+neocortical 1: नव-प्रांतस्था-संबंधी
+neotenic 1: शैशव-लक्षण-धारण संबंधी
+neotenous 1: शैशव-लक्षण-धारण संबंधी
+neuralgic 1: स्नायु-शूल संबंधी
+neuroanatomic 1: तंत्रिका-शरीररचना-संबंधी
+neuroanatomical 1: तंत्रिका-शरीररचना-संबंधी
+neurobiological 1: तंत्रिका-जीवविज्ञान-संबंधी
+neuromatous 1: तंत्रिका-अर्बुद-संबंधी
+neurophysiological 1: तंत्रिका-क्रियाविज्ञान-संबंधी
+neuropsychiatric 1: तंत्रिका-मनोचिकित्सा-संबंधी
+neuropsychological 1: तंत्रिका-मनोविज्ञान-संबंधी
+noisiness 1: कोलाहलपूर्णता
+noncompetitively 1: अप्रतिस्पर्धात्मक रूप से
+noncomprehensively 1: अव्यापक रूप से
+nonlexically 1: अशाब्दिक रूप से
+northeastwardly 1: पूर्वोत्तराभिमुख रूप से
+northwestwardly 1: पश्चिमोत्तराभिमुख रूप से
+obligational 1: ऋणबंध-संबंधी
+obsequiously 1: चाटुकार रूप से
+obsessionally 1: मनोग्रस्तिपूर्ण रूप से
+obsessively 1: मनोग्रस्तिपूर्ण रूप से
+obstreperously 1: उद्धत रूप से
+obstreperousness 1: उद्धतता
+oligarchic 1: अल्पतंत्र-संबंधी
+oligarchical 1: अल्पतंत्र-संबंधी
+omissive 1: कार्यलोप-संबंधी
+oncologic 1: अर्बुदविज्ञान-संबंधी
+oncological 1: अर्बुदविज्ञान-संबंधी
+onomastic 1: नामविज्ञान-संबंधी
+operoseness 1: अतिश्रमसाध्यता
+organicistic 1: अवयविवाद-संबंधी
+organismal 1: जैव-सदृश-तंत्र संबंधी
+organismic 1: जैव-सदृश-तंत्र संबंधी
+oropharyngeal 1: मुख-ग्रसनी-संबंधी
+orthodontic 1: दंत-संरेखण-विद्या संबंधी
+osmotically 1: परासरणी रूप से
+ossicular 1: अस्थिका-संबंधी
+ossiculate 1: अस्थिका-संबंधी
+ostentatiously 1: आडंबरपूर्ण रूप से
+outlandishly 1: विचित्र रूप से
+ovular 1: बीजांड-संबंधी
+owlishly 1: उलूकवत् रूप से
+pacifistically 1: शांतिवादी रूप से
+palely 1: निस्तेज रूप से
+paleoanthropological 1: पुरामानवविज्ञान-संबंधी
+paleocortical 1: आद्य-प्रावार-संबंधी
+palingenetic 1: भ्रूणीय-पुनरावर्तन संबंधी
+palmately 1: हस्ताकार रूप से
+palpatory 1: स्पर्श-परीक्षण-संबंधी
+paradigmatic 1: रूपावली-संबंधी
+parenterally 1: आंत्रेतर रूप से
+parenthetically 1: कोष्ठकगत रूप से
+parheliacal 1: उपसूर्य-संबंधी
+parhelic 1: उपसूर्य-संबंधी
+particularistic 1: विशिष्टतावाद-संबंधी
+paschal 1: ईसा-पुनरुत्थान-पर्व संबंधी
+patness 1: अवसरानुकूलता
+pectic 1: फल-श्लेषि-संबंधी
+pemphigous 1: स्फोट-त्वक्रोग-संबंधी
+pennilessness 1: निर्धनता
+pentatonic 1: पंचस्वर-ग्राम संबंधी
+penumbral 1: उपछाया-संबंधी
+penuriousness 1: निर्धनता
+pepperiness 1: कटु-तिक्तता
+perceptually 1: प्रत्यक्षज्ञानात्मक रूप से
+perigonal 1: परिदलपुंज-संबंधी
+perithelial 1: परिकला-संबंधी
+phalangeal 1: अंगुल्यस्थि-संबंधी
+philatelically 1: पत्र-मुद्रांक संग्रहीय रूप से
+phlegmatically 1: भावशून्य रूप से
+phonogramic 1: ध्वनि-चिह्न-संबंधी
+photochemical 1: प्रकाश-रसायन-संबंधी
+photoelectrically 1: प्रकाश-विद्युत् रूप से
+photographically 1: छायाचित्रीय रूप से
+photomechanical 1: प्रकाश-यांत्रिक-मुद्रण संबंधी
+phrasal 1: पद-संबंधी
+phrenological 1: कपालविद्या-संबंधी
+physiotherapeutic 1: भौतिक-चिकित्सा संबंधी
+piggishly 1: शूकरवत् रूप से
+piggishness 1: अतिभोजिता
+pilar 1: लोम-संबंधी
+pinnately 1: पिच्छाकार रूप से
+piquantly 1: रुचिकर-तीक्ष्ण रूप से
+piratically 1: जलदस्यु-सदृश रूप से
+pitifully 1: दयनीय रूप से
+placatingly 1: तुष्टिकारक रूप से
+plagioclastic 1: त्रिनताक्ष-फेल्डस्पार संबंधी
+plaguily 1: कष्टप्रद रूप से
+planographic 1: समतल-मुद्रण-संबंधी
+plastically 1: सुघट्य रूप से
+platonistic 1: प्लेटोवाद-संबंधी
+pleasingly 1: मनोरम रूप से
+pleural 1: फुप्फुसावरण-संबंधी
+poetically 1: काव्यात्मक रूप से
+polarographic 1: ध्रुवणलेखन-संबंधी
+polysyllabically 1: बहुअक्षरीय रूप से
+ponderously 1: नीरस रूप से
+popishly 1: रोमन कैथोलिक रूप से
+praetorial 1: रोमन-दंडनायक संबंधी
+prakritic 1: प्राकृत-संबंधी
+precociously 1: अकालप्रौढ़ रूप से
+prefectural 1: प्रशासकीय-मंडल संबंधी
+prepositional 1: पूर्वसर्ग-संबंधी
+presentably 1: प्रस्तुति-योग्य रूप से
+pretentiously 1: आडंबरपूर्ण रूप से
+pretorial 1: रोमन-दंडनायक संबंधी
+prettily 1: सुंदर रूप से
+pricelessness 1: अमूल्यता
+prickliness 1: कंटकावृतता
+primly 1: अतिशय शिष्टाचारी रूप से
+prissily 1: अतिशय शिष्टाचारी रूप से
+proconsular 1: उपनिवेश-शासक-संबंधी
+prodigally 1: अपव्ययी रूप से
+prodigiously 1: असाधारण रूप से
+progestational 1: गर्भपोषक-अंतःस्राव संबंधी
+promisingly 1: आशाजनक रूप से
+propagative 1: प्रजनन-संबंधी
+proprioceptive 1: स्वसंवेदन-संबंधी
+prosthodontic 1: कृत्रिम-दंतविद्या-संबंधी
+proteolytic 1: प्रोटीन-अपघटन-संबंधी
+protozoal 1: आदिजीव-संबंधी
+protozoic 1: आदिजीव-संबंधी
+proverbially 1: लोकविख्यात रूप से
+provokingly 1: उत्तेजक रूप से
+prudishly 1: अतिशय शिष्टाचारी रूप से
+psycholinguistic 1: मनोभाषाविज्ञान-संबंधी
+pteridological 1: पर्णांगविज्ञान-संबंधी
+puckishly 1: उत्पाती रूप से
+puckishness 1: उत्पातिता
+pudendal 1: बाह्य-जननांग संबंधी
+puerperal 1: प्रसूता-संबंधी
+pugilistic 1: मुष्टियोद्धा-संबंधी
+pugnaciously 1: युद्धप्रिय रूप से
+punily 1: क्षुद्र रूप से
+punitorily 1: दण्डात्मक रूप से
+pupillary 1: तारा-संबंधी
+puritanically 1: अतिशय शिष्टाचारी रूप से
+purpleness 1: नीललोहितता
+pyaemic 1: पूय-रक्तता-संबंधी
+pycnotic 1: केंद्रक-संघनन-संबंधी
+pyemic 1: पूय-रक्तता-संबंधी
+pyknotic 1: केंद्रक-संघनन-संबंधी
+pyloric 1: जठरनिर्गम-संबंधी
+pyramidically 1: स्तूपाकार रूप से
+pyrographic 1: दाह-चित्रण-संबंधी
+quadraphonic 1: चतुर्ध्वनिक-अभिलेखन संबंधी
+quadrasonic 1: चतुर्ध्वनिक-अभिलेखन संबंधी
+quadriphonic 1: चतुर्ध्वनिक-अभिलेखन संबंधी
+quadrisonic 1: चतुर्ध्वनिक-अभिलेखन संबंधी
+quaintness 1: मनोहर-पुरातनता
+quarrelsomeness 1: कलहप्रियता
+quartzose 1: स्फटिक-संबंधी
+quaveringly 1: कंपित रूप से
+querulousness 1: रोदनशीलता
+quixotically 1: अव्यावहारिक आदर्शवादी रूप से
+rabbinic 1: यहूदी-धर्मगुरु संबंधी
+rabbinical 1: यहूदी-धर्मगुरु संबंधी
+racketiness 1: कोलाहलपूर्णता
+radiographic 1: विकिरण-छायाचित्रण-संबंधी
+radiological 1: विकिरण-चिकित्साविज्ञान-संबंधी
+radiophonic 1: विकिरण-दूरभाष-संबंधी
+radiotelephonic 1: विकिरण-दूरभाष-संबंधी
+raucously 1: कर्कश रूप से
+reassuringly 1: आश्वासनकारी रूप से
+reclusiveness 1: एकांतप्रियता
+recognizably 1: अभिज्ञेय रूप से
+refreshfully 1: स्फूर्तिदायक रूप से
+regimentally 1: सैन्यदलीय रूप से
+remoteness 1: दूरस्थता
+repellingly 1: घृणास्पद रूप से
+repetitively 1: पुनरुक्तिपूर्ण रूप से
+reprehensively 1: निंदनीय रूप से
+reproducibly 1: पुनरुत्पादनीय रूप से
+resplendently 1: उज्ज्वल रूप से
+restfully 1: विश्रामदायक रूप से
+restfulness 1: विश्रामदायकता
+reversibly 1: उत्क्रमणीय रूप से
+reversionary 1: प्रतिवर्तन-संबंधी
+revoltingly 1: घृणास्पद रूप से
+rhapsodically 1: भावोल्लासमय रूप से
+rheologic 1: प्रवाहिकी-संबंधी
+rheological 1: प्रवाहिकी-संबंधी
+rhizoidal 1: मूलाभास-संबंधी
+riskily 1: संकटपूर्ण रूप से
+risklessness 1: निरापदता
+robustly 1: सुदृढ़ रूप से
+roentgenographic 1: क्ष-किरण-चित्रण संबंधी
+rollickingly 1: उल्लासपूर्ण रूप से
+roundedness 1: गोलाकारता
+rowdily 1: उपद्रवी रूप से
+ruggedly 1: बलिष्ठ रूप से
+ruinously 1: विनाशकारी रूप से
+rustiness 1: मंडूरयुक्तता
+sadomasochistic 1: परपीड़न-आत्मपीड़न-रति संबंधी
+salivary 1: लालास्राव-संबंधी
+salvific 1: परित्राण-संबंधी
+sandiness 1: बालुकामयता
+sanious 1: पूय-संबंधी
+sapidness 1: सुरसता
+sarcolemmal 1: पेशी-आच्छद-संबंधी
+sarcolemmic 1: पेशी-आच्छद-संबंधी
+sarcolemnous 1: पेशी-आच्छद-संबंधी
+satisfactorily 1: संतोषजनक रूप से
+satisfyingly 1: आनंददायी रूप से
+scalic 1: स्वरग्राम-संबंधी
+scopal 1: प्रभाव-क्षेत्र-संबंधी
+scorbutic 1: शीताद-संबंधी
+scotomatous 1: अंधक्षेत्र-संबंधी
+scrappiness 1: कलहप्रियता
+scratchiness 1: रूक्षता
+scrotal 1: अंडकोष-संबंधी
+scurrilously 1: अपमानजनक रूप से
+scurvily 1: नीच रूप से
+sectorial 1: क्षेत्र-संबंधी
+seductively 1: सम्मोहक रूप से
+seismologic 1: भूकम्पविज्ञान-संबंधी
+seismological 1: भूकम्पविज्ञान-संबंधी
+semiconsciousness 1: अर्धचेतनता
+senatorial 1: उच्च-सदन-सदस्य संबंधी
+septal 1: पट-संबंधी
+septate 1: पट-संबंधी
+sereness 1: शुष्कता
+sericultural 1: कौशेयकीट-पालन-संबंधी
+serologic 1: सीरमविज्ञान-संबंधी
+serological 1: सीरमविज्ञान-संबंधी
+servilely 1: दासवत् रूप से
+shabbily 1: जीर्ण-शीर्ण रूप से
+shagginess 1: सघनरोमता
+shamefully 1: अपयशकारी रूप से
+shiftlessness 1: निरुत्साहिता
+shintoistic 1: शिंतो-धर्म-संबंधी
+shrewishly 1: दोषदर्शी रूप से
+sidesplittingly 1: अत्यंत हास्यजनक रूप से
+sinuously 1: सर्पिल रूप से
+skittishness 1: चंचलता
+slanderously 1: मानहानिकारक रूप से
+slangily 1: अपभाषायुक्त रूप से
+slanginess 1: अपभाषायुक्तता
+sleekly 1: कौशेय-चिक्कण रूप से
+sleepiness 1: निद्रालुता
+slightingly 1: अवमाननाकारी रूप से
+slyness 1: धूर्तता
+smolderingly 1: अंतर्दाही रूप से
+smoulderingly 1: अंतर्दाही रूप से
+smuttiness 1: कज्जल-मलिनता
+sneakingly 1: प्रच्छन्न रूप से
+snobbishly 1: दंभपूर्ण रूप से
+sociobiologically 1: समाज-जैविकीय रूप से
+sonorously 1: गंभीर-नादयुक्त रूप से
+soothingly 1: सांत्वनाकारी रूप से
+sootiness 1: कज्जल-युक्तता
+sordidly 1: मलिन रूप से
+soteriological 1: मोक्षशास्त्र-संबंधी
+sottishly 1: मदमत्त रूप से
+sottishness 1: मदमत्तता
+soupiness 1: यूष-सदृशता
+southeastwardly 1: दक्षिणपूर्वाभिमुख रूप से
+southwestwardly 1: दक्षिणपश्चिमाभिमुख रूप से
+spectrographically 1: स्पेक्ट्रमलेखीय रूप से
+spectrometric 1: वर्णक्रमदर्शन-संबंधी
+speculativeness 1: जोखिमपूर्णता
+spermatic 1: शुक्राणु-संबंधी
+spermous 1: शुक्राणु-संबंधी
+sphingine 1: मिस्री-नरसिंह-मूर्ति संबंधी
+spicily 1: कटु-तिक्त रूप से
+spinally 1: मेरुदंडीय रूप से
+spininess 1: कंटकावृतता
+splenic 1: प्लीहा-संबंधी
+spondaic 1: द्विगुरु-गण संबंधी
+sportively 1: उल्लासपूर्ण रूप से
+sportiveness 1: उल्लासपूर्णता
+squalidly 1: मलिन रूप से
+stagflationary 1: निस्पंद-स्फीति-संबंधी
+staphylococcal 1: गुच्छ-गोलाणु-जीवाणु संबंधी
+startlingly 1: विस्मयजनक रूप से
+stemmatic 1: पांडुलिपि-वंशवृक्ष-संबंधी
+stenographic 1: आशुलिपि-संबंधी
+stenographical 1: आशुलिपि-संबंधी
+stereoscopic 1: त्रिविमदर्शी-संबंधी
+stereotypically 1: रूढ़िबद्ध रूप से
+steroidal 1: यौन-अंतःस्राव-संबंधी
+stertorously 1: घर्घरयुक्त रूप से
+stiltedly 1: कृत्रिम रूप से
+stoichiometric 1: रससमीकरणमिति-संबंधी
+streptococcal 1: गोलाणु-शृंखला-जीवाणु संबंधी
+streptococcic 1: गोलाणु-शृंखला-जीवाणु संबंधी
+stuffily 1: रूढ़िग्रस्त रूप से
+sturdily 1: बलिष्ठ रूप से
+stylishly 1: सुरुचिपूर्ण रूप से
+suavely 1: शिष्ट-मनोहर रूप से
+subcutaneously 1: अवत्वचीय रूप से
+substantival 1: संज्ञा-पद-संबंधी
+sulfuric 1: गंधक-संबंधी
+sulphuric 1: गंधक-संबंधी
+sultriness 1: आर्द्रोष्णता
+swarthiness 1: श्यामवर्णता
+syllabically 1: आक्षरिक रूप से
+symbiotically 1: सहजीवी रूप से
+syntagmatic 1: वाक्य-विन्यासखंड-संबंधी
+tautly 1: आतत रूप से
+taxonomically 1: वर्गीकरणात्मक रूप से
+tediously 1: नीरस रूप से
+tediousness 1: नीरसता
+telephonic 1: दूरभाषिकी-संबंधी
+telescopically 1: अंतःसर्पी रूप से
+temperamentally 1: स्वभावजन्य रूप से
+temptingly 1: प्रलोभक रूप से
+tendinous 1: कंडरा-संबंधी
+tensely 1: तनावग्रस्त रूप से
+tensional 1: प्रतिबल-संतुलन-संबंधी
+tentacular 1: स्पर्शक-संबंधी
+tepidly 1: अनुत्साही रूप से
+terseness 1: संक्षिप्तता
+testiness 1: क्षोभशीलता
+tetanic 1: पेशी-आकर्ष-संलक्षण संबंधी
+tetchiness 1: क्षोभशीलता
+tetrametric 1: चतुष्पदी-पंक्ति संबंधी
+thallophytic 1: सूकायोद्भिद्-संबंधी
+thenal 1: करतल-संबंधी
+theosophical 1: ब्रह्मविद्या-संबंधी
+thermally 1: ऊष्मा-संबंधी रूप से
+thermionic 1: तापायन-संबंधी
+thermometric 1: तापमिति-संबंधी
+thermostatically 1: तापस्थापीय रूप से
+thievishly 1: चौर्यशील रूप से
+threateningly 1: भयप्रद रूप से
+thriftlessly 1: अपव्ययी रूप से
+thriftlessness 1: अपव्ययिता
+thyrotoxic 1: अवटु-अतिक्रियता-संबंधी
+tibial 1: अंतर्जंघिका-संबंधी
+timorously 1: भीरु रूप से
+torpidness 1: तंद्रालुता
+tortious 1: अपकृत्य-संबंधी
+torturously 1: यंत्रणादायक रूप से
+transversally 1: अनुप्रस्थ रूप से
+transversely 1: अनुप्रस्थ रूप से
+trepidly 1: भीरु रूप से
+trochaic 1: गुरु-लघु-गण संबंधी
+trophoblastic 1: पोषकोरक-संबंधी
+trophotropic 1: पोषणानुवर्तन-संबंधी
+tubal 1: नलिका-संबंधी
+tuberous 1: कंद-संबंधी
+tunefulness 1: श्रुतिमधुरता
+turgidly 1: शब्दाडंबरपूर्ण रूप से
+tutorially 1: अनुशिक्षकीय रूप से
+tympanitic 1: उदर-आध्मान-संबंधी
+typographically 1: मुद्रण-संबंधी रूप से
+ulnar 1: अंतःप्रकोष्ठिका-संबंधी
+unachievably 1: अप्राप्य रूप से
+unappetisingness 1: बेस्वादता
+unarguably 1: निर्विवाद रूप से
+unassertively 1: अनाग्रही रूप से
+unassertiveness 1: अनाग्रहिता
+unblinkingly 1: अपलक रूप से
+unblushingly 1: निर्लज्ज रूप से
+uncheerfulness 1: विषादजनकता
+unchivalrously 1: असौजन्यपूर्ण रूप से
+uncleanliness 1: मलिनता
+uncloudedness 1: निर्मेघता
+uncommunicativeness 1: अल्पभाषिता
+unconscientiousness 1: अविवेकशीलता
+uncreativeness 1: असृजनात्मकता
+undecipherably 1: अस्पष्ट रूप से
+undependably 1: अविश्वसनीय रूप से
+undramatically 1: अनाटकीय रूप से
+unenergetically 1: अकर्मण्य रूप से
+unenthusiastically 1: निरुत्साह रूप से
+unerringly 1: अमोघ रूप से
+unfalteringly 1: अविचल रूप से
+unforgettably 1: अविस्मरणीय रूप से
+ungracefulness 1: अशोभनता
+ungrudgingly 1: उदार रूप से
+unharmoniously 1: विसंवादी रूप से
+unhealthfulness 1: अस्वास्थ्यकरता
+uninstructively 1: अशिक्षाप्रद रूप से
+unkemptness 1: अव्यवस्थितता
+unlawfully 1: अवैध रूप से
+unmelodiously 1: अमधुर रूप से
+unmercifulness 1: निर्दयता
+unmusically 1: असांगीतिक रूप से
+unneighborliness 1: अमैत्रीपूर्णता
+unnoticeableness 1: अलक्षितता
+unnoticeably 1: अलक्षणीय रूप से
+unoriginally 1: मौलिकताहीन रूप से
+unpatriotically 1: देशभक्तिहीन रूप से
+unperceptiveness 1: असूक्ष्मदर्शिता
+unpermissiveness 1: अननुज्ञेयिता
+unpersuasiveness 1: अप्रत्ययकारिता
+unpleasantly 1: अप्रिय रूप से
+unpleasingness 1: अप्रीतिकरता
+unpointedness 1: नोकरहितता
+unpredictably 1: अप्रत्याशित रूप से
+unprofitably 1: लाभहीन रूप से
+unpropitiously 1: अशुभ रूप से
+unpropitiousness 1: अशुभता
+unrecognizably 1: अनभिज्ञेय रूप से
+unreproducibly 1: अपुनरुत्पाद्य रूप से
+unselfconsciousness 1: सहजता
+unsightliness 1: कुरूपता
+unskillfulness 1: अकुशलता
+unsociably 1: असामाजिक रूप से
+unsufferably 1: असह्य रूप से
+unsympathetically 1: सहानुभूतिरहित रूप से
+unthoughtfulness 1: विचारहीनता
+untidily 1: अव्यवस्थित रूप से
+untruly 1: असत्य रूप से
+ununderstandably 1: दुर्बोध रूप से
+unwariness 1: असावधानता
+uppishly 1: अहंकारी रूप से
+uppishness 1: अहंकारिता
+uppityness 1: धृष्टता
+uraemic 1: मूत्रविषाक्तता-संबंधी
+uremic 1: मूत्रविषाक्तता-संबंधी
+usefully 1: उपयोगी रूप से
+uveal 1: असित-पटल-संबंधी
+uveous 1: असित-पटल-संबंधी
+uvular 1: अलिजिह्वा-संबंधी
+uxoriously 1: पत्नीभक्त रूप से
+vagal 1: वेगस-तंत्रिका संबंधी
+valetudinary 1: चिररोगी-संबंधी
+vasomotor 1: रक्तवाहिका-संकुचन-संबंधी
+veinal 1: शिरा-संबंधी
+vesicular 1: पुटिका-संबंधी
+vestiary 1: वस्त्र-संबंधी
+vestibular 1: संतुलनेंद्रिय-संबंधी
+vestmental 1: पुरोहित-परिधान-संबंधी
+vicarial 1: उपधर्माध्यक्ष-संबंधी
+viceregal 1: उपराज-संबंधी
+vicinal 1: प्रतिवेश-संबंधी
+virological 1: विषाणु-विज्ञान संबंधी
+vitiliginous 1: श्वित्र-संबंधी
+vivaciously 1: जीवंत रूप से
+volumetrically 1: आयतनमितीय रूप से
+voyeuristically 1: दृश्यरतिक रूप से
+vulval 1: भग-संबंधी
+vulvar 1: भग-संबंधी
+waggishly 1: परिहासशील रूप से
+wanly 1: म्लान रूप से
+waxiness 1: मोममयता
+weatherliness 1: पवनाभिमुख-गामिता
+weightlessness 1: भारहीनता
+weirdly 1: विचित्र रूप से
+wetness 1: आर्द्रता
+winsomely 1: मनोहर रूप से
+winsomeness 1: मनोहरता
+withdrawnness 1: एकांतप्रियता
+wolfishly 1: वृकवत् रूप से
+woodsiness 1: वृक्षबहुलता
+wretchedly 1: करुणाजनक रूप से
+wrongheadedly 1: दुराग्रही रूप से
+xerographic 1: शुष्क-प्रतिलेखन-संबंधी
+zestily 1: उत्साहपूर्ण रूप से
+zonary 1: मेखला-संबंधी
+zymolytic 1: किण्वन-संबंधी
+zymotic 1: किण्वन-संबंधी

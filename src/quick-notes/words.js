@@ -44,26 +44,35 @@ const unescapeWordText = (text) => String(text || "").replace(/\\([\\`*_{}[\]<>$
 // The Hindi has a line of its own, which reads as one in Cards and is taken apart
 // again here: हिन्दी: उज्ज्वल · चमकीला (बोलचाल). The everyday words are the ones marked;
 // in the brackets before the colon is what the card said of it — written by an AI,
-// or borrowed from another word.
+// or borrowed from another word. Where that is so of the formal words only, the
+// brackets are after those: हिन्दी: गुल्फ (AI) · टखना (बोलचाल).
+export const hindiNote = (hindi) => [hindi?.ai && "AI", hindi?.from && `from ${hindi.from}`].filter(Boolean).join(", ");
 const HINDI_LINE = /^हिन्दी(?: \(([^)]*)\))?: (.+)$/;
 const EVERYDAY_MARK = " (बोलचाल)";
 
-function hindiLine({ formal = "", everyday = "", ai = false, from = "" }) {
-  const words = [formal, everyday && `${everyday}${EVERYDAY_MARK}`].filter(Boolean).join(" · ");
-  const note = [ai && "AI", from && `from ${from}`].filter(Boolean).join(", ");
-  return words && `हिन्दी${note ? ` (${note})` : ""}: ${words}`;
+const FORMAL_NOTE = / \((AI|(?:AI, )?from [^()]+)\)$/;
+
+function hindiLine({ formal = "", everyday = "", ai = false, from = "", formalOnly = false }) {
+  const said = hindiNote({ ai, from });
+  const note = said && ` (${said})`;
+  const words = [formal && `${formal}${formalOnly ? note : ""}`, everyday && `${everyday}${EVERYDAY_MARK}`].filter(Boolean).join(" · ");
+  return words && `हिन्दी${formalOnly ? "" : note}: ${words}`;
 }
 
 function readHindiLine(text) {
-  const [, note = "", words] = HINDI_LINE.exec(text) || [];
+  const [, before = "", words] = HINDI_LINE.exec(text) || [];
   if (!words) return null;
   const parts = words.split(" · ");
   const isEveryday = (part) => part.endsWith(EVERYDAY_MARK);
+  const formal = parts.filter((part) => !isEveryday(part)).join(", ");
+  const after = before ? "" : FORMAL_NOTE.exec(formal)?.[1] || "";
+  const note = before || after;
   return {
-    formal: parts.filter((part) => !isEveryday(part)).join(", "),
+    formal: after ? formal.replace(FORMAL_NOTE, "") : formal,
     everyday: parts.filter(isEveryday).map((part) => part.slice(0, -EVERYDAY_MARK.length)).join(", "),
     ai: /^AI\b/.test(note),
-    from: /(?:^|, )from (.+)$/.exec(note)?.[1] || ""
+    from: /(?:^|, )from (.+)$/.exec(note)?.[1] || "",
+    formalOnly: Boolean(after)
   };
 }
 
@@ -74,7 +83,7 @@ function sentenceMarkdown(sentence) {
 }
 
 // `sentence` is { before, word, after } (src/dictionary/context.js) or null;
-// `hindi` is { formal, everyday, ai, from } or null.
+// `hindi` is { formal, everyday, ai, from, formalOnly } or null.
 export function wordAnswer({ pos = "", ipa = "", meaning = "", hindi = null, sentence = null }) {
   const head = [pos && `*${escapeWordText(pos)}*`, ipa && `/${escapeWordText(ipa)}/`].filter(Boolean).join(" · ");
   const parts = [head, hindi && escapeWordText(hindiLine(hindi)), escapeWordText(meaning)];
