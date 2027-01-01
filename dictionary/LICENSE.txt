@@ -1,7 +1,7 @@
-There are two dictionaries here: the English in wn31/ and the Hindi in hi1/, whose
+There are two dictionaries here: the English in en-2/ and the Hindi in hi-2/, whose
 sources and licence are at the end of this file.
 
-The dictionary in wn31/ was made by tools/build-dictionary.mjs from the two works
+The dictionary in en-2/ was made by tools/build-dictionary.mjs from the two works
 below. It is a selection from them in another format: names and long phrases are
 left out, at most six meanings of a part of speech are kept, and CMUdict's
 pronunciations are rewritten in the International Phonetic Alphabet.
@@ -87,10 +87,10 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-The Hindi in hi1/
+The Hindi in hi-2/
 ================================================================================
 
-The dictionary in hi1/ was made by tools/build-hindi.mjs from the two works below.
+The dictionary in hi-2/ was made by tools/build-hindi.mjs from the two works below.
 It is a selection from them in another format: names and long phrases are left out,
 terms that arrived broken are dropped, formal and everyday words are told apart by
 tools/hindi-register.mjs, each meaning is matched to one of WordNet's where it can
@@ -100,7 +100,7 @@ as such. Words written by an AI are marked as well.
 Each work allows its use under the GNU General Public License, version 3: the first
 because CC BY-SA 4.0 names that licence as one its adaptations may be given under,
 the second because it is offered under version 2 "or any later version". The files
-in hi1/, which are made of both, are therefore offered under the GNU General Public
+in hi-2/, which are made of both, are therefore offered under the GNU General Public
 License, version 3. Its text is in GPL-3.txt, beside this file. What they are made
 from and with, named here and at the top of tools/build-hindi.mjs, is their source.
 

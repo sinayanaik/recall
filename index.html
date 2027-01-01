@@ -933,8 +933,9 @@
             <label class="autosync-label" for="webSearchPrefix">&#8981; Search prefix</label>
             <input class="autosync-select search-prefix-input" id="webSearchPrefix" type="search" maxlength="120" placeholder="None" autocomplete="off" autocapitalize="none" spellcheck="false" enterkeyhint="done">
           </div>
-          <!-- The dictionary works without this: each part of it is kept the first
-               time it is used. This fetches the rest. See src/dictionary/download.js. -->
+          <!-- The dictionary works without this: it downloads by itself, and each part
+               is kept the first time it is used. This is for a device that is saving
+               data, and for not waiting. See src/dictionary/download.js. -->
           <button class="tool-button" id="dictionaryBtn" type="button" title="Keep the whole dictionary on this device, so any word can be looked up with no connection">&#128214; Download the dictionary</button>
           <button class="tool-button" id="styleBtn" type="button" title="Theme, and the sizes that are true of the whole app. Each part of the app has its own ◐ for its own style." aria-label="Theme and app style"><svg class="style-ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="8.4"/><path d="M12 3.6a8.4 8.4 0 0 1 0 16.8Z" fill="currentColor" stroke="none"/></svg> Theme &amp; App</button>
           <button class="tool-button" id="bucketBtn" type="button" title="Your own bucket for papers and images: its keys, and moving what is still in Supabase or Google Drive into it">&#9729; Cloud bucket</button>
@@ -2852,7 +2853,7 @@
               <li>In <strong>Words</strong>, type a word in the search box and press <kbd>Enter</kbd> to look it up without selecting anything.</li>
               <li>On a phone, the book takes the place of <em>highlight and write a note</em> while only a word or two is selected. That button is then the first one behind <kbd>⋯</kbd>.</li>
             </ul>
-            <p><strong>It works offline.</strong> The dictionary comes with the app. The parts you use are kept on this device, and <strong>Download the dictionary</strong>, under <strong>App</strong> in the ☰ menu, keeps all of it (about 7&nbsp;MB). Only a word that is not in it is looked up online, at dictionaryapi.dev, and only that word is sent.</p>
+            <p><strong>It works offline.</strong> The dictionary downloads by itself soon after you open the app (about 7&nbsp;MB, once), and stays on this device. If your device is set to save data it waits for you: press <strong>Download the dictionary</strong>, under <strong>App</strong> in the ☰ menu. That row also says how far it has got. If something stops it, the card says what, and has <strong>Try again</strong>. Only a word that is not in it is looked up online, at dictionaryapi.dev, and only that word is sent.</p>
             <h4 class="help-subsection-title">Your words, file by file</h4>
             <ul class="help-list">
               <li><strong>Inside a file</strong> — open the list beside the tabs (<strong>Contents</strong>, <strong>Highlights</strong>, <strong>Words</strong>) and choose <strong>Words</strong>: only the words saved from this file, each with <strong>↪ Go to it</strong>.</li>

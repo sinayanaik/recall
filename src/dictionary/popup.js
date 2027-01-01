@@ -21,6 +21,7 @@ import { fileFinder, placesWithFiles } from "../quick-notes/word-files.js?v=__BU
 import { isMastered, readWordAnswer, wordKey } from "../quick-notes/words.js?v=__BUILD__";
 import { prefersMobileStyleProfile } from "../ui/style-tokens.js?v=__BUILD__";
 import { openWebSearchFor } from "../ui/web-search.js?v=__BUILD__";
+import { dictionaryProblemText } from "./files.js?v=__BUILD__";
 import { hindiFor, hindiForText, hindiLineFor, hindiWordsOf } from "./hindi.js?v=__BUILD__";
 import { canAskOnline, lookUpHere, lookUpOnline } from "./lookup.js?v=__BUILD__";
 import { DICTIONARY_PARTS, dictionaryShows, onDictionaryShowsChange, setDictionaryShows } from "./settings.js?v=__BUILD__";
@@ -38,7 +39,7 @@ const HINDI_HEAD_START_MS = 150;
 // What the open card is about. `lookupTurn` counts openings, so an answer that comes
 // back after another word was opened is dropped.
 //
-//   entries  null while looking; then [{ word, ipa, senses, hindi, hindiFailed, saved }],
+//   entries  null while looking; then [{ word, ipa, senses, hindi, hindiProblem, saved }],
 //            `saved` being its card, if it is one of the saved words. More than one
 //            entry is more than one word: "found", and find's past
 //   looking  the online dictionary has been asked for the English and has not answered
@@ -114,7 +115,7 @@ export async function openDictionary({ text, rect = null, range = null, rects = 
   if (mine !== lookupTurn) return;
   if (here.entries.length) { await showAnswer(here, mine); return; }
   // No English on this device. There can be Hindi: "with" and "Monday" have some.
-  const hindi = await hindiForText(here.asked);
+  const hindi = await hindiForText(here.asked, (why) => { here.problem ||= why; });
   if (mine !== lookupTurn) return;
   const hindiOnly = hindi && { word: hindi.word, ipa: "", senses: [], hindi: hindi.lines };
   const asking = canAskOnline(here);
@@ -128,7 +129,7 @@ export async function openDictionary({ text, rect = null, range = null, rects = 
 
 async function showAnswer(answer, mine) {
   const reading = Promise.all(answer.entries.map(async (entry) => {
-    entry.hindi ||= await hindiFor(entry.word, () => { entry.hindiFailed = true; });
+    entry.hindi ||= await hindiFor(entry.word, (why) => { entry.hindiProblem = why; });
   }));
   const saves = Promise.all(answer.entries.map(async (entry) => { entry.saved = await savedWordHere(entry.word); }));
   let late = false;
@@ -257,17 +258,18 @@ function entryHtml(entry, e) {
     const isMore = loose && lines.some((line) => line.pos === pos && line.sense);
     return `${pos ? `<h3 class="dict-pos">${escapeHtml(pos)}</h3>` : ""}${isMore ? `${senses}<p class="dict-more">More Hindi for this word</p>${loose}` : loose + senses}`;
   }).join("");
-  const said = !dictionaryShows("hindi") || !entry.hindi || entry.hindi.length ? "" : `<p class="dict-none">${entry.hindiFailed ? "The Hindi isn't on this device yet, and couldn't be fetched." : "No Hindi for this word yet."}</p>`;
+  const said = !dictionaryShows("hindi") || !entry.hindi || entry.hindi.length ? "" : `<p class="dict-none">${entry.hindiProblem ? `<strong>The Hindi isn't here yet.</strong> ${problemHtml(entry.hindiProblem)}` : "No Hindi for this word yet."}</p>`;
   // The first entry's word is the card's heading already.
   const head = e ? `<h2 class="dict-other">${escapeHtml(entry.word)} ${speakerHtml(entry.word)}</h2>${sayHtml(entry.word, entry.ipa)}` : "";
   return head + said + groups;
 }
 
-const LOOKUP_PROBLEMS = {
-  offline: "You're offline, and this part of the dictionary isn't on this device yet. To have all of it with you, go online and press Download the dictionary, under App in the ☰ menu.",
-  unreachable: "Couldn't reach the dictionary. Check the connection and try again.",
-  "online-unreachable": "It isn't in the dictionary that comes with the app, and the online one couldn't be reached."
-};
+// Why it could not be found out, and the way to ask again — except of a page that is
+// older than the dictionary, which would be told the same.
+function problemHtml(problem) {
+  const text = problem === "online-unreachable" ? "It isn't in the dictionary that comes with the app, and the online one couldn't be reached." : dictionaryProblemText(problem);
+  return `${escapeHtml(text)}${problem === "outdated" ? "" : ` <button type="button" class="dict-link" data-dict-again>Try again</button>`}`;
+}
 
 function missingHtml() {
   const { asked, problem } = wordShown;
@@ -276,14 +278,14 @@ function missingHtml() {
   const each = words.length > 1
     ? `<p class="dict-each">Look up ${words.map((w) => `<button type="button" class="dict-link" data-dict-word="${escapeHtml(w)}">${escapeHtml(w)}</button>`).join(" ")}</p>`
     : "";
-  return `<p class="dict-missing">${escapeHtml(problem ? LOOKUP_PROBLEMS[problem] : `No entry for “${asked}”.`)}</p>${each}`;
+  return `<p class="dict-missing">${problem ? problemHtml(problem) : escapeHtml(`No entry for “${asked}”.`)}</p>${each}`;
 }
 
 // Hindi and no English: why, or that it is being looked for.
 function noEnglishHtml() {
   const { entries, looking, problem } = wordShown;
   if (entries.some((entry) => entry.senses.length)) return "";
-  return `<p class="dict-none"${looking ? ` role="status"` : ""}>${looking ? "Looking for the English meaning…" : escapeHtml(problem === "offline" || problem === "unreachable" ? LOOKUP_PROBLEMS[problem] : "No English meaning for this one.")}</p>`;
+  return `<p class="dict-none"${looking ? ` role="status"` : ""}>${looking ? "Looking for the English meaning…" : problem && problem !== "online-unreachable" ? problemHtml(problem) : "No English meaning for this one."}</p>`;
 }
 
 function settingsHtml() {
@@ -410,6 +412,7 @@ function onDictionaryClick(event) {
     paintDictionary();
     if (wordShown.settings) dictionaryCard().querySelector(".dict-body").scrollTop = 0;
   } else if (asks.dictWord) openDictionary({ ...wordShown, text: asks.dictWord });
+  else if ("dictAgain" in asks) openDictionary({ ...wordShown, text: wordShown.asked });
   else if ("dictWords" in asks) {
     const { id } = entryShown().saved;
     closeDictionary();

@@ -1,6 +1,6 @@
 // The Hindi for an English word.
 //
-// From dictionary/hi1/, which tools/build-hindi.mjs makes and describes. The
+// From dictionary/hi-2/, which tools/build-hindi.mjs makes and describes. The
 // formal, Sanskrit-derived words and the everyday ones are kept apart, and a line
 // says so when it is not a dictionary's own answer: written by an AI, or borrowed
 // from a word that means the same.
@@ -11,11 +11,11 @@
 import { dictionaryFolder } from "./files.js?v=__BUILD__";
 import { baseFormsOf, cleanLookupText, spellingsOf } from "./lookup-text.js?v=__BUILD__";
 
-// As for the English: sw.js and dictionary/hi1/index.json say the same, and
+// As for the English: sw.js and the folder's own index say the same, and
 // tools/dictionary-check.mjs fails when they part ways.
-export const HINDI_EDITION = "hi-1";
+export const HINDI_EDITION = "hi-2";
 export const HINDI_CACHE_NAME = `recall-dictionary-${HINDI_EDITION}`;
-export const hindiFiles = dictionaryFolder("hi1", HINDI_CACHE_NAME);
+export const hindiFiles = dictionaryFolder(HINDI_EDITION, HINDI_CACHE_NAME);
 
 const HINDI_POS = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
 
@@ -29,24 +29,25 @@ export function readHindiRow(row) {
 }
 
 // The Hindi for a word as the dictionary spells it. [] when there is none, and when
-// it could not be read — the second is for the caller to know through `onProblem`.
+// it could not be read — the second is for the caller to know, through
+// `onProblem(why)` (files.js has the whys).
 export async function hindiFor(word, onProblem = () => {}) {
   try {
     return readHindiRow(await hindiFiles.rowFor(String(word || "").toLowerCase()));
   } catch (error) {
     console.warn("Could not read the Hindi dictionary", error);
-    onProblem(error);
+    onProblem(error.why || "failed");
     return [];
   }
 }
 
 // The Hindi for a selection no English entry was found for ("with", "Monday"):
 // { word, lines } for the first spelling or form of it that has any, or null.
-export async function hindiForText(text) {
+export async function hindiForText(text, onProblem) {
   const cleaned = cleanLookupText(text);
   for (const spelling of cleaned ? spellingsOf(cleaned) : []) {
     for (const word of [spelling, ...(spelling.includes(" ") ? [] : baseFormsOf(spelling))]) {
-      const lines = await hindiFor(word);
+      const lines = await hindiFor(word, onProblem);
       if (lines.length) return { word, lines };
     }
   }

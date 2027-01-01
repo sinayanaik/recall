@@ -1,4 +1,4 @@
-// Builds dictionary/wn31/, the English dictionary the app looks words up in.
+// Builds dictionary/en-2/, the English dictionary the app looks words up in.
 //
 //   node tools/build-dictionary.mjs --wordnet=DIR --exceptions=DIR --cmu=FILE [--out=DIR]
 //   node tools/build-dictionary.mjs ... --dry      (sizes only)
@@ -16,33 +16,30 @@
 //
 // ── What comes out ─────────────────────────────────────────────────────────
 //
-// One gzipped JSON file per first two letters ("ru.json.gz"), so that looking up
-// a word costs one small request and, once made, works offline. Gzipped here
-// rather than left to the server, because it is three times smaller in the repo
-// and on the reader's device too, and not only on the way there. In each:
+// Some forty files of words, and an index.js that lists them: see
+// tools/dictionary-files.mjs for how they are divided and why they end in .js. In each:
 //
 //   { "run": [ipa, [pos, meaning, example, synonyms], ...], ..., "ran": "run" }
 //
 // A string is an irregular form pointing at its base word; inside an entry it is
 // the same thing for a word that is also one of its own ("found": find's past,
-// and to establish). Missing trailing fields are left off. index.json lists every
-// file with its size, which is what "Download for offline" walks, and carries the
-// edition the cache is named by: change a word here and raise EDITION, in
+// and to establish). Missing trailing fields are left off. The folder and the
+// app's cache are named by the edition: change a word here and raise EDITION, in
 // src/dictionary/lookup.js and sw.js too.
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { gzipSync } from "node:zlib";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { writeDictionary } from "./dictionary-files.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback = "") => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3) || fallback;
 const WORDNET = arg("wordnet");
 const EXCEPTIONS = arg("exceptions");
 const CMU = arg("cmu");
-const OUT = path.resolve(arg("out", path.join(ROOT, "dictionary/wn31")));
+const EDITION = "en-2";
+const OUT = path.resolve(arg("out", path.join(ROOT, `dictionary/${EDITION}`)));
 const DRY = process.argv.includes("--dry");
-const EDITION = "wn31-1";
 if (!WORDNET || !EXCEPTIONS || !CMU) {
   console.error("build-dictionary: give --wordnet=DIR --exceptions=DIR --cmu=FILE (see the top of this file).");
   process.exit(2);
@@ -202,39 +199,16 @@ const { dictionary: cmu } = await import(pathToFileURL(path.resolve(CMU)).href);
 let spoken = 0;
 
 // ── Written out ────────────────────────────────────────────────────────────
-const shards = new Map();
-const shardOf = (word) => {
-  const letters = word.replace(/[^a-z]/g, "");
-  return (letters.slice(0, 2) || "_").padEnd(2, "_");
-};
-const put = (word, value) => {
-  const key = shardOf(word);
-  if (!shards.has(key)) shards.set(key, {});
-  shards.get(key)[word] = value;
-};
+const rows = new Map();
 for (const word of [...entries.keys()].sort()) {
   const often = (pos) => tagged.get(`${word} ${pos}`) || 0;
   const senses = entries.get(word).map((s) => s.sense).sort((a, b) => often(b[0]) - often(a[0]));
   const ipa = typeof cmu[word] === "string" ? toIpa(cmu[word]) : "";
   if (ipa) spoken++;
-  put(word, alsoFormOf.has(word) ? [ipa, alsoFormOf.get(word), ...senses] : [ipa, ...senses]);
+  rows.set(word, alsoFormOf.has(word) ? [ipa, alsoFormOf.get(word), ...senses] : [ipa, ...senses]);
 }
-for (const [form, base] of [...aliases].sort()) put(form, base);
+for (const [form, base] of [...aliases].sort()) rows.set(form, base);
 
-const files = {};
-let bytes = 0;
-if (!DRY) {
-  mkdirSync(OUT, { recursive: true });
-  for (const name of readdirSync(OUT)) if (/\.json(\.gz)?$/.test(name)) rmSync(path.join(OUT, name));
-}
-for (const key of [...shards.keys()].sort()) {
-  const packed = gzipSync(JSON.stringify(shards.get(key)), { level: 9 });
-  files[key] = packed.length;
-  bytes += packed.length;
-  if (!DRY) writeFileSync(path.join(OUT, `${key}.json.gz`), packed);
-}
-const index = { edition: EDITION, words: entries.size, bytes, files };
-if (!DRY) writeFileSync(path.join(OUT, "index.json"), `${JSON.stringify(index)}\n`);
-const largest = Object.entries(files).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${(v / 1024).toFixed(0)}KB`);
+const made = writeDictionary(OUT, { edition: EDITION, words: entries.size, rows, dry: DRY });
 console.log(`${entries.size} words (${spoken} with a pronunciation), ${aliases.size} irregular forms`);
-console.log(`${shards.size} files, ${(bytes / 1048576).toFixed(1)} MB; largest ${largest.join(", ")}`);
+console.log(`${made.files} files, ${(made.bytes / 1048576).toFixed(1)} MB, ${(made.packed / 1048576).toFixed(1)} MB packed`);

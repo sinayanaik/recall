@@ -1,9 +1,8 @@
 // Looking a word up.
 //
 // The dictionary comes with the app: WordNet 3.1 for the meanings, CMUdict for
-// how a word is said, as one small file per first two letters in
-// dictionary/wn31/ (tools/build-dictionary.mjs makes them; files.js fetches and
-// keeps them). The Hindi beside it is hindi.js.
+// how a word is said, in the files of dictionary/en-2/ (tools/build-dictionary.mjs
+// makes them; files.js fetches and keeps them). The Hindi beside it is hindi.js.
 //
 // Only a word that is not in there is asked for online, from dictionaryapi.dev
 // (Wiktionary's words, no key). That word is all that is sent: not the
@@ -12,11 +11,11 @@
 import { dictionaryFolder } from "./files.js?v=__BUILD__";
 import { baseFormsOf, cleanLookupText, spellingsOf } from "./lookup-text.js?v=__BUILD__";
 
-// The edition of the files, and so the name of their cache: a rebuilt
-// dictionary is a new name, and the old one's files go with the old name.
-// sw.js and dictionary/wn31/index.json say the same; tools/dictionary-check.mjs
-// fails when the three part ways.
-export const DICTIONARY_EDITION = "wn31-1";
+// The edition of the files: the name of their folder and, with that, of their cache.
+// A rebuilt dictionary is a new name, and the old one's files go with the old name.
+// sw.js and the folder's own index say the same; tools/dictionary-check.mjs fails when
+// the three part ways.
+export const DICTIONARY_EDITION = "en-2";
 export const DICTIONARY_CACHE_NAME = `recall-dictionary-${DICTIONARY_EDITION}`;
 // Asked only for a word that is not in the files above. "" turns it off.
 export const ONLINE_DICTIONARY = "https://api.dictionaryapi.dev/api/v2/entries/en/";
@@ -25,7 +24,7 @@ const ONLINE_TIMEOUT_MS = 7000;
 
 const POS_NAMES = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
 
-export const englishFiles = dictionaryFolder("wn31", DICTIONARY_CACHE_NAME);
+export const englishFiles = dictionaryFolder(DICTIONARY_EDITION, DICTIONARY_CACHE_NAME);
 
 function readEntry(word, row) {
   const [ipa, ...rest] = row;
@@ -109,7 +108,7 @@ async function findOnline(cleaned) {
 }
 
 // { asked, entries, from: "here" | "online" | "",
-//   problem: "" | "offline" | "unreachable" | "online-unreachable" }
+//   problem: "" | why this device's own could not be read (files.js) | "online-unreachable" }
 //
 // No entries and no problem means nobody has the word. A problem means it could
 // not be found out — those are different things to tell someone.
@@ -126,7 +125,7 @@ export async function lookUpHere(text) {
     if (answer.entries.length) answer.from = "here";
   } catch (error) {
     console.warn("Could not read the dictionary", error);
-    answer.problem = navigator.onLine ? "unreachable" : "offline";
+    answer.problem = error.why || "failed";
   }
   return answer;
 }

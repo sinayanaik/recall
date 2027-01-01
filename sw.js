@@ -88,15 +88,15 @@ const VENDOR_CACHE_NAME = "recall-vendor-v1";
 // train afterwards.
 const CDN_CACHE_NAME = "recall-cdn-v1";
 
-// The dictionary (dictionary/wn31/, src/dictionary/lookup.js). The PAGE fills
-// this one, a file at a time as words are looked up or all at once when asked;
+// The dictionary (dictionary/en-2/, src/dictionary/lookup.js). The PAGE fills
+// this one, in the background and as words are looked up;
 // the worker only has to leave it alone — across a release, and when one of its
 // files is fetched (the fetch handler below steps aside for dictionary/). Named
 // by the dictionary's own edition, so a new edition is a new cache and the old
 // one goes in the next sweep.
-const DICTIONARY_CACHE_NAME = "recall-dictionary-wn31-1";
-// The Hindi beside it (dictionary/hi1/, src/dictionary/hindi.js), kept the same way.
-const HINDI_CACHE_NAME = "recall-dictionary-hi-1";
+const DICTIONARY_CACHE_NAME = "recall-dictionary-en-2";
+// The Hindi beside it (dictionary/hi-2/, src/dictionary/hindi.js), kept the same way.
+const HINDI_CACHE_NAME = "recall-dictionary-hi-2";
 
 // A .recall file shared to the installed app from the system share sheet
 // (manifest.webmanifest → share_target). The share arrives as a POST, which a
@@ -484,6 +484,7 @@ const APP_SHELL = [
   `./src/core/text.js?v=${STAMP}`,
   `./src/dictionary/context.js?v=${STAMP}`,
   `./src/dictionary/download.js?v=${STAMP}`,
+  `./src/dictionary/download-worker.js?v=${STAMP}`,
   `./src/dictionary/lookup-text.js?v=${STAMP}`,
   `./src/dictionary/lookup.js?v=${STAMP}`,
   `./src/dictionary/popup.js?v=${STAMP}`,
@@ -1205,7 +1206,7 @@ self.addEventListener("activate", (event) => {
       //                      install a worker that could not launch offline.
       //   CDN_CACHE_NAME     mermaid and the other on-demand libraries, 3.5MB
       //                      of them.
-      //   DICTIONARY_CACHE_NAME  the words looked up so far, or the whole 6MB.
+      //   DICTIONARY_CACHE_NAME  the words looked up so far, or the whole 7MB.
       .then((keys) => Promise.all(
         keys
           .filter((key) => key !== CACHE_NAME
@@ -1331,7 +1332,7 @@ self.addEventListener("fetch", (event) => {
   // The dictionary's files: the page keeps them itself (DICTIONARY_CACHE_NAME).
   // Its DATA, by its full folder — src/dictionary/ is code, and code not
   // answered from here is an app that does not start offline.
-  if (isSameOrigin && /\/dictionary\/(?:wn31|hi1)\//.test(url.pathname)) return;
+  if (isSameOrigin && /\/dictionary\/(?:en|hi)-\d+\//.test(url.pathname)) return;
 
   if (!isSameOrigin && !isCdnAsset && !isImage) return;
 

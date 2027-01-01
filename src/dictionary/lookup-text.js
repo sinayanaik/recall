@@ -88,9 +88,16 @@ export function spellingsOf(cleaned) {
   return out;
 }
 
-// Which file of dictionary/wn31/ a word is in: its first two letters. The same
-// rule tools/build-dictionary.mjs files them by.
-export function dictionaryShardOf(word) {
+// Which file of a dictionary a word is in, as "part-07": by its first two letters.
+// Each part begins at the letters listed here and runs up to the next, which makes
+// them of a size. "" for what has no letters in it. tools/dictionary-files.mjs files
+// the words by this same rule, so a change here is a rebuild of both dictionaries.
+const PART_STARTS = "a_ am at bi br ca ch co cp de di du eu fi fr go he ib in ja le ma mi na ol pa pi pr qu re ri sc sh so st su te tr un ve wi".split(" ");
+
+export function dictionaryPartOf(word) {
   const letters = String(word || "").toLowerCase().replace(/[^a-z]/g, "");
-  return letters ? letters.slice(0, 2).padEnd(2, "_") : "";
+  if (!letters) return "";
+  const pair = letters.slice(0, 2).padEnd(2, "_");
+  const after = PART_STARTS.findIndex((start) => start > pair);
+  return `part-${String(after === -1 ? PART_STARTS.length : after).padStart(2, "0")}`;
 }

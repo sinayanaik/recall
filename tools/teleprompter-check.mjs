@@ -1196,7 +1196,10 @@ try {
     await page.call("Input.dispatchMouseEvent", { type: "mouseWheel", x: box.x, y: box.y, deltaX: 0, deltaY: 400 });
     await sleep(600);
     const after = await page.evaluate(`() => { const view = document.getElementById("notesView"); return { top: view.scrollTop, max: view.scrollHeight - view.clientHeight, line: parseFloat(getComputedStyle(view).lineHeight), phase: window.__recall.api.teleprompterSnapshot().phase }; }`);
-    if (!(after.top > top0 + 50)) return `the wheel moved the text ${after.top - top0}px (from ${top0} of ${after.max}, ${after.line}px lines)`;
+    // Two lines down, the second landing on the band: from where playing left the text,
+    // which is rarely a line on the band, that is one line and a bit to two.
+    const moved = after.top - top0;
+    if (!(moved > after.line && moved < after.line * 2 + 6)) return `the wheel moved the text ${moved}px (from ${top0} of ${after.max}, ${after.line}px lines)`;
     if (after.phase !== "manual") return `the wheel left it ${after.phase}`;
     // Space is the browser's again, not ▶.
     await key(" ", "Space", 32);
