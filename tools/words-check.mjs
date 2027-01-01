@@ -35,7 +35,10 @@ const PAGE_HELPERS = `
   const painted = (name) => [...(CSS.highlights.get(name) || [])].map((r) => r.toString());
   const lit = () => painted("recall-dict-word");
   const marked = () => painted("recall-saved-words");
-  const ready = () => t.until(() => $("#dictPop [data-dict-save], #dictPop .is-saved"));
+  const { dictionaryShows } = await import("/src/dictionary/settings.js" + V);
+  // With its Hindi, which a busy machine brings a moment after the English, or with what
+  // is said where there is none.
+  const ready = () => t.until(() => $("#dictPop [data-dict-save], #dictPop .is-saved") && ($("#dictPop .dict-hindi, #dictPop .dict-none") || !dictionaryShows("hindi")));
   const saveIt = async () => { t.press("#dictPop [data-dict-save]"); await t.until(() => $("#dictPop .is-saved")); };
   const choose = (selector, value) => { const s = $(selector); s.value = value; s.dispatchEvent(new Event("change", { bubbles: true })); };
   const fileOption = (title) => [...document.querySelectorAll("[data-qw-file] option")].find((o) => o.textContent.startsWith(title))?.value;

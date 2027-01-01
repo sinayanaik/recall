@@ -10,7 +10,7 @@
 // a word, the hyphen a PDF broke it with, the ending to take off.
 //
 // The same again for the Hindi in dictionary/hi-3/, and how much of it there is: the
-// share of words with a formal Hindi word may not fall. Then three lists checked by hand:
+// share of words with a formal Hindi word may not fall. Then three lists gone through word by word:
 // of ordinary English words, the formal Hindi each must have (tools/hindi-known-words.txt);
 // of Hindi words, which are formal and which everyday; and of English ones, how each is
 // said, in Hindi letters and in plain English.
@@ -155,7 +155,7 @@ check(shares.commoner >= 0.97, `97 in 100 of the commoner words have formal Hind
 check(shares.all >= 0.85, `...and 85 in 100 of all single words: ${percent(shares.all)} of ${single.length}`);
 const known = readFileSync(path.join(ROOT, "tools/hindi-known-words.txt"), "utf8").split("\n").filter((line) => /^[a-z]/.test(line)).map((line) => line.split(": "));
 const unknown = known.filter(([word, wanted]) => !wanted.split(", ").some((want) => hindiRow(word).some((line) => line.formal.includes(want)))).map(([word]) => [word, hindiRow(word).map((line) => line.formal).join(" / ")]);
-check(known.length >= 300 && !unknown.length, `${known.length} ordinary words have the formal Hindi a person gave them`, unknown);
+check(known.length >= 300 && !unknown.length, `${known.length} ordinary words have the formal Hindi chosen for them`, unknown);
 const hindiSw = /HINDI_CACHE_NAME = "([^"]+)"/.exec(swSource)?.[1];
 check(HINDI_EDITION === hindiIndex.edition && hindiSw === `recall-dictionary-${HINDI_EDITION}`, "the app, the service worker and the Hindi files are of one edition", { HINDI_EDITION, files: hindiIndex.edition, hindiSw });
 check(/CC BY-SA|ShareAlike/.test(licence) && /FreeDict/.test(licence) && /GNU GENERAL PUBLIC LICENSE/.test(readFileSync(path.join(ROOT, "dictionary/GPL-3.txt"), "utf8")), "the Hindi works' licences are beside them");

@@ -1,7 +1,7 @@
 // Is a Hindi word the formal, Sanskrit one or an everyday one?
 //
 // Used by tools/build-hindi.mjs to put क्षणभंगुर before चंद रोज़ा, and by
-// tools/dictionary-check.mjs, which holds it to a list sorted by hand. Nothing
+// tools/dictionary-check.mjs, which holds it to a list sorted word by word. Nothing
 // here ships to the browser.
 //
 // ── How it can tell ────────────────────────────────────────────────────────

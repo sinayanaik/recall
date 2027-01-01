@@ -430,6 +430,7 @@ const CASES = [
       await t.sync();
       await t.openSource();
       const offered = await t.lookUpInNotes("ephemeral");
+      await t.until(() => document.querySelector("#dictPop .dict-hindi"));
       const popup = document.querySelector("#dictPop").innerText;
       const senses = [...document.querySelectorAll("#dictPop [data-dict-sense]")];
       const pick = senses.find((n) => /very short time/.test(n.textContent));

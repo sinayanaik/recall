@@ -227,19 +227,23 @@ export const DRIVER = String.raw`async (fakeSrc, seed) => {
     counts: () => [...document.querySelectorAll("#qnTabs .qn-chip-count")].map((n) => Number(n.textContent)),
     // Selects a word where it is shown in the open file's Notes and presses 📖.
     async lookUpInNotes(word) {
-      t.select(document.getElementById("notesView"), word);
+      const notes = document.getElementById("notesView");
+      // A file just opened may be drawn only in part yet.
+      await until(() => t.find(notes, word), 5000);
+      t.select(notes, word);
       return t.pressBook();
     },
+    // Where a word is on the screen, or null.
+    find(root, word) {
+      const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode()) && !(node.data.includes(word) && node.parentElement.getClientRects().length));
+      return node && [node, node.data.indexOf(word)];
+    },
     select(root, from, to = from) {
-      const find = (word) => {
-        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-        let node;
-        while ((node = walker.nextNode()) && !(node.data.includes(word) && node.parentElement.getClientRects().length));
-        return [node, node.data.indexOf(word)];
-      };
       const range = document.createRange();
-      range.setStart(...find(from));
-      const [node, at] = find(to);
+      range.setStart(...t.find(root, from));
+      const [node, at] = t.find(root, to);
       range.setEnd(node, at + to.length);
       getSelection().removeAllRanges();
       getSelection().addRange(range);

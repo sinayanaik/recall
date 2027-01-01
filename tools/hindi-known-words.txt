@@ -1,8 +1,9 @@
 # Ordinary English words, and a formal Hindi word each must have on its card.
 #
-# Chosen and checked by hand, so that a rebuild of dictionary/hi-3/ cannot quietly lose
-# or spoil what people look up most. tools/dictionary-check.mjs reads it: a word passes
-# when one of the words after the colon is among its formal Hindi.
+# Chosen and gone through one by one by the AI that wrote the Hindi, not by a person, so
+# that a rebuild of dictionary/hi-3/ cannot quietly lose or spoil what people look up
+# most. tools/dictionary-check.mjs reads it: a word passes when one of the words after
+# the colon is among its formal Hindi.
 
 # A page of a children's story, where many were once missing
 descent: अवरोहण, अवतरण
