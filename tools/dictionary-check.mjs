@@ -3,19 +3,20 @@
 //   node tools/dictionary-check.mjs            (both halves)
 //   node tools/dictionary-check.mjs --quick    (no browser)
 //
-// The first half is Node alone. It reads every file in dictionary/wn31/, so a
+// The first half is Node alone. It reads every file in dictionary/en-2/, so a
 // truncated file, a word filed where the app will not look for it, or an edition
 // that only two of its three owners agree on fails here rather than as "No entry"
 // on somebody's phone. Then what a selection is turned into: the full stop after
 // a word, the hyphen a PDF broke it with, the ending to take off.
 //
-// The same again for the Hindi in dictionary/hi1/, and two lists checked by hand: of
+// The same again for the Hindi in dictionary/hi-2/, and two lists checked by hand: of
 // Hindi words, which are formal and which everyday; and of English ones, how each is
 // said, in Hindi letters and in plain English.
 //
 // The second drives the app's own lookup in a browser: kept after the first use
 // and answering with the network gone, the online dictionary asked only for what
-// is not here and sent only the word, and what is said when nobody can be asked.
+// is not here and sent only the word, and what is said when nobody can be asked. Then
+// a network that refuses compressed files, as some do: nothing may depend on one.
 // dictionaryapi.dev is played by this file. What it really answers is the one
 // thing nothing here can know.
 
@@ -23,7 +24,7 @@ import { spawn } from "node:child_process";
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
+import { dictionaryParts, readDictionaryFile } from "./dictionary-files.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const QUICK = process.argv.includes("--quick");
@@ -39,11 +40,13 @@ const load = (file) => import(path.join(ROOT, file));
 
 // ── The files ──────────────────────────────────────────────────────────────
 console.log("── the files ──");
-const { baseFormsOf, cleanLookupText, dictionaryShardOf, isLookupText, spellingsOf } = await load("src/dictionary/lookup-text.js");
-const DIR = path.join(ROOT, "dictionary/wn31");
-const index = JSON.parse(readFileSync(path.join(DIR, "index.json"), "utf8"));
-const onDisk = readdirSync(DIR).filter((f) => f.endsWith(".json.gz")).map((f) => f.slice(0, -8)).sort();
-check(same(onDisk, Object.keys(index.files).sort()), "index.json lists the files that are there", { disk: onDisk.length, listed: Object.keys(index.files).length });
+const { baseFormsOf, cleanLookupText, dictionaryPartOf, isLookupText, spellingsOf } = await load("src/dictionary/lookup-text.js");
+const lookupSource = readFileSync(path.join(ROOT, "src/dictionary/lookup.js"), "utf8");
+const edition = /DICTIONARY_EDITION = "([^"]+)"/.exec(lookupSource)?.[1];
+const DIR = path.join(ROOT, "dictionary", edition);
+const index = readDictionaryFile(path.join(DIR, "index.js"));
+const onDisk = dictionaryParts(DIR);
+check(same(onDisk, Object.keys(index.files).sort()), "index.js lists the files that are there", { disk: onDisk.length, listed: Object.keys(index.files).length });
 
 const shards = {};
 const broken = [];
@@ -53,15 +56,16 @@ const odd = [];
 let words = 0;
 let bytes = 0;
 for (const key of onDisk) {
-  const packed = readFileSync(path.join(DIR, `${key}.json.gz`));
-  bytes += packed.length;
-  if (packed.length !== index.files[key]) broken.push(`${key}: size`);
-  try { shards[key] = JSON.parse(gunzipSync(packed)); } catch (error) { broken.push(`${key}: ${error.message}`); shards[key] = {}; }
+  const file = path.join(DIR, `${key}.js`);
+  const size = readFileSync(file).length;
+  bytes += index.files[key]?.[1] || 0;
+  if (size !== index.files[key]?.[0]) broken.push(`${key}: size`);
+  try { shards[key] = readDictionaryFile(file); } catch (error) { broken.push(`${key}: ${error.message}`); shards[key] = {}; }
 }
-const row = (word) => shards[dictionaryShardOf(word)]?.[word];
+const row = (word) => shards[dictionaryPartOf(word)]?.[word];
 for (const [key, entries] of Object.entries(shards)) {
   for (const [word, value] of Object.entries(entries)) {
-    if (dictionaryShardOf(word) !== key) misfiled.push(word);
+    if (dictionaryPartOf(word) !== key) misfiled.push(word);
     const bases = typeof value === "string" ? [value] : value.slice(1).filter((v) => typeof v === "string");
     for (const base of bases) if (!Array.isArray(row(base))) dangling.push(`${word} → ${base}`);
     if (typeof value === "string") continue;
@@ -70,14 +74,12 @@ for (const [key, entries] of Object.entries(shards)) {
     if (!senses.length || senses.some(([pos, meaning]) => !"nvar".includes(pos) || !meaning)) odd.push(word);
   }
 }
-check(!broken.length, "every one unpacks, at the size it is listed with", broken.slice(0, 5));
+check(!broken.length, "every one can be read, at the size it is listed with", broken.slice(0, 5));
 check(!misfiled.length, "every word is in the file the app looks for it in", misfiled.slice(0, 5));
 check(!dangling.length, "every irregular form points at a word that is there", dangling.slice(0, 5));
 check(!odd.length && words === index.words, "every word has a part of speech and a meaning", { odd: odd.slice(0, 5), words, listed: index.words });
-check(bytes <= 10 * 1048576, "all of it is under 10 MB", `${(bytes / 1048576).toFixed(1)} MB`);
+check(bytes <= 10 * 1048576, "all of it is under 10 MB to download", `${(bytes / 1048576).toFixed(1)} MB`);
 
-const lookupSource = readFileSync(path.join(ROOT, "src/dictionary/lookup.js"), "utf8");
-const edition = /DICTIONARY_EDITION = "([^"]+)"/.exec(lookupSource)?.[1];
 const swName = /DICTIONARY_CACHE_NAME = "([^"]+)"/.exec(readFileSync(path.join(ROOT, "sw.js"), "utf8"))?.[1];
 check(edition === index.edition && swName === `recall-dictionary-${edition}`, "the app, the service worker and the files are of one edition", { edition, files: index.edition, swName });
 // What the worker steps aside for is the data, and not the code of the same name:
@@ -85,7 +87,11 @@ check(edition === index.edition && swName === `recall-dictionary-${edition}`, "t
 const swSource = readFileSync(path.join(ROOT, "sw.js"), "utf8");
 const asideText = /if \(isSameOrigin && \/(.+)\/\.test\(url\.pathname\)\) return;/.exec(swSource)?.[1] || "(?!)";
 const aside = new RegExp(asideText);
-check(aside.test("/recall/dictionary/wn31/ru.json.gz") && aside.test("/recall/dictionary/hi1/ru.json.gz") && !aside.test("/recall/src/dictionary/lookup.js"), "the service worker leaves the words to the page, and still serves the code", asideText);
+check(aside.test(`/recall/dictionary/${edition}/part-01.js`) && aside.test(`/recall/dictionary/${/HINDI_EDITION = "([^"]+)"/.exec(readFileSync(path.join(ROOT, "src/dictionary/hindi.js"), "utf8"))?.[1]}/part-01.js`) && !aside.test("/recall/src/dictionary/lookup.js"), "the service worker leaves the words to the page, and still serves the code", asideText);
+// Some networks refuse a compressed file whatever is in it, and every one of these used
+// to be one. Only what the app itself is made of is sure to arrive.
+const inDictionary = readdirSync(path.join(ROOT, "dictionary"), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => entry.name);
+check(inDictionary.every((name) => /\.(js|txt)$/.test(name)), "no file here is of a kind a network may refuse", inDictionary.filter((name) => !/\.(js|txt)$/.test(name)).slice(0, 5));
 const licence = readFileSync(path.join(ROOT, "dictionary/LICENSE.txt"), "utf8");
 check(/Princeton University/.test(licence) && /Carnegie Mellon University/.test(licence), "both works' licences are beside them");
 
@@ -96,24 +102,24 @@ check(row("ephemeral")?.[0] === "ɪˈfɛmɚəl", "said as IPA, with the stress w
 // ── The Hindi ──────────────────────────────────────────────────────────────
 console.log("── the Hindi ──");
 const { HINDI_EDITION, hindiLineFor, readHindiRow } = await load("src/dictionary/hindi.js");
-const HINDI_DIR = path.join(ROOT, "dictionary/hi1");
-const hindiIndex = JSON.parse(readFileSync(path.join(HINDI_DIR, "index.json"), "utf8"));
+const HINDI_DIR = path.join(ROOT, "dictionary", HINDI_EDITION);
+const hindiIndex = readDictionaryFile(path.join(HINDI_DIR, "index.js"));
 const hindi = {};
 const hindiWrong = { unpacking: [], misfiled: [], empty: [], letters: [], orphans: [], meanings: [] };
 let hindiWords = 0;
 let hindiBytes = 0;
 let hindiCommon = 0;
-for (const file of readdirSync(HINDI_DIR).filter((f) => f.endsWith(".json.gz"))) {
-  const key = file.slice(0, -8);
-  const packed = readFileSync(path.join(HINDI_DIR, file));
-  hindiBytes += packed.length;
-  if (packed.length !== hindiIndex.files[key]) hindiWrong.unpacking.push(`${key}: size`);
+for (const key of dictionaryParts(HINDI_DIR)) {
+  const file = path.join(HINDI_DIR, `${key}.js`);
+  const size = readFileSync(file).length;
+  hindiBytes += hindiIndex.files[key]?.[1] || 0;
+  if (size !== hindiIndex.files[key]?.[0]) hindiWrong.unpacking.push(`${key}: size`);
   let entries = {};
-  try { entries = JSON.parse(gunzipSync(packed)); } catch (error) { hindiWrong.unpacking.push(`${key}: ${error.message}`); }
+  try { entries = readDictionaryFile(file); } catch (error) { hindiWrong.unpacking.push(`${key}: ${error.message}`); }
   for (const [word, value] of Object.entries(entries)) {
     hindiWords++;
     hindi[`=${word}`] = value;
-    if (dictionaryShardOf(word) !== key) hindiWrong.misfiled.push(word);
+    if (dictionaryPartOf(word) !== key) hindiWrong.misfiled.push(word);
     const lines = readHindiRow(value);
     if (!lines.length || lines.some((line) => !line.formal && !line.everyday)) hindiWrong.empty.push(word);
     // Hindi is in Hindi: a stray English letter is a gloss that got in with it.
@@ -124,7 +130,7 @@ for (const file of readdirSync(HINDI_DIR).filter((f) => f.endsWith(".json.gz")))
   }
 }
 const hindiRow = (word) => readHindiRow(hindi[`=${word}`]);
-check(same(Object.keys(hindiIndex.files).length, readdirSync(HINDI_DIR).length - 1) && !hindiWrong.unpacking.length, "every file is listed and unpacks, at the size it is listed with", hindiWrong.unpacking.slice(0, 5));
+check(same(Object.keys(hindiIndex.files).sort(), dictionaryParts(HINDI_DIR)) && !hindiWrong.unpacking.length, "every file is listed and can be read, at the size it is listed with", hindiWrong.unpacking.slice(0, 5));
 check(!hindiWrong.misfiled.length && hindiWords === hindiIndex.words, "every word is in the file the app looks for it in", { misfiled: hindiWrong.misfiled.slice(0, 5), hindiWords, listed: hindiIndex.words });
 check(!hindiWrong.empty.length && !hindiWrong.letters.length, "every line has Hindi in it, and nothing but", [hindiWrong.empty.slice(0, 5), hindiWrong.letters.length, hindiWrong.letters.slice(0, 8)]);
 check(!hindiWrong.meanings.length, "a line said to be for one meaning names one that is there, of its part of speech", hindiWrong.meanings.slice(0, 5));
@@ -211,7 +217,7 @@ if (!QUICK) {
       const errors = [];
       page.on("pageerror", (e) => errors.push(e.message));
       // Any page of this origin will do: only the modules are wanted, not the app.
-      await page.goto(`${server.base}/dictionary/wn31/index.json`, { waitUntil: "domcontentloaded" });
+      await page.goto(`${server.base}/dictionary/${edition}/index.js`, { waitUntil: "domcontentloaded" });
       const seen = await page.evaluate(async () => {
         document.head.innerHTML = '<base href="/">';
         const { lookUp, dictionaryOnThisDevice, downloadDictionary, DICTIONARY_CACHE_NAME } = { ...(await import("/src/dictionary/lookup.js?v=__BUILD__")), ...(await import("/src/dictionary/download.js?v=__BUILD__")) };
@@ -251,29 +257,78 @@ if (!QUICK) {
         // A fresh copy of the module: nothing in memory, so what answers is what was kept.
         const again = await import("/src/dictionary/lookup.js?fresh=1");
         out.offlineKept = brief(await again.lookUp("ephemeral"));
-        out.offlineNever = brief(await again.lookUp("quixotic"));
+        out.offlineNever = brief(await again.lookUp("nebula"));
         online = true;
         const before = await dictionaryOnThisDevice();
         let last = null;
-        const failed = await downloadDictionary((done, of) => { last = [done, of]; });
+        // Cut off half-way, and then asked again.
+        let allowed = 20;
+        const whole = window.fetch;
+        window.fetch = (url, options) => { if (allowed-- > 0) return whole(url, options); online = false; return Promise.reject(new TypeError("gone")); };
+        const cutOff = await downloadDictionary();
+        online = true;
+        window.fetch = whole;
+        const half = await dictionaryOnThisDevice();
+        const askedBefore = asked.length;
+        const problems = await downloadDictionary((done, of) => { last = [done, of]; });
+        const askedAgain = asked.length - askedBefore;
+        const failed = problems.length;
+        const packed = new Uint8Array(await (await (await caches.open(HINDI_CACHE_NAME)).match(new URL("dictionary/hi-2/part-08.js", document.baseURI).href)).arrayBuffer());
         const after = await dictionaryOnThisDevice();
         online = false;
-        out.download = { missingBefore: before.missing, failed, last, missingAfter: after.missing, bytesAfter: after.bytes, now: brief(await again.lookUp("quixotic")) };
+        out.download = { missingBefore: before.missing, failed, last, missingAfter: after.missing, bytesAfter: after.bytes, now: brief(await again.lookUp("quixotic")), cutOff: [cutOff.length, cutOff[0]], half: half.missing, askedAgain, packed: [packed[0], packed[1], packed.length] };
         const { hindiFor: hindiAgain } = await import("/src/dictionary/hindi.js?fresh=1");
         out.hindiOffline = (await hindiAgain("quixotic")).length;
         online = true;
-        // A Hindi file that cannot be had is told, and is not "no Hindi".
-        await caches.delete(HINDI_CACHE_NAME);
-        window.fetch = async () => { throw new TypeError("refused"); };
+        // A Hindi file that cannot be had is told, and is not "no Hindi" — and why, which
+        // is for the card to say. Each from a fresh copy of the module, with nothing kept.
+        const whyNot = async (name, answer) => {
+          await caches.delete(HINDI_CACHE_NAME);
+          let times = 0;
+          window.fetch = (url, options) => { times += 1; return answer(options, url); };
+          const copy = await import(`/src/dictionary/files.js?fresh=${name}`);
+          const files = copy.dictionaryFolder("hi-2", HINDI_CACHE_NAME);
+          let why = "";
+          let rows = null;
+          try { rows = await files.rowFor("ephemeral"); } catch (error) { why = error.why; }
+          const keptOnes = (await (await caches.open(HINDI_CACHE_NAME)).keys()).length;
+          return { why, rows, times, said: copy.dictionaryProblemText(why).length > 20, kept: keptOnes };
+        };
+        const page = (status, body = "<html>Sign in to Hotel WiFi</html>") => () => Promise.resolve(new Response(body, { status }));
+        out.why = {
+          failed: await whyNot("failed", () => Promise.reject(new TypeError("refused"))),
+          blocked: await whyNot("blocked", page(403)),
+          outdated: await whyNot("outdated", page(404)),
+          busy: await whyNot("busy", page(503)),
+          replaced: await whyNot("replaced", page(200)),
+          cut: await whyNot("cut", page(200, 'export default {\n"a":[["n","'))
+        };
+        let first = true;
+        out.passing = await whyNot("passing", (options, url) => { if (first) { first = false; return Promise.reject(new TypeError("a blip")); } return real(url, options); });
+        // One that stops coming half-way is given up on; one that is only slow is not.
+        const trickle = (chunks, everyMs, options) => Promise.resolve(new Response(new ReadableStream({
+          async start(controller) {
+            options.signal.addEventListener("abort", () => controller.error(options.signal.reason));
+            for (const chunk of chunks) { controller.enqueue(new TextEncoder().encode(chunk)); await new Promise((resolve) => { setTimeout(resolve, everyMs); }); }
+            if (chunks.length > 1) controller.close();
+          }
+        })));
+        const began = performance.now();
+        out.why.slow = await whyNot("slow", (options) => trickle(["export default {"], 10, options));
+        out.why.slow.after = Math.round(performance.now() - began);
+        out.trickled = await whyNot("trickled", (options) => trickle(["export default ", '{\n"ephemeral":', '[["n","क्षणभंगुर"]]', "\n};\n"], 4000, options));
         const { hindiFor: hindiBroken } = await import("/src/dictionary/hindi.js?fresh=2");
-        let told = false;
-        out.hindiBroken = { lines: (await hindiBroken("ephemeral", () => { told = true; })).length, told };
-        // A sign-in page with a 200, in place of a file: not kept as the dictionary.
+        await caches.delete(HINDI_CACHE_NAME);
+        window.fetch = page(403);
+        let told = "";
+        out.hindiBroken = { lines: (await hindiBroken("ephemeral", (why) => { told = why; })).length, told };
+        // The same of the English: a sign-in page with a 200 is not kept as the dictionary.
         await caches.delete(DICTIONARY_CACHE_NAME);
-        window.fetch = async () => new Response("<html>Sign in to Hotel WiFi</html>");
+        window.fetch = page(200);
         const hotel = await import("/src/dictionary/lookup.js?fresh=2");
-        await hotel.lookUp("ephemeral");
+        out.hotel = (await hotel.lookUpHere("ephemeral")).problem;
         out.hotelKept = (await (await caches.open(DICTIONARY_CACHE_NAME)).keys()).length;
+        out.asked = asked.filter((a) => a.url.includes("/dictionary/") && !a.url.includes("dictionaryapi")).map((a) => a.url);
         out.files = files;
         return out;
       });
@@ -293,12 +348,19 @@ if (!QUICK) {
       check(seen.keptCount > 5, "what was used is kept on the device", seen.keptCount);
       check(seen.offlineKept.word === "ephemeral", "a word looked up before works offline after a restart", seen.offlineKept);
       check(seen.offlineNever.problem === "offline", "one never fetched says it is offline", seen.offlineNever);
-      check(seen.download.missingBefore > 900 && seen.download.failed === 0 && seen.download.missingAfter === 0 && seen.download.bytesAfter === 0, "Download fetches every file that is missing", seen.download);
+      check(seen.download.missingBefore > 60 && seen.download.failed === 0 && seen.download.missingAfter === 0 && seen.download.bytesAfter === 0, "Download fetches every file that is missing", seen.download);
+      check(seen.download.cutOff[1] === "offline" && seen.download.cutOff[0] === seen.download.half && seen.download.half < seen.download.missingBefore && seen.download.askedAgain === seen.download.half, "...and, cut off half-way, goes on from there", seen.download);
+      check(seen.download.packed[0] === 0x1f && seen.download.packed[1] === 0x8b && seen.download.packed[2] < 120000, "...and keeps them packed", seen.download.packed);
       check(seen.download.now.word === "quixotic", "...and then any word works offline", seen.download.now);
       check(seen.hindi.ephemeral?.includes("क्षणभंगुर") && seen.hindi.none === 0 && seen.hindi.with === "with", "the Hindi is found with it, and for a word with no English entry", seen.hindi);
       check(seen.hindiOffline > 0, "...and after the download it is there offline too", seen.hindiOffline);
-      check(seen.hindiBroken.lines === 0 && seen.hindiBroken.told, "Hindi that could not be fetched is said, not called a no", seen.hindiBroken);
-      check(seen.hotelKept === 0, "a Wi-Fi sign-in page is never kept as the dictionary", seen.hotelKept);
+      check(seen.hindiBroken.lines === 0 && seen.hindiBroken.told === "blocked", "Hindi that could not be fetched is said, not called a no", seen.hindiBroken);
+      const whys = Object.entries(seen.why);
+      check(whys.every(([name, got]) => got.why === (name === "cut" ? "replaced" : name) && got.said && !got.kept), "...and why: no way through, refused, gone, busy, another page in its place, or stopped coming", seen.why);
+      check(whys.every(([name, got]) => got.times === (["failed", "busy"].includes(name) ? 2 : 1)) && seen.passing.rows && seen.passing.kept === 1, "what may pass is asked for twice, and what will not once", [seen.why, seen.passing.times]);
+      check(seen.why.slow.after < 20000 && seen.trickled.rows?.[0]?.[1] === "क्षणभंगुर", "one that stops coming is given up on, and one that is only slow is not", [seen.why.slow, seen.trickled]);
+      check(seen.hotelKept === 0 && seen.hotel === "replaced", "a Wi-Fi sign-in page is never kept as the dictionary", [seen.hotel, seen.hotelKept]);
+      check(seen.asked.length > 60 && seen.asked.every((url) => /\/(part-\d+|index)\.js$/.test(url)), "only .js files are ever asked for, which is what the app itself is made of", seen.asked.find((url) => !/\.js$/.test(url)));
       check(!errors.length, "no page errors", errors.slice(0, 3));
     } catch (error) {
       check(false, "the browser half ran to the end", String(error.message).slice(0, 400));

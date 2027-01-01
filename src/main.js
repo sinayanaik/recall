@@ -148,7 +148,7 @@ import { openPractise } from "./quick-notes/practise.js?v=__BUILD__";
 import { boardExport, handleWordPress, wordsOnBoard } from "./quick-notes/words-tab.js?v=__BUILD__";
 import { openWordsExport } from "./quick-notes/words-export-dialog.js?v=__BUILD__";
 import { sentenceAroundRange, sentenceAroundSelection } from "./dictionary/context.js?v=__BUILD__";
-import { downloadWholeDictionary, refreshDictionaryRow } from "./dictionary/download.js?v=__BUILD__";
+import { downloadWholeDictionary, refreshDictionaryRow, startDictionaryDownload } from "./dictionary/download.js?v=__BUILD__";
 import { closeDictionary, openDictionary } from "./dictionary/popup.js?v=__BUILD__";
 import { initSavedMarks } from "./dictionary/saved-marks.js?v=__BUILD__";
 import { onDictionaryShowsChange } from "./dictionary/settings.js?v=__BUILD__";
@@ -2374,6 +2374,7 @@ if (el.webSearchPrefix) {
 }
 
 el.dictionaryBtn?.addEventListener("click", downloadWholeDictionary);
+startDictionaryDownload();
 
 // Reflect the saved cadence in the dropdown and start the timer on boot. The
 // timer's ticks self-gate on sign-in/online, so it's safe to arm before login.

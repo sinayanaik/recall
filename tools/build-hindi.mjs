@@ -1,11 +1,11 @@
-// Builds dictionary/hi1/, the Hindi beside the English dictionary.
+// Builds dictionary/hi-2/, the Hindi beside the English dictionary.
 //
 //   node tools/build-hindi.mjs --langle=DIR --freedict=DIR [--out=DIR]
 //   node tools/build-hindi.mjs ... --dry            (sizes only)
 //   node tools/build-hindi.mjs ... --show=word,word (what those words get)
 //
 // Run by hand, once per edition of the sources, after tools/build-dictionary.mjs:
-// it reads dictionary/wn31/ to know which meanings there are. Its output is
+// it reads the English dictionary to know which meanings there are. Its output is
 // committed, and nothing here ships to the browser. The sources are plain
 // downloads, used as data:
 //
@@ -17,8 +17,8 @@
 //
 // ── What comes out ─────────────────────────────────────────────────────────
 //
-// The same shape as the English: one gzipped JSON file per first two letters,
-// filed by the same rule, with its own index.json and its own edition. In each:
+// The same files as the English (tools/dictionary-files.mjs), divided by the same
+// rule, with an edition of their own. In each:
 //
 //   { "cell": [[pos, formal, everyday, hint, sense, note], ...], ... }
 //
@@ -34,21 +34,22 @@
 // Missing trailing fields are left off. Change a word here and raise EDITION, in
 // src/dictionary/hindi.js and sw.js too; tools/dictionary-check.mjs compares them.
 
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
-import { LOOKUP_MAX_WORDS, baseFormsOf, dictionaryShardOf } from "../src/dictionary/lookup-text.js";
+import { LOOKUP_MAX_WORDS, baseFormsOf } from "../src/dictionary/lookup-text.js";
+import { readWholeDictionary, writeDictionary } from "./dictionary-files.mjs";
 import { isLoanOf, registerOf } from "./hindi-register.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback = "") => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3) || fallback;
 const LANGLE = arg("langle");
 const FREEDICT = arg("freedict");
-const OUT = path.resolve(arg("out", path.join(ROOT, "dictionary/hi1")));
+const EDITION = "hi-2";
+const OUT = path.resolve(arg("out", path.join(ROOT, `dictionary/${EDITION}`)));
 const SHOW = arg("show").split(",").filter(Boolean);
 const DRY = process.argv.includes("--dry") || SHOW.length > 0;
-const EDITION = "hi-1";
 if (!LANGLE || !FREEDICT) {
   console.error("build-hindi: give --langle=DIR --freedict=DIR (see the top of this file).");
   process.exit(2);
@@ -61,15 +62,11 @@ const MAX_HINT_CHARS = 64;
 
 // ── The English it goes beside ─────────────────────────────────────────────
 const english = new Map(); // word → [{ pos, gloss, example, synonyms }]
-const ENGLISH_DIR = path.join(ROOT, "dictionary/wn31");
-for (const file of readdirSync(ENGLISH_DIR)) {
-  if (!file.endsWith(".json.gz")) continue;
-  for (const [word, row] of Object.entries(JSON.parse(gunzipSync(readFileSync(path.join(ENGLISH_DIR, file)))))) {
-    if (!Array.isArray(row)) continue;
-    english.set(word, row.slice(1).filter(Array.isArray).map(([pos, gloss, example = "", synonyms = ""]) => ({
-      pos, gloss, example, synonyms: synonyms ? synonyms.split(", ") : []
-    })));
-  }
+for (const [word, row] of readWholeDictionary(path.join(ROOT, "dictionary/en-2"))) {
+  if (!Array.isArray(row)) continue;
+  english.set(word, row.slice(1).filter(Array.isArray).map(([pos, gloss, example = "", synonyms = ""]) => ({
+    pos, gloss, example, synonyms: synonyms ? synonyms.split(", ") : []
+  })));
 }
 
 // ── Cleaning a Hindi term ──────────────────────────────────────────────────
@@ -283,28 +280,10 @@ function row(groups) {
 
 for (const word of SHOW) console.log(word, JSON.stringify(hindi.has(word) ? row(hindi.get(word)) : null));
 
-const shards = new Map();
-for (const word of [...hindi.keys()].sort()) {
-  const key = dictionaryShardOf(word);
-  if (!shards.has(key)) shards.set(key, {});
-  shards.get(key)[word] = row(hindi.get(word));
-}
-const files = {};
-let bytes = 0;
-if (!DRY) {
-  mkdirSync(OUT, { recursive: true });
-  for (const name of readdirSync(OUT)) if (/\.json(\.gz)?$/.test(name)) rmSync(path.join(OUT, name));
-}
-for (const key of [...shards.keys()].sort()) {
-  const data = gzipSync(JSON.stringify(shards.get(key)), { level: 9 });
-  files[key] = data.length;
-  bytes += data.length;
-  if (!DRY) writeFileSync(path.join(OUT, `${key}.json.gz`), data);
-}
-if (!DRY) writeFileSync(path.join(OUT, "index.json"), `${JSON.stringify({ edition: EDITION, words: hindi.size, bytes, files })}\n`);
+const made = writeDictionary(OUT, { edition: EDITION, words: hindi.size, rows: new Map([...hindi].map(([word, groups]) => [word, row(groups)])), dry: DRY });
 
 const all = [...hindi.values()];
 const single = [...english.keys()].filter((w) => !w.includes(" "));
 console.log(`${hindi.size} words: ${direct.size} their own (${all.filter((g) => g[0].note === "ai").length} by an AI), ${bySynonym} by a synonym, ${byRoot} by the word they come from`);
 console.log(`${all.filter((g) => g.some((x) => x.formal.length)).length} with a formal word; ${single.filter((w) => hindi.has(w)).length} of the ${single.length} single words in the English dictionary`);
-console.log(`${shards.size} files, ${(bytes / 1048576).toFixed(1)} MB`);
+console.log(`${made.files} files, ${(made.bytes / 1048576).toFixed(1)} MB, ${(made.packed / 1048576).toFixed(1)} MB packed`);

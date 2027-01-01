@@ -403,6 +403,16 @@ export async function runCases(cases, { only = "", bad, good }) {
       const page = await browser.newPage();
       if (kase.viewport) await page.setViewport(kase.viewport);
       page.on("pageerror", (e) => errors.push(e.message));
+      // `network` is a network's own rule: the status it answers a URL with, or 0 to let
+      // it through.
+      if (kase.network) {
+        await page.setRequestInterception(true);
+        page.on("request", (request) => {
+          const status = kase.network(request.url());
+          if (status) request.respond({ status, contentType: "text/html", body: "<html>Blocked by your administrator</html>" });
+          else request.continue();
+        });
+      }
       for (const src of VENDORED) await page.evaluateOnNewDocument(src);
       if (kase.pdf) await page.evaluateOnNewDocument(pdfjsInPage());
       await page.goto(`${server.base}/index.html`, { waitUntil: "domcontentloaded" });

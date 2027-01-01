@@ -9,7 +9,8 @@
 // dark however the card is closed; the Hindi that goes with the meaning pressed; one
 // word met in two files, which is one word and in both of their lists; the drawer and
 // the lines under saved words, which are only ever the open file's; and a list exported
-// four ways and read back.
+// four ways and read back. And the dictionary itself: on a network that refuses
+// compressed files, on one that refuses it altogether, and fetched without being asked.
 
 import { MS, iso, quickNotesCloud, runCases } from "./quick-notes-harness.mjs";
 
@@ -124,6 +125,76 @@ const CASES = [
       [o.editor?.boxed && o.editor.under && o.editor.gone, "in the editor a box is over the word, and goes with the card", o.editor],
       [JSON.stringify(o.paper?.lit) === '["ephemeral"]' && o.paper.after === 0, "in a PDF the word is lit, and dark after", o.paper],
       [/Add to this file/.test(o.paper?.add || "") && !o.paper.before.length && JSON.stringify(o.paper.marked) === '["ephemeral"]', "saved from another file it has no line here until it is added here", o.paper]
+    ]
+  },
+  {
+    name: "blocked: a network that refuses compressed files, and one that refuses the dictionary",
+    seed: twoFiles,
+    network: (url) => (/\.(gz|zip|br|bin|json)(\?|$)/.test(url) ? 403 : 0),
+    run: inPage(`
+      await t.openSource();
+      const real = window.fetch.bind(window);
+      const refused = new Set();
+      const asked = [];
+      let refuse = "";
+      window.fetch = (url, options) => {
+        if (!String(url).includes("/dictionary/")) return real(url, options);
+        asked.push(String(url));
+        if (refuse && String(url).includes(refuse)) { refused.add(String(url)); return Promise.resolve(new Response("<html>Blocked by your administrator</html>", { status: 403 })); }
+        return real(url, options);
+      };
+      const card = () => ({ hindi: text("#dictPop .dict-hindi"), english: text("#dictPop .dict-meaning"), said: text("#dictPop .dict-none"), missing: text("#dictPop .dict-missing"), again: Boolean($("#dictPop [data-dict-again]")) });
+      await t.lookUpInNotes("ephemeral");
+      await t.until(() => $("#dictPop .dict-hindi"));
+      const through = card();
+      t.press("[data-dict-close]");
+
+      refuse = "/dictionary/hi-";
+      await t.lookUpInNotes("speed");
+      await t.until(() => $("#dictPop .dict-none"));
+      const noHindi = card();
+      refuse = "";
+      t.press("#dictPop [data-dict-again]");
+      await t.until(() => $("#dictPop .dict-hindi"), 5000);
+      const again = card();
+      const word = text("#dictPop .dict-word");
+      const stillLit = lit();
+      t.press("[data-dict-close]");
+      return { through, noHindi, again, word, stillLit, refused: refused.size, asked: asked.map((url) => url.split("/dictionary/")[1]) };`),
+    expect: (o) => [
+      [/[\u0900-\u097f]/.test(o.through?.hindi) && o.through.english && !o.through.said, "where compressed files are refused the card has its Hindi and its English", o.through],
+      [o.asked?.length && o.asked.every((url) => /\.js$/.test(url)), "...because nothing but .js files are asked for", o.asked],
+      [/The Hindi isn't here yet\..*refused to fetch/.test(o.noHindi?.said) && o.noHindi.again && o.noHindi.english && o.refused, "Hindi that is refused is said to be, beside the English, with a way to ask again", [o.noHindi, o.refused]],
+      [/[\u0900-\u097f]/.test(o.again?.hindi) && !o.again.again && o.word === "speed" && JSON.stringify(o.stillLit) === '["speed"]', "...and Try again brings it, for the same word, still lit", [o.again, o.word, o.stillLit]]
+    ]
+  },
+  {
+    name: "itself: the dictionary downloads by itself, unless the device is saving data",
+    seed: twoFiles,
+    run: inPage(`
+      const download = await import("/src/dictionary/download.js" + V);
+      const row = async () => { await download.refreshDictionaryRow(); return { text: text("#dictionaryBtn"), disabled: $("#dictionaryBtn").disabled }; };
+      const before = await download.dictionaryOnThisDevice();
+      // A second copy of the module has its own clock, and a device that saves data.
+      const wait = window.setTimeout;
+      Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: true, effectiveType: "4g" } });
+      window.setTimeout = (fn, ms, ...rest) => wait(fn, Math.min(ms || 0, 50), ...rest);
+      const saver = await import("/src/dictionary/download.js?saver=1");
+      saver.startDictionaryDownload();
+      await new Promise((resolve) => wait(resolve, 1500));
+      const saving = await download.dictionaryOnThisDevice();
+      Object.defineProperty(navigator, "connection", { configurable: true, value: { saveData: false, effectiveType: "4g" } });
+      const keen = await import("/src/dictionary/download.js?keen=1");
+      keen.startDictionaryDownload();
+      await new Promise((resolve) => wait(resolve, 300));
+      window.setTimeout = wait;
+      let after = null;
+      for (let i = 0; i < 150; i++) { after = await download.dictionaryOnThisDevice(); if (!after.missing) break; await t.wait(200); }
+      return { before, saving, after, row: await row(), toast: text(".toast") };`),
+    expect: (o) => [
+      [o.before?.missing > 60 && o.saving?.missing === o.before.missing, "nothing is fetched on a device set to save data", [o.before, o.saving]],
+      [o.after?.missing === 0, "otherwise all of it is fetched without being asked for", o.after],
+      [/is on this device/.test(o.row?.text) && o.row.disabled && !/dictionary/i.test(o.toast || ""), "...saying nothing but what the row in the menu says", [o.row, o.toast]]
     ]
   },
   {
