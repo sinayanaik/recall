@@ -204,6 +204,12 @@
 //                   is not passing the other)
 //   reconcile       does the whole two-way sync behave identically end to end,
 //                   driven against a stand-in backend?
+//   quick-notes     do the pinned notes survive a sign-out, a stale "deleted"
+//                   record and a second device, in the same order, with the
+//                   same dates and source links? And the words beside them?
+//   dictionary      is every file of the dictionary whole and filed where the
+//                   app looks, does a selection find its word, and is another
+//                   site asked only for a word that is not here?
 //   s3-sign         is the AWS SigV4 signature RIGHT? Pinned to AWS's own
 //                   published presigned-URL vector, and cross-checked against a
 //                   second implementation written from the spec with
@@ -637,6 +643,12 @@ const checks = [
     ["behaviour     ", ["node", ["tools/behaviour-parity.mjs"], ROOT]],
     ["sync          ", ["node", ["tools/sync-parity.mjs"], ROOT]],
     ["reconcile     ", ["node", ["tools/reconcile-parity.mjs"], ROOT]],
+    // Quick notes from the pin to the next sign-in and back, against a cloud in
+    // memory: a stale "deleted" record, signing out a second after pinning, a
+    // second device, a failed read. Everything that lost notes sat between
+    // modules, where no check above could see it.
+    ["quick-notes   ", ["node", ["tools/quick-notes-check.mjs"], ROOT]],
+    ["dictionary    ", ["node", ["tools/dictionary-check.mjs"], ROOT]],
     ["ui-smoke      ", ["node", ["tools/ui-smoke.mjs"], ROOT]],
     // ☰ → Extensions downloads the zip, and Chrome loads it unzipped; then
     // Recall Web Clipper itself — Clean this page and Save as PDF — loaded unpacked.

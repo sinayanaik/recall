@@ -1665,13 +1665,9 @@ export function setDocumentShapeStyler(fn) {
 
 export const DOCUMENT_MARK_HANDLERS = {
   surface: "document",
-  // No "pin". A Quick Note keeps a trimNoteAnchor'd anchor
-  // (src/quick-notes/anchors.js), and that shape has no room for `pdf` or
-  // `quads` — the two fields that are the whole of where a highlight on a paper
-  // IS. Pinning one would store the words and lose the page, so the card's "Go
-  // to notes" would fall back to searching a note that does not contain them.
-  // A row that half-works is worse than a row that is not offered, so the
-  // Document surface does not offer it. Everything else crosses intact: the
+  // No "pin" in a highlight's menu. It was left out while a Quick Note's anchor
+  // (trimNoteAnchor in src/quick-notes/anchors.js) had no room for the page; it
+  // has now, and a selection on a PDF can be pinned from the bar. Everything else crosses intact: the
   // text is text, the anchor carries the page for a card, and the locator is
   // the record's own id.
   //

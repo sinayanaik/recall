@@ -14,6 +14,9 @@
  *
  *     [■ highlight] [▾ colour] [✎ highlight + note] [+ card] [copy] [⋯]
  *
+ * A word or a short phrase has the dictionary in the third place, and ✎ is the
+ * first thing behind ⋯ (.has-lookup, set by offerLookup in the same file).
+ *
  * ⋯ opens two more rows, which hold everything else — cloze, pin, to the
  * Canvas, make a PDF, move into its own note, bulletify, quote, Aa, share,
  * search, delete, done. Every button is the SAME element it always was, still
@@ -156,6 +159,9 @@
 .selection-float.is-touch-bar #highlightSelectionBtn { order: 1; }
 .selection-float.is-touch-bar #highlightSelectionMenuBtn { order: 2; }
 .selection-float.is-touch-bar #highlightAnnotateSelectionBtn { order: 3; }
+.selection-float.is-touch-bar.has-lookup #highlightAnnotateSelectionBtn { order: 20; }
+.selection-float.is-touch-bar.has-lookup:not(.is-expanded) #highlightAnnotateSelectionBtn { display: none; }
+.selection-float.is-touch-bar #lookupSelectionBtn { order: 3; }
 .selection-float.is-touch-bar #makeCardFromSelectionBtn { order: 4; }
 .selection-float.is-touch-bar #copySelectionBtn { order: 5; }
 .selection-float.is-touch-bar #selectionMoreBtn { order: 6; }

@@ -7,7 +7,7 @@
 import { runBrokenImageScan } from "./backup/broken-images.js?v=__BUILD__";
 import { runRestoreFlow } from "./backup/restore.js?v=__BUILD__";
 import { backUpDecks, backUpLibraryWithOptions } from "./backup/share-dialog.js?v=__BUILD__";
-import { appInitialized, bootApp, ensureLocalLibraryOwner, initAppForUser, recoverSessionIfPossible, resetLocalLibrary, setAppInitialized, setupAuthListener } from "./boot.js?v=__BUILD__";
+import { appInitialized, bootApp, ensureLocalLibraryOwner, initAppForUser, recoverSessionIfPossible, setAppInitialized, setupAuthListener } from "./boot.js?v=__BUILD__";
 import { clearAllCardDropTargets, closeAllCardsPanel, deleteAllCard, goToCard, handleAllCardDragOver, handleAllCardDragStart, handleAllCardDrop, insertCardAfter, pushCardUndoSnapshot, redoCardAction, setAllCardStatus, snapshotCardsState, undoCardAction } from "./cards/all-cards-edit.js?v=__BUILD__";
 import { adjustCornellRowHeight, allCardsAnswersVisible, allCardsCompact, bumpAllCardsRenderId, flipAllCard, handleAllCardDragEnd, openAllCardsPanel, renderAllCards, setAllCardsAnswersVisible, setAllCardsCompact, setAllCardsFilter, toggleAllCardEditor } from "./cards/all-cards.js?v=__BUILD__";
 import { showCard } from "./cards/card-view.js?v=__BUILD__";
@@ -15,7 +15,7 @@ import { flipCard, moveCard, navigateCard, replayDeck, resetQuiz, shuffleCards }
 import { createNewDeck, newDeckInFolder } from "./cards/new-deck.js?v=__BUILD__";
 import { questionFitDeferredBySelection, scheduleLiveQuestionFit } from "./cards/question-fit.js?v=__BUILD__";
 import { handleDiagramPointerDown, handleDiagramPointerEnd, handleDiagramPointerMove, handleDiagramWheel, handlePointerCancel, handlePointerDown, handlePointerMove, handlePointerUp, handleStylePanelTouchMove, handleStylePanelTouchStart, handleStylePanelWheel, handleTouchCancel, handleTouchEnd, handleTouchMove, handleTouchStart, hasCardTextSelection, isCardActionTarget } from "./cards/swipe.js?v=__BUILD__";
-import { describeAuthError, getCachedSession, handleLogin, handleLogout, handleSignup } from "./cloud/auth.js?v=__BUILD__";
+import { describeAuthError, getCachedSession, handleLogin, handleSignup } from "./cloud/auth.js?v=__BUILD__";
 import { closeStylePanel, handleStyleEnvironmentChange, loadStyleFromWeb, openStylePanel, syncStyleToWeb } from "./cloud/style-sync.js?v=__BUILD__";
 import { onS3ImageIndexChange, refreshS3ImageIndex } from "./cloud/s3-images.js?v=__BUILD__";
 import { resolveStorageImages, resolveUnresolvedStorageImages } from "./cloud/storage-urls.js?v=__BUILD__";
@@ -87,7 +87,7 @@ import { initNotesResizeHold, noteSettledNotesPosition, scheduleSettledNotesCapt
 import { findRawOffsetForRenderedPoint } from "./notes/raw-offset.js?v=__BUILD__";
 import { flushReadingPositionSave } from "./notes/reading-position.js?v=__BUILD__";
 import { rawOffsetForCurrentNotesScroll, scheduleReadingAnchorCapture, setReadingAnchorCapturedHook } from "./notes/scroll-anchor.js?v=__BUILD__";
-import { beginSelectionGesture, currentNotesSelectionMarkdown, currentSelectionPlainText, endSelectionGesture, ensurePillSelectionCapture, hideNotesSelectionButton, noteSelectionChanged, pillSelectionCapture, placeTouchBarMenu, scheduleNotesSelectionCheck, selectionGestureIsLive, setDocumentPillCaptureHook, setPillSwatchPaintHook, setSelectionBarExpanded, suspendSelectionBarForScroll } from "./notes/selection.js?v=__BUILD__";
+import { activeEditingTarget, beginSelectionGesture, currentNotesSelectionMarkdown, currentSelectionPlainText, endSelectionGesture, ensurePillSelectionCapture, hideNotesSelectionButton, noteSelectionChanged, pillSelectionCapture, placeTouchBarMenu, scheduleNotesSelectionCheck, selectionGestureIsLive, setDocumentPillCaptureHook, setPillSwatchPaintHook, setSelectionBarExpanded, suspendSelectionBarForScroll, textareaSelectionRect } from "./notes/selection.js?v=__BUILD__";
 import { clearTouchSelection, initTouchSelection } from "./notes/touch-selection.js?v=__BUILD__";
 import { recordNotesTyping, redoNotes, undoNotes } from "./notes/notes-history.js?v=__BUILD__";
 import { closeMarkMenu, initMarkMenu, setMarkMenuActions } from "./notes/mark-menu.js?v=__BUILD__";
@@ -108,7 +108,7 @@ import { initExtensionStore } from "./extensions/extension-store.js?v=__BUILD__"
 import { FOREGROUND_SYNC_IDLE_MS, lastHiddenAt, onlineReconcileTimer, setLastHiddenAt, setOnlineReconcileTimer, updateOnlineIndicator } from "./pwa/online.js?v=__BUILD__";
 import { installIncomingFiles, whenAppShellShown } from "./pwa/incoming-files.js?v=__BUILD__";
 import { applyUpdate, installManifestLink, registerServiceWorker } from "./pwa/service-worker-client.js?v=__BUILD__";
-import { addQuickNoteCategory, assignQuickNoteCategory, closeQnCatMenu, closeQnCatModal, closeQuickNotesBoard, copyQuickNote, deleteQuickNoteCategory, jumpToQuickNoteSource, layoutQuickNotesGrid, openQnCatMenu, openQnCatModal, openQnRecolorMenu, openQuickNotesBoard, qnBoard, qnNewColor, renameQuickNoteCategory, renderQnColorPicker, renderQuickNotesBoard, saveQuickNote, setQnNewColor } from "./quick-notes/board.js?v=__BUILD__";
+import { addQuickNoteCategory, assignQuickNoteCategory, closeQnCatMenu, closeQnCatModal, closeQuickNotesBoard, copyQuickNote, deleteQuickNote, deleteQuickNoteCategory, jumpToQuickNoteSource, layoutQuickNotesGrid, openQnCatMenu, openQnCatModal, openQnRecolorMenu, openQuickNotesBoard, qnBoard, qnNewColor, renameQuickNoteCategory, renderQnColorPicker, renderQuickNotesBoard, saveQuickNote, setQnNewColor, setQuickNotesTab } from "./quick-notes/board.js?v=__BUILD__";
 import { closeDiagramModal, zoomDiagramBy } from "./render/diagram-zoom.js?v=__BUILD__";
 import { scheduleMarkdownTableFit } from "./render/tables.js?v=__BUILD__";
 import { deckSnapshotCache, deckStoreChannel, deckStoreRequest, indexedDbUnavailable, pendingDeckWrites, scheduleDeckAutosave, setDeckStoreChannel, setDeckWriteListener, touchDeckSnapshotCache } from "./storage/deck-store.js?v=__BUILD__";
@@ -136,6 +136,7 @@ import { closeHelpModal, helpBtn, helpModal, helpModalCloseBtn, helpModalCloseFo
 import { initHome } from "./ui/home.js?v=__BUILD__";
 import { openFileAtPart } from "./ui/home-stats.js?v=__BUILD__";
 import { initShutdown } from "./ui/shutdown.js?v=__BUILD__";
+import { signOutSafely } from "./ui/sign-out.js?v=__BUILD__";
 import { goNavBack, recordNavHistory, refreshNavBack } from "./ui/nav-history.js?v=__BUILD__";
 import { anyModalOpen, lockPageScroll, unlockPageScroll } from "./ui/overlays.js?v=__BUILD__";
 import { chooseDeckCategory } from "./ui/pickers.js?v=__BUILD__";
@@ -143,6 +144,11 @@ import { detectStyleProfile, resetStyleProfile, setCanvasTypeChangedHook, trackK
 import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, setSectionStyleSiblings, toggleSectionStyle } from "./ui/style-popover.js?v=__BUILD__";
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
+import { openPractise } from "./quick-notes/practise.js?v=__BUILD__";
+import { toggleWordMastered } from "./quick-notes/words-tab.js?v=__BUILD__";
+import { sentenceAroundRange, sentenceAroundSelection } from "./dictionary/context.js?v=__BUILD__";
+import { downloadWholeDictionary, refreshDictionaryRow } from "./dictionary/download.js?v=__BUILD__";
+import { openDictionary } from "./dictionary/popup.js?v=__BUILD__";
 import { WEB_SEARCH_PREFIX_KEY, getWebSearchPrefix, openWebSearchFor, setWebSearchPrefix } from "./ui/web-search.js?v=__BUILD__";
 import { mapOwnsEditPill, paintMapEditPill, showNotesMap, toggleMapReadMode } from "./notes/map-view.js?v=__BUILD__";
 import { FOCUS_MODE_KEY, closeSplitPartsMenu, closeViewExportMenu, currentViewStyleScope, initSplitPartsFocus, paintViewExportMenu, paintViewStyleButton, runSplitPartsAction, setBlockEditFlushHook, setEditPillHook, setHandwritingViewHook, setMapViewHook, setSplitViewHook, repaintDocumentPart, setViewMode, setViewSwitchHook, switchToPreviousView, toggleSplitPartsMenu } from "./ui/view-mode.js?v=__BUILD__";
@@ -1184,6 +1190,27 @@ el.shareSelectionBtn?.addEventListener("pointerdown", (event) => {
   }
   shareText(text);
   dismissSelectionAfterUse();
+});
+
+// The dictionary. Everything the card needs is taken before the selection goes:
+// where the word is, the sentence round it, and the way back to it, which Save
+// word keeps with the word.
+el.lookupSelectionBtn?.addEventListener("pointerdown", (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  const text = currentSelectionPlainText();
+  if (!text) return;
+  const editing = activeEditingTarget();
+  const live = window.getSelection();
+  const range = !editing && live?.rangeCount ? live.getRangeAt(0) : null;
+  const found = {
+    text,
+    rect: editing ? textareaSelectionRect(editing.edit) : range?.getBoundingClientRect() || null,
+    sentence: editing ? sentenceAroundSelection(editing.edit) : sentenceAroundRange(range),
+    anchor: captureSourceAnchor()
+  };
+  dismissSelectionAfterUse();
+  openDictionary(found);
 });
 
 el.searchSelectionBtn?.addEventListener("pointerdown", (event) => {
@@ -2277,55 +2304,9 @@ document.getElementById("loginChangeProjectBtn")?.addEventListener("click", () =
   showSetupScreen();
 });
 
-// Signing out takes the decks off the device with it.
-//
-// The library is a mirror of ONE account's cloud data, and leaving it behind
-// on sign-out left that account's entire contents readable by whoever used the
-// browser next — the decks stayed in My Decks and opened normally, because
-// every read is local. (The account switch already wiped it; the sign-out that
-// wasn't followed by another sign-in did not.)
-//
-// Confirmed, never silent, and the count is in the question: a deck that never
-// reached the cloud has no other copy, and "your decks are safe on this
-// device" is a promise this app makes everywhere else. Which is also why the
-// never-synced ones are called out separately — those are the only decks this
-// can actually cost, and the user is the only one who can weigh that.
-document.getElementById("logoutBtn")?.addEventListener("click", () => {
-  const index = readLocalDeckIndex();
-  const total = index.length;
-  const localOnly = index.filter((meta) => !meta.deckId || !meta.lastSyncedAt).length;
-
-  const signOutAndWipe = async () => {
-    // Sign out FIRST. It flips isSignedIn, which is what every sync entry point
-    // gates on — wiping while a reconcile could still start would have it read
-    // an empty library against a full cloud and spend the next few minutes
-    // downloading everything back.
-    await handleLogout();
-    try {
-      await resetLocalLibrary();
-      showToast(total ? `Signed out — ${total} file${total === 1 ? "" : "s"} removed from this device` : "Signed out", "success");
-    } catch (error) {
-      console.warn("Could not clear the local deck library on sign-out", error);
-      showToast("Signed out, but the files on this device could not be removed", "error");
-    }
-  };
-
-  if (!total) return void signOutAndWipe();
-
-  showConfirmModal(
-    // One paragraph, no newlines: .confirm-modal-message renders with textContent
-    // and the default white-space, so a "\n\n" here would collapse to a space.
-    `Sign out and remove all ${total} file${total === 1 ? "" : "s"} from this device? `
-    + "Everything already synced stays in your Supabase project and comes back when you sign in again."
-    + (localOnly
-      ? ` But ${localOnly} file${localOnly === 1 ? " has" : "s have"} never synced — `
-        + `${localOnly === 1 ? "it exists" : "they exist"} only on this device and will be gone for good. `
-        + "Cancel and use My Files → ⋯ → Backup first if you need them."
-      : ""),
-    () => { signOutAndWipe(); },
-    { confirmLabel: "Sign out & delete", danger: true }
-  );
-});
+// Signing out syncs, says what it would cost, and takes the files off the device
+// with it — see src/ui/sign-out.js.
+document.getElementById("logoutBtn")?.addEventListener("click", (event) => { signOutSafely(event.currentTarget); });
 
 document.getElementById("cancelSyncBtn")?.addEventListener("click", () => {
   el.syncModal.hidden = true;
@@ -2378,6 +2359,8 @@ if (el.webSearchPrefix) {
     if (document.activeElement !== el.webSearchPrefix) el.webSearchPrefix.value = getWebSearchPrefix();
   });
 }
+
+el.dictionaryBtn?.addEventListener("click", downloadWholeDictionary);
 
 // Reflect the saved cadence in the dropdown and start the timer on boot. The
 // timer's ticks self-gate on sign-in/online, so it's safe to arm before login.
@@ -2818,7 +2801,25 @@ el.handwritingImageInput?.addEventListener("change", () => {
 el.appBackBtn?.addEventListener("click", goNavBack);
 el.qnCloseBtn?.addEventListener("click", closeQuickNotesBoard);
 el.qnManageBtn?.addEventListener("click", openQnCatModal);
+el.qnTabs?.addEventListener("click", (event) => {
+  const tab = event.target.closest("[data-qn-tab]");
+  if (tab) setQuickNotesTab(tab.dataset.qnTab);
+});
+// The arrows move between tabs, as they do in every tab list.
+el.qnTabs?.addEventListener("keydown", (event) => {
+  if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+  event.preventDefault();
+  setQuickNotesTab(qnBoard.tab === "words" ? "notes" : "words");
+  el.qnTabs.querySelector(`[data-qn-tab="${qnBoard.tab}"]`)?.focus();
+});
 el.qnFilters?.addEventListener("click", (event) => {
+  if (event.target.closest("[data-qw-practise]")) { openPractise(); return; }
+  const words = event.target.closest("[data-qw-filter]");
+  if (words) {
+    qnBoard.wordFilter = words.dataset.qwFilter;
+    renderQuickNotesBoard();
+    return;
+  }
   const btn = event.target.closest("[data-qn-filter]");
   if (!btn) return;
   const key = btn.dataset.qnFilter;
@@ -2839,6 +2840,11 @@ el.qnSearch?.addEventListener("input", () => {
 // Escape inside the search box clears it first, and only closes the board once
 // the box is already empty.
 el.qnSearch?.addEventListener("keydown", (event) => {
+  // On Words, Enter looks up what was typed when it is not a word already kept.
+  if (event.key === "Enter" && !event.isComposing && qnBoard.tab === "words") {
+    el.qnBody.querySelector("[data-qw-lookup]")?.click();
+    return;
+  }
   if (event.key !== "Escape" || !el.qnSearch.value) return;
   event.stopPropagation();
   el.qnSearch.value = "";
@@ -2850,6 +2856,12 @@ el.qnBody?.addEventListener("click", (event) => {
   if (jump) { jumpToQuickNoteSource(jump.dataset.qnJump); return; }
   const copy = event.target.closest("[data-qn-copy]");
   if (copy) { copyQuickNote(copy.dataset.qnCopy, copy); return; }
+  const mastered = event.target.closest("[data-qw-state]");
+  if (mastered) { toggleWordMastered(mastered.dataset.qwState); return; }
+  const look = event.target.closest("[data-qw-lookup]");
+  if (look) { openDictionary({ text: look.dataset.qwLookup, rect: look.getBoundingClientRect() }); return; }
+  const del = event.target.closest("[data-qn-delete]");
+  if (del) { deleteQuickNote(del.dataset.qnDelete); return; }
   const catBtn = event.target.closest("[data-qn-cat-btn]");
   if (catBtn) { event.stopPropagation(); openQnCatMenu(catBtn.dataset.qnCatBtn, catBtn); }
 });
@@ -4466,6 +4478,7 @@ document.addEventListener("click", (e) => {
     // made the shell taller than the screen gets the same lock every other
     // overlay uses instead of a weaker one that only this button knew about.
     const openMenu = () => {
+      refreshDictionaryRow();
       toolbar.classList.add("mobile-open");
       backdrop.classList.add("is-open");
       backdrop.hidden = false;

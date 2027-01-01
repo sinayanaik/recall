@@ -211,7 +211,13 @@ export function stampCardSyncState(snapshot, previousSnapshot, stampIso, { synce
 // this deck still owes the cloud a push after the pull, and so is
 // `blockedResurrections` — a cloud row this device has tombstoned is skipped
 // here and has to be re-deleted in the cloud by the following push.
-export function mergeCloudCardsIntoSnapshot(oldSnapshot, cloudCards, deckFallbackIso) {
+//
+// `deletedOnPurpose` is given for the quick notes file only: { [id]: iso } of the
+// notes somebody deleted. With it, "local only, clean" is dropped only when its
+// id is in there, and is otherwise kept and sent back up — see
+// QUICK_NOTES_DELETED_KEY in src/quick-notes/palette.js for what reading absence
+// as a deletion cost that file.
+export function mergeCloudCardsIntoSnapshot(oldSnapshot, cloudCards, deckFallbackIso, { deletedOnPurpose = null } = {}) {
   const localCards = Array.isArray(oldSnapshot?.cards) ? oldSnapshot.cards : [];
   const localById = new Map(localCards.map((card) => [String(card.id), card]));
   const tombstones = readCardTombstones(oldSnapshot);
@@ -297,7 +303,7 @@ export function mergeCloudCardsIntoSnapshot(oldSnapshot, cloudCards, deckFallbac
     // Clean and cloud-less means it was synced once and deleted elsewhere —
     // dropping it is the whole point of a two-way mirror. Only unpushed work
     // survives a cloud that has never heard of it.
-    if (!cardIsDirty(card) && !cloudLooksBlank) continue;
+    if (!cardIsDirty(card) && !cloudLooksBlank && (!deletedOnPurpose || deletedOnPurpose[id])) continue;
     keptLocal += 1;
     merged.push({ ...card, id });
   }
@@ -345,7 +351,10 @@ export function mergeCloudCardsIntoSnapshot(oldSnapshot, cloudCards, deckFallbac
 // Adopted rows are appended rather than slotted in at their cloud position: the
 // push restamps positions from array order anyway, and appending keeps this
 // device's own ordering intact.
-export function reconcileCardsBeforePush(snapshot, cloudCards) {
+//
+// `deletedOnPurpose`: as in mergeCloudCardsIntoSnapshot — the quick notes file
+// drops only what was deleted, never what is merely absent.
+export function reconcileCardsBeforePush(snapshot, cloudCards, { deletedOnPurpose = null } = {}) {
   const localCards = Array.isArray(snapshot?.cards) ? snapshot.cards : [];
   const tombstones = readCardTombstones(snapshot);
   const cloudById = new Map((cloudCards || []).map((row) => [String(row.id), row]));
@@ -375,7 +384,8 @@ export function reconcileCardsBeforePush(snapshot, cloudCards) {
   for (const card of localCards) {
     const id = String(card.id || "");
     if (!id) continue;
-    if (hasCardSyncState && !cloudLooksBlank && !cloudById.has(id) && !cardIsDirty(card)) {
+    if (hasCardSyncState && !cloudLooksBlank && !cloudById.has(id) && !cardIsDirty(card)
+        && (!deletedOnPurpose || deletedOnPurpose[id])) {
       dropped += 1;
       continue;
     }

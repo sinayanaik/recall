@@ -30,7 +30,8 @@ import { flushReadingPositionSave } from "../notes/reading-position.js?v=__BUILD
 import { flushIndexBatch } from "../library/local-library.js?v=__BUILD__";
 import { flushWorkingDeck } from "./edit-mode.js?v=__BUILD__";
 import { el } from "../core/dom.js?v=__BUILD__";
-import { lastReconcileOutcome, reconcileAllDecks, reconcileInFlight, reconcilePromise } from "../sync/reconcile.js?v=__BUILD__";
+import { lastReconcileOutcome } from "../sync/reconcile.js?v=__BUILD__";
+import { syncToTheEnd } from "../sync/unsynced.js?v=__BUILD__";
 import { suspendAutoSync } from "../sync/auto-sync.js?v=__BUILD__";
 
 // How long window.close() gets to take the page away before the screen says to
@@ -79,8 +80,9 @@ function hideShutdownView() {
 
 // The same three writes the pagehide handler makes, in the same order: the
 // reading position first (it rides in the deck snapshot), then the deck, then
-// the deck index a sync may be holding open.
-function flushForShutdown() {
+// the deck index a sync may be holding open. Sign out (src/ui/sign-out.js) makes
+// them too, before it asks what has not reached the cloud.
+export function flushForShutdown() {
   try { flushReadingPositionSave(); } catch (error) { console.warn("Shut down: could not save the reading position", error); }
   try { flushWorkingDeck(); } catch (error) { console.warn("Shut down: could not save the open deck", error); }
   try { flushIndexBatch(); } catch (error) { console.warn("Shut down: could not flush the deck index", error); }
@@ -96,18 +98,7 @@ async function syncForShutdown() {
     if (text && /…/.test(text)) shutdownEl("shutdownText").textContent = text;
   }, 250);
   try {
-    // A few rounds at most: each waits out whichever run is in flight, and the
-    // run that follows is ours.
-    for (let round = 0; round < 3; round++) {
-      if (reconcileInFlight && reconcilePromise) {
-        try { await reconcilePromise; } catch (_) { /* reported by its own run */ }
-        continue;
-      }
-      // `wait`: another window's sync in progress is waited for, not skipped —
-      // "safe to close" is only said about a sync that actually ran.
-      await reconcileAllDecks({ explicit: false, wait: true });
-      return;
-    }
+    await syncToTheEnd();
   } finally {
     clearInterval(timer);
   }

@@ -88,6 +88,14 @@ const VENDOR_CACHE_NAME = "recall-vendor-v1";
 // train afterwards.
 const CDN_CACHE_NAME = "recall-cdn-v1";
 
+// The dictionary (dictionary/wn31/, src/dictionary/lookup.js). The PAGE fills
+// this one, a file at a time as words are looked up or all at once when asked;
+// the worker only has to leave it alone — across a release, and when one of its
+// files is fetched (the fetch handler below steps aside for dictionary/). Named
+// by the dictionary's own edition, so a new edition is a new cache and the old
+// one goes in the next sweep.
+const DICTIONARY_CACHE_NAME = "recall-dictionary-wn31-1";
+
 // A .recall file shared to the installed app from the system share sheet
 // (manifest.webmanifest → share_target). The share arrives as a POST, which a
 // static site cannot answer — so the worker answers it: the file is parked
@@ -408,6 +416,7 @@ const APP_SHELL = [
   `./styles/b6-heading-ink.css?v=${STAMP}`,
   `./styles/b7-my-files.css?v=${STAMP}`,
   `./styles/b8-web-search.css?v=${STAMP}`,
+  `./styles/b9-words.css?v=${STAMP}`,
   `./styles/c0-phone-fit.css?v=${STAMP}`,
   // The module entry point. Everything it imports is stamped with the same
   // ?v=, so those URLs change with every release too — which is what lets the
@@ -471,6 +480,11 @@ const APP_SHELL = [
   `./src/core/pdfjs-patches.js?v=${STAMP}`,
   `./src/core/state.js?v=${STAMP}`,
   `./src/core/text.js?v=${STAMP}`,
+  `./src/dictionary/context.js?v=${STAMP}`,
+  `./src/dictionary/download.js?v=${STAMP}`,
+  `./src/dictionary/lookup-text.js?v=${STAMP}`,
+  `./src/dictionary/lookup.js?v=${STAMP}`,
+  `./src/dictionary/popup.js?v=${STAMP}`,
   `./src/documents/blank-pdf.js?v=${STAMP}`,
   `./src/documents/block-actions-popover.js?v=${STAMP}`,
   `./src/documents/canvas-page-menu.js?v=${STAMP}`,
@@ -716,6 +730,10 @@ const APP_SHELL = [
   `./src/quick-notes/board.js?v=${STAMP}`,
   `./src/quick-notes/categories.js?v=${STAMP}`,
   `./src/quick-notes/palette.js?v=${STAMP}`,
+  `./src/quick-notes/store.js?v=${STAMP}`,
+  `./src/quick-notes/practise.js?v=${STAMP}`,
+  `./src/quick-notes/words.js?v=${STAMP}`,
+  `./src/quick-notes/words-tab.js?v=${STAMP}`,
   `./src/render/block-cache.js?v=${STAMP}`,
   `./src/render/callout-types.js?v=${STAMP}`,
   `./src/render/callouts.js?v=${STAMP}`,
@@ -794,6 +812,7 @@ const APP_SHELL = [
   `./src/sync/report.js?v=${STAMP}`,
   `./src/sync/stats.js?v=${STAMP}`,
   `./src/sync/text-repair.js?v=${STAMP}`,
+  `./src/sync/unsynced.js?v=${STAMP}`,
   `./src/ui/back-gesture.js?v=${STAMP}`,
   `./src/ui/boot-screens.js?v=${STAMP}`,
   `./src/ui/chrome.js?v=${STAMP}`,
@@ -812,6 +831,7 @@ const APP_SHELL = [
   `./src/ui/pickers.js?v=${STAMP}`,
   `./src/ui/reading-rail.js?v=${STAMP}`,
   `./src/ui/shutdown.js?v=${STAMP}`,
+  `./src/ui/sign-out.js?v=${STAMP}`,
   `./src/ui/split-layout.js?v=${STAMP}`,
   `./src/ui/split-parts.js?v=${STAMP}`,
   `./src/ui/style-schema.js?v=${STAMP}`,
@@ -1156,7 +1176,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      // Three caches are spared, all for the same reason: their contents are
+      // These caches are spared, all for the same reason: their contents are
       // addressed by URLs that already carry a version, so a release cannot
       // make any entry in them stale — and re-downloading them costs exactly
       // what an app update should not cost.
@@ -1169,12 +1189,14 @@ self.addEventListener("activate", (event) => {
       //                      install a worker that could not launch offline.
       //   CDN_CACHE_NAME     mermaid and the other on-demand libraries, 3.5MB
       //                      of them.
+      //   DICTIONARY_CACHE_NAME  the words looked up so far, or the whole 6MB.
       .then((keys) => Promise.all(
         keys
           .filter((key) => key !== CACHE_NAME
             && key !== IMAGE_CACHE_NAME
             && key !== VENDOR_CACHE_NAME
             && key !== CDN_CACHE_NAME
+            && key !== DICTIONARY_CACHE_NAME
             && key !== SHARE_TARGET_CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
@@ -1288,6 +1310,11 @@ self.addEventListener("fetch", (event) => {
 
   // Never intercept the service worker itself
   if (url.pathname.endsWith("/sw.js")) return;
+
+  // The dictionary's files: the page keeps them itself (DICTIONARY_CACHE_NAME).
+  // Its DATA, by its full folder — src/dictionary/ is code, and code not
+  // answered from here is an app that does not start offline.
+  if (isSameOrigin && url.pathname.includes("/dictionary/wn31/")) return;
 
   if (!isSameOrigin && !isCdnAsset && !isImage) return;
 

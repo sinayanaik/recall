@@ -43,6 +43,11 @@ const help = start >= 0 && end > start
 
 // [what, module that does it, phrases the guide must hold (all of them)]
 const FEATURES = [
+  ["Deleting a quick note", "src/quick-notes/store.js", ["deletes one note, with Undo"]],
+  ["Looking a word up", "src/dictionary/popup.js", ["one to three words", "open book", "Save word", "tap the one that fits first", "press Enter to look it up"]],
+  ["The dictionary offline, and what is asked online", "src/dictionary/download.js", ["Download the dictionary", "only that word is sent", "dictionaryapi.dev"]],
+  ["Words, and practising them", "src/quick-notes/practise.js", ["▶ Practise", "Still learning or Mastered", "Mastered words are not asked again"]],
+  ["Sign Out syncs first", "src/ui/sign-out.js", ["Signing out keeps them", "syncs everything first"]],
   ["Live editing in the Notes", "src/notes/live/live-editor.js", ["Live editing", "Only the line the caret is on shows its Markdown"]],
   ["The Live | Source switch", "src/notes/live/live-switch.js", ["Live | Source", "cannot load"]],
   ["The / menu", "src/notes/slash-menu.js", ["The / menu", "/table 3x4", "Groceries /todo", "/bold writes ****", "/bold Hello writes **Hello**"]],
@@ -102,8 +107,8 @@ const RETIRED = [
 
 // [file text, file name, phrases it must hold]
 const OWNED = [
-  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "The Map", "meta.notesMap", "map-model.js", "Location", "recall:myFilesScroll-v1"]],
-  [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage"]]
+  [nomenclature, "NOMENCLATURE.md", ["Offline viewer", "Web pictures", "middle-pan.js", "viewer-pack.js", "keep-web-images.js", "Paste blocks", "Boundless", "Grows as needed", "Recently deleted", "trash.js", "canvas-extent.js", "canvas-html.js", "page-grow-preview.js", "The pointer decides the page", "Save word", "qn:words", "words-tab.js", "recall-dictionary-wn31-1", "The Map", "meta.notesMap", "map-model.js", "Location", "recall:myFilesScroll-v1"]],
+  [readme, "README.md", ["index.html", "viewer/files/0001.js", "wsrv.nl", "keep-web-images.js", "backup-viewer", "help-coverage", "build-dictionary.mjs", "dictionary/LICENSE.txt", "api.dictionaryapi.dev"]]
 ];
 
 let ran = 0;

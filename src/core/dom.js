@@ -41,6 +41,7 @@ export const el = {
   syncNowBtn: document.querySelector("#syncNowBtn"),
   autoSyncSelect: document.querySelector("#autoSyncSelect"),
   webSearchPrefix: document.querySelector("#webSearchPrefix"),
+  dictionaryBtn: document.querySelector("#dictionaryBtn"),
   myDecksPanel: document.querySelector("#myDecksPanel"),
   myDecksListTable: document.querySelector("#myDecksListTable"),
   myDecksBody: document.querySelector("#myDecksBody"),
@@ -70,6 +71,7 @@ export const el = {
   quickNotesBoardBtn: document.querySelector("#quickNotesBoardBtn"),
   quickNotesBoard: document.querySelector("#quickNotesBoard"),
   qnSummary: document.querySelector("#qnSummary"),
+  qnTabs: document.querySelector("#qnTabs"),
   qnSearch: document.querySelector("#qnSearch"),
   appBackBtn: document.querySelector("#appBackBtn"),
   qnFilters: document.querySelector("#qnFilters"),
@@ -251,6 +253,7 @@ export const el = {
   copySelectionBtn: document.querySelector("#copySelectionBtn"),
   shareSelectionBtn: document.querySelector("#shareSelectionBtn"),
   searchSelectionBtn: document.querySelector("#searchSelectionBtn"),
+  lookupSelectionBtn: document.querySelector("#lookupSelectionBtn"),
   // "Done" — the phone bar's own way out. See the handler in src/main.js and
   // the outside-press listener in src/notes/touch-selection.js.
   dismissSelectionBtn: document.querySelector("#dismissSelectionBtn"),

@@ -1559,15 +1559,19 @@ async function run() {
         viewport: window.innerWidth,
         covers,
         gap: Math.round(gap),
+        // One word is selected here, and a word has the dictionary in the third
+        // place: Highlight + note is the first thing behind ⋯ until the
+        // selection is longer than a phrase (checked below, by itself).
         primary: {
           highlight: on("#highlightSelectionBtn"),
           colour: on("#highlightSelectionMenuBtn"),
-          annotate: on("#highlightAnnotateSelectionBtn"),
+          lookup: on("#lookupSelectionBtn"),
           card: on("#makeCardFromSelectionBtn"),
           copy: on("#copySelectionBtn"),
           more: on("#selectionMoreBtn"),
         },
         secondary: {
+          annotate: on("#highlightAnnotateSelectionBtn"),
           cloze: on("#makeClozeFromSelectionBtn"),
           pin: on("#pinQuickNoteFromSelectionBtn"),
           canvas: on("#canvasFromSelectionBtn"),
@@ -1598,7 +1602,7 @@ async function run() {
         `${collapsed.count} button(s) over ${collapsed.rows} row(s), ${collapsed.width}px in a ${collapsed.viewport}px viewport`);
       check(!missing.length && !extra.length,
         "...holding exactly the everyday actions, with the rest behind ⋯",
-        missing.length || extra.length ? `missing: ${missing.join(", ") || "none"}; extra: ${extra.join(", ") || "none"}` : "highlight, colour, note, card, copy, ⋯");
+        missing.length || extra.length ? `missing: ${missing.join(", ") || "none"}; extra: ${extra.join(", ") || "none"}` : "highlight, colour, look up, card, copy, ⋯");
       check(!collapsed.overflows,
         "...and nothing hanging off the edge of the screen",
         `${collapsed.width}px of ${collapsed.viewport}px`);
@@ -1633,7 +1637,8 @@ async function run() {
     // words to below them, because the side was chosen for the height the bar
     // had BEFORE it grew.
     //
-    // So, on each screen: the first row is the everyday six in their order;
+    // So, on each screen: the first row is the everyday six in their order
+    // (for the one word pressed here; a passage is looked at after them);
     // every button and every colour is 44 × 44; ⋯ moves none of the first row;
     // and each menu is on the screen in full. The narrowest phone, two common
     // ones — one of them with the words near the top — and a phone held
@@ -1669,7 +1674,8 @@ async function run() {
       await touchEnd();
       await wait(200);
     };
-    const ROW_ONE = ["highlight", "highlightMenu", "highlightAnnotate", "makeCardFrom", "copy", "selectionMore"];
+    const ROW_ONE = ["highlight", "highlightMenu", "lookup", "makeCardFrom", "copy", "selectionMore"];
+    const ROW_ONE_LONG = ["highlight", "highlightMenu", "highlightAnnotate", "makeCardFrom", "copy", "selectionMore"];
     for (const [width, height, near, label] of [
       [320, 640, "middle", "320px"],
       [360, 740, "middle", "360px"],
@@ -1696,7 +1702,7 @@ async function run() {
       const row = await readBar();
       if (!row) { fail(`${label}: the selection bar came up`, "it did not"); continue; }
       check(row.touchBar && row.onScreen && !row.menus.length && row.inBar.map((b) => b.name).join() === ROW_ONE.join(),
-        `${label}: the first row is Highlight, ▾, Highlight + note, Make a card, Copy, ⋯`,
+        `${label}: the first row for a word is Highlight, ▾, Look up, Make a card, Copy, ⋯`,
         `${row.touchBar ? "" : "the desktop pill; "}${row.menus.length ? "a menu already open; " : ""}${row.inBar.map((b) => b.name).join(", ")}`);
       await tapOn("#highlightSelectionMenuBtn");
       const colours = await readBar();
@@ -1731,6 +1737,25 @@ async function run() {
     }
     await emulatePhone(page, { width: 390, height: 844, cpuThrottle: THROTTLE });
     await wait(700);
+
+    // ── ...and for a passage, Highlight + note where the book was ──────────
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await page.evaluate(() => window.__reveal("P0050"));
+    await wait(400);
+    const passageFrom = await page.evaluate(() => window.__wordRect("P0050", 1));
+    const passageTo = await page.evaluate(() => window.__wordRect("P0050", 7));
+    await touchStart(passageFrom.x, passageFrom.y);
+    await wait(500);
+    await dragTo(passageFrom.x, passageFrom.y, passageTo.x, passageTo.y, 8, 20);
+    await touchEnd();
+    await wait(700);
+    const passageRow = await readBar();
+    const passageWords = await page.evaluate(() => (window.__selection()?.text || "").trim().split(/\s+/).length);
+    check(passageWords > 3 && passageRow?.inBar.map((b) => b.name).join() === ROW_ONE_LONG.join(),
+      "for a passage the first row has Highlight + note, and no dictionary",
+      `${passageWords} words: ${passageRow?.inBar.map((b) => b.name).join(", ")}`);
+    await page.evaluate(() => window.getSelection().removeAllRanges());
+    await wait(200);
 
     // ── 6d. A SLOW slide inside the escape window keeps its selection ──────
     //

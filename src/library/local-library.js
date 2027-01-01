@@ -375,8 +375,12 @@ export async function appendCardToLocalLibraryDeck(deckId, card, now) {
     // drift out of step with what the deck actually holds (a concurrent pull
     // adding cards used to leave cardCount and the snapshot disagreeing).
     entry.cardCount = snapshot.cards.length;
-    entry.updatedAt = resolvedNow;
+    // Past the last sync even where this device's clock runs slow (or the other
+    // one's runs fast): a pin stamped before it reads as "nothing to send", and
+    // the file is then never pushed.
+    entry.updatedAt = nextSyncStamp(resolvedNow, entry.lastSyncedAt);
     writeLocalDeckIndex(index);
+    announceDeckContentSaved();
   });
 }
 
@@ -1016,7 +1020,7 @@ export function finishSaveDeckToLibrary({ snapshot, localId, previousSnapshot, s
   // declarations this codebase happily cycles through, that path runs real work
   // at module scope. main.js registers it, as it does for every other crossing
   // of this kind.
-  if (contentChanged) deckContentSaved?.();
+  if (contentChanged) announceDeckContentSaved();
   return meta;
 }
 
@@ -1025,6 +1029,14 @@ let deckContentSaved = null;
 
 export function setDeckContentSavedHook(fn) {
   deckContentSaved = typeof fn === "function" ? fn : null;
+}
+
+// For an edit written straight into a file's snapshot rather than through
+// saveDeckToLibrary — a pin, a change made on the Quick Notes board. It is work
+// another device is waiting for exactly as much as a typed edit is, and until it
+// said so a pin could sit here for minutes, or for good with Auto-sync off.
+export function announceDeckContentSaved() {
+  deckContentSaved?.();
 }
 
 // Whether there is genuinely nothing here to write.

@@ -9,6 +9,7 @@ import { loadDeckFromLibrary } from "./local-library.js?v=__BUILD__";
 import { flashMyFilesItem, renderMyDecksList } from "./my-decks-render.js?v=__BUILD__";
 import { clearMyDecksSelection, describeSelection, myDeckSelKey, setMyDeckCategory } from "./my-decks-selection.js?v=__BUILD__";
 import { listTrash, restoreFromTrash, trashAndDelete } from "./trash.js?v=__BUILD__";
+import { QUICK_NOTES_DELETE_MESSAGE } from "./tombstones.js?v=__BUILD__";
 import { closeMyDecksPanel } from "../ui/deck-header.js?v=__BUILD__";
 import { flushWorkingDeck } from "../ui/edit-mode.js?v=__BUILD__";
 import { setStatus, showConfirmModal, showToast } from "../ui/feedback.js?v=__BUILD__";
@@ -104,6 +105,7 @@ export async function deleteFilesToTrash(selections, { label = "", folders = [] 
   const doneKeys = new Set();
   let notKept = 0;
   let refused = 0;
+  let quickNotes = 0;
   let cloudFailures = 0;
   // Which folders this delete may forget is decided BEFORE anything goes: a
   // folder is forgotten only if every file in it is one of these AND actually
@@ -113,6 +115,7 @@ export async function deleteFilesToTrash(selections, { label = "", folders = [] 
   for (const sel of selections) {
     const result = await trashAndDelete(sel);
     if (!result.kept) { notKept += 1; continue; }
+    if (result.quickNotes) { quickNotes += 1; continue; }
     if (result.refused) { refused += 1; continue; }
     doneKeys.add(myDeckSelKey(sel));
     if (result.trashId) trashIds.push(result.trashId);
@@ -132,13 +135,14 @@ export async function deleteFilesToTrash(selections, { label = "", folders = [] 
     const why = notKept ? "a copy couldn't be kept in Recently deleted (offline, or storage full)" : "storage is full";
     showToast(`${left} file${left === 1 ? " was" : "s were"} not deleted — ${why}.${deleted ? ` ${deleted} deleted.` : ""}`, "error");
   }
+  if (quickNotes) showToast(QUICK_NOTES_DELETE_MESSAGE, "info");
   if (deleted) {
     // Says where it went, so Undo is not the only way back anyone knows of.
     const message = `Moved ${deleted === n && label ? label : `${deleted} file${deleted === 1 ? "" : "s"}`} to Recently deleted${cloudFailures ? " — the cloud copy goes on the next sync" : ""}`;
     showToast(message, "info", {
       action: trashIds.length ? { label: "Undo", onClick: () => { restoreTrashItems(trashIds); } } : null
     });
-  } else if (!notKept && !refused && folders.length) {
+  } else if (!notKept && !refused && !quickNotes && folders.length) {
     showToast(`Deleted ${what}`, "info");
   }
   setStatus(deleted ? `Deleted ${deleted} file${deleted === 1 ? "" : "s"}.` : "Nothing was deleted.");
@@ -150,6 +154,7 @@ export async function deleteFilesToTrash(selections, { label = "", folders = [] 
 export async function restoreTrashItems(trashIds) {
   let restored = 0;
   let failed = 0;
+  let notesBack = null;
   // Undo on a toast after the same file was already restored from the list (or
   // deleted forever there) finds nothing to bring back — that is not a failure.
   const present = new Set((await listTrash()).map((item) => item.trashId));
@@ -158,6 +163,7 @@ export async function restoreTrashItems(trashIds) {
   for (const id of ids) {
     try {
       const back = await restoreFromTrash(id);
+      if (back.quickNotes !== undefined) { notesBack = (notesBack || 0) + back.quickNotes; continue; }
       if (!restored) flashMyFilesItem({ localId: back.localId });
       restored += 1;
     } catch (error) {
@@ -167,6 +173,11 @@ export async function restoreTrashItems(trashIds) {
   }
   renderMyDecksList();
   if (failed) showToast(`${failed} file${failed === 1 ? "" : "s"} could not be restored — still in Recently deleted`, "error");
+  if (notesBack !== null) {
+    showToast(notesBack
+      ? `${notesBack} note${notesBack === 1 ? "" : "s"} put back on the Quick Notes board`
+      : "Every note in that copy is already on the Quick Notes board");
+  }
   if (restored) showToast(`Restored ${restored} file${restored === 1 ? "" : "s"}`);
   return { restored, failed };
 }

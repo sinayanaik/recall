@@ -14,6 +14,7 @@ import { deckStorageKey, defaultDeckCategory } from "../core/constants.js?v=__BU
 import { state } from "../core/state.js?v=__BUILD__";
 import { deleteDeckFromLibrary, readLocalDeckIndex, writeLocalDeckIndex } from "./local-library.js?v=__BUILD__";
 import { readDeckSnapshot, withDeckLock, writeDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
+import { getQuickNotesDeckId } from "../quick-notes/categories.js?v=__BUILD__";
 import { LOCAL_DECK_TOMBSTONES_KEY, clearMissingDeckWatch } from "../storage/keys.js?v=__BUILD__";
 import { deckAutosaveTimer, persistWorkingDeck, setDeckAutosaveTimer } from "../storage/quota.js?v=__BUILD__";
 import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
@@ -22,6 +23,17 @@ import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
 // not be recorded. One definition, because three call sites say it.
 export const TOMBSTONE_REFUSED_MESSAGE =
   "Storage is full, so this file was left in place — deleting it without a record would let it come back on the next sync.";
+
+// The quick notes file is the one file that is never deleted. Its id is the same
+// for the life of the account, so the permanent record a deletion leaves would be
+// obeyed by every device at every sign-in and take each later pin with it (see
+// reconcileAllDecks). Notes are deleted one by one, on the board.
+export const QUICK_NOTES_DELETE_MESSAGE =
+  "Quick Notes can't be deleted as a file. Open the Quick Notes board and delete the notes you don't want there.";
+
+export function isQuickNotesHome(deckId) {
+  return Boolean(deckId) && String(deckId) === getQuickNotesDeckId();
+}
 
 export function readDeckTombstones() {
   try {
@@ -226,7 +238,7 @@ export function removeDecksMissingFromCloud(entries) {
   let removed = 0;
   for (const entry of entries || []) {
     const deckId = String(entry.deckId || "");
-    if (!deckId) continue;
+    if (!deckId || isQuickNotesHome(deckId)) continue;
     // Re-resolve the local row: the index has been rewritten several times since
     // the entry was built, so a stale local id could delete the wrong snapshot.
     const meta = readLocalDeckIndex().find((m) => String(m.deckId) === deckId);
@@ -266,6 +278,7 @@ export async function deleteDeckEverywhere({ localId = null, deckId = null } = {
     (localId && state.localDeckId && String(localId) === String(state.localDeckId)) ||
     (deckId && state.deckId && String(deckId) === String(state.deckId));
 
+  if (isQuickNotesHome(deckId)) return { cloudError: null, refused: true, quickNotes: true };
   // The tombstone first, and nothing else if it could not be written: deleting
   // the deck anyway would leave no record that the deletion was deliberate, and
   // the next reconcile brings it straight back. `refused` is how the caller

@@ -1,0 +1,649 @@
+/* The dictionary and Words
+ * Added after the 13-way split of styles.css — see POST_SPLIT in
+ * tools/split-css.mjs.
+ *
+ *   .dict-pop      the card a word opens (src/dictionary/popup.js)
+ *   .qn-tab(s)     Notes | Words on the Quick Notes board
+ *   .qw-*          the list of words (src/quick-notes/words-tab.js) and
+ *                  Practise (src/quick-notes/practise.js)
+ */
+
+/* ── The dictionary card ──────────────────────────────────────────────────── */
+
+/* Over everything a word can be selected in: the full-screen Canvas is 600. */
+.dict-pop {
+  position: fixed;
+  z-index: 645;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(380px, calc(100vw - 16px));
+  max-height: min(440px, calc(100vh - 16px));
+  border: 1px solid color-mix(in srgb, var(--accent) 28%, var(--line));
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.34);
+  overflow: hidden;
+}
+
+.dict-pop[hidden] {
+  display: none;
+}
+
+.dict-pop:focus {
+  outline: none;
+}
+
+/* On a phone: the foot of the screen, where the thumb is and the line being
+   read usually is not. */
+.dict-pop.is-sheet {
+  inset: auto 0 0;
+  width: 100%;
+  max-height: min(64vh, 560px);
+  border-width: 1px 0 0;
+  border-radius: 18px 18px 0 0;
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.dict-head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  position: relative;
+  padding: 14px 52px 8px 16px;
+}
+
+.dict-word {
+  font-size: 1.25rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+/* The app's own face for these letters can be missing ɝ or ˈ. */
+.dict-ipa,
+.qw-ipa {
+  color: var(--muted);
+  font-family: "Noto Sans", "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.92rem;
+}
+
+.dict-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.dict-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 8px 6px;
+}
+
+.dict-pos {
+  margin: 8px 8px 2px;
+  color: var(--accent-strong);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.dict-other {
+  margin: 12px 8px 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  font-size: 1.05rem;
+}
+
+/* A meaning is a choice: the one that fits is the one saved. */
+.dict-sense {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: inherit;
+  padding: 7px 8px 7px 28px;
+  position: relative;
+  font: inherit;
+  font-size: 0.94rem;
+  line-height: 1.42;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dict-sense::before {
+  content: "";
+  position: absolute;
+  left: 8px;
+  top: 12px;
+  width: 9px;
+  height: 9px;
+  border: 2px solid color-mix(in srgb, var(--text) 38%, transparent);
+  border-radius: 50%;
+}
+
+.dict-sense[aria-pressed="true"]::before {
+  border-color: var(--accent);
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--panel);
+}
+
+.dict-sense[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+@media (hover: hover) {
+  .dict-sense:hover {
+    background: color-mix(in srgb, var(--accent) 14%, transparent);
+  }
+}
+
+.dict-sense:focus-visible,
+.dict-foot button:focus-visible,
+.dict-link:focus-visible,
+.qn-tab:focus-visible,
+.qw-state:focus-visible,
+.qw-practise-btn:focus-visible,
+.qw-lookup-btn:focus-visible,
+.qw-answer-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.dict-example,
+.dict-also {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.dict-example {
+  font-style: italic;
+}
+
+.dict-sentence,
+.dict-hint {
+  margin: 0;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 0.88rem;
+  line-height: 1.42;
+}
+
+.dict-sentence {
+  /* The meanings scroll. This, which has the word in it, is not what gives way. */
+  flex: none;
+  max-height: 5.8em;
+  overflow-y: auto;
+}
+
+.dict-hint {
+  border-top: 0;
+  padding-top: 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dict-sentence mark,
+.qw-sentence mark {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
+  color: inherit;
+  padding: 0 2px;
+}
+
+.dict-missing {
+  margin: 4px 8px 10px;
+  line-height: 1.5;
+}
+
+.dict-each {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 12px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.dict-link {
+  min-height: 32px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--accent-strong);
+  padding: 0 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.dict-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+.dict-save,
+.dict-web,
+.qw-practise-btn,
+.qw-lookup-btn,
+.qw-answer-btn {
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--text);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.dict-save:not(.is-saved),
+.qw-practise-btn:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-contrast, #fff);
+}
+
+.dict-save.is-saved {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--line));
+  color: var(--accent-strong);
+}
+
+.dict-from {
+  flex: 1 0 auto;
+  color: var(--muted);
+  font-size: 0.76rem;
+  text-align: right;
+}
+
+.is-sheet .dict-foot button,
+.is-sheet .dict-link {
+  min-height: 44px;
+}
+
+/* ── Notes | Words ────────────────────────────────────────────────────────── */
+
+.qn-tabs {
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  margin-right: auto;
+  border: 1px solid var(--line);
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--panel-2) 60%, transparent);
+  padding: 2px;
+}
+
+.qn-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 0;
+  border-radius: 9px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 14px;
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.qn-tab.is-active {
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+}
+
+/* `hidden` loses to the button's own display. */
+.qn-manage-btn[hidden] {
+  display: none;
+}
+
+/* Two buttons at the foot of a note now: the first takes the slack. */
+.qn-card-foot .qn-card-copy + .qn-card-copy {
+  margin-left: 0;
+}
+
+.qn-card-delete:hover {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--line));
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+}
+
+/* ── The list of words ────────────────────────────────────────────────────── */
+
+.qw-practise-btn {
+  margin-left: auto;
+  min-height: 30px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.qw-practise-btn:disabled {
+  color: var(--muted);
+  cursor: default;
+}
+
+/* A list is read down. Two columns only where each is still a full line long. */
+.qw-list {
+  columns: 2 420px;
+  column-gap: 28px;
+}
+
+.qw-row {
+  break-inside: avoid;
+  border-bottom: 1px solid var(--line);
+  padding: 12px 4px 10px;
+}
+
+.qw-row.is-returned {
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.qw-row:hover .qn-card-copy,
+.qw-row:focus-within .qn-card-copy {
+  opacity: 1;
+}
+
+.qw-top,
+.qw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 10px;
+}
+
+.qw-word {
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.qw-pos {
+  color: var(--accent-strong);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.qw-state {
+  margin-left: auto;
+  min-height: 30px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  padding: 0 11px;
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+/* Fixed green, as the copied flash on a note is: the themes have no success
+   colour, and "mastered" must not read as "selected". */
+.qw-state[aria-pressed="true"] {
+  border-color: color-mix(in srgb, #22c55e 55%, var(--line));
+  background: color-mix(in srgb, #22c55e 16%, transparent);
+  color: var(--text);
+}
+
+.qw-meaning {
+  margin: 5px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.45;
+}
+
+.qw-sentence {
+  margin: 4px 0 0;
+  color: var(--muted);
+  font-size: 0.89rem;
+  line-height: 1.45;
+}
+
+.qw-foot {
+  margin-top: 6px;
+}
+
+.qw-foot .qn-card-source {
+  max-width: 60%;
+}
+
+/* ── Practise ─────────────────────────────────────────────────────────────── */
+
+/* Over the board (72) and every panel, under the dialogs (230). */
+.qw-practise {
+  position: fixed;
+  inset: 0;
+  z-index: 226;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg, #000) 82%, transparent);
+  padding: 16px;
+}
+
+.qw-practise:focus {
+  outline: none;
+}
+
+.qw-practise-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  box-sizing: border-box;
+  width: min(560px, 100%);
+  height: min(460px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.qw-practise-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 10px 10px 18px;
+}
+
+.qw-count {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.qw-progress {
+  flex: 1;
+  height: 6px;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+  appearance: none;
+}
+
+.qw-progress::-webkit-progress-bar {
+  background: transparent;
+}
+
+.qw-progress::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.qw-progress::-moz-progress-bar {
+  background: var(--accent);
+}
+
+/* `margin: auto` on the ends rather than centring: a long meaning has to start
+   at the top of the box, where centred content would start above it. */
+.qw-face {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  overflow-y: auto;
+  padding: 12px 24px;
+  text-align: center;
+}
+
+.qw-face > :first-child {
+  margin-top: auto;
+}
+
+.qw-face > :last-child {
+  margin-bottom: auto;
+}
+
+.qw-face[data-qw-show] {
+  cursor: pointer;
+}
+
+.qw-face p {
+  margin: 0;
+}
+
+.qw-big {
+  font-size: clamp(1.7rem, 7vw, 2.4rem);
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.qw-face .qw-ipa {
+  margin-top: 6px;
+  font-size: 1.05rem;
+}
+
+.qw-face .qw-tap {
+  margin-top: 22px;
+  margin-bottom: auto;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.qw-answer {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.qw-answer .qw-meaning {
+  font-size: 1.1rem;
+}
+
+.qw-answers {
+  display: flex;
+  gap: 10px;
+  padding: 14px;
+}
+
+.qw-answer-btn {
+  flex: 1;
+  min-height: 48px;
+  font-size: 0.95rem;
+}
+
+.qw-answer-btn.is-mastered {
+  border-color: color-mix(in srgb, #22c55e 60%, var(--line));
+  background: color-mix(in srgb, #22c55e 18%, transparent);
+}
+
+.qw-answer-btn kbd {
+  margin-left: 6px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  color: var(--muted);
+  padding: 1px 6px;
+  font: inherit;
+  font-size: 0.7rem;
+}
+
+/* A key to press, where there are keys. */
+@media (hover: none) {
+  .qw-answer-btn kbd { display: none; }
+}
+
+/* ── On a phone ───────────────────────────────────────────────────────────────
+   The head has four things in it now. The buttons stop being one box, so that ◐
+   and × stay at the end of the title's row, where a close button is looked for,
+   and the tabs and the search box each get the full width under them. */
+@media (max-width: 640px) {
+  .qn-head {
+    gap: 10px 8px;
+  }
+
+  .qn-head-titles {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .qn-head-actions {
+    display: contents;
+  }
+
+  .qn-tabs {
+    display: flex;
+    order: 1;
+    flex: 1 0 100%;
+  }
+
+  .qn-tab {
+    flex: 1;
+    justify-content: center;
+    min-height: 38px;
+  }
+
+  .qn-head .qn-search-wrap {
+    order: 2;
+    flex: 1 1 150px;
+    width: auto;
+  }
+
+  .qn-head .qn-search {
+    width: 100%;
+  }
+
+  .qn-manage-btn {
+    order: 3;
+    flex: none;
+  }
+
+  /* Its own row, and all of it: beside three chips it had room for none of them. */
+  .qw-practise-btn {
+    flex: 1 0 100%;
+    min-height: 40px;
+    border-radius: 10px;
+    font-size: 0.9rem;
+  }
+
+  .qw-state {
+    min-height: 36px;
+  }
+
+  .qw-foot .qn-card-copy {
+    min-width: 40px;
+    min-height: 36px;
+  }
+}
+
+/* ── The book on the desktop's selection bar ──────────────────────────────────
+   16-mobile-reading.css caps that bar at 560px, which every button it had filled
+   to within a few pixels. One more, and the last of them wrapped onto a row of
+   its own. */
+.selection-float.has-lookup:not(.is-pinned-bottom):not(.is-touch-bar) {
+  max-width: min(640px, calc(100vw - 24px));
+}
