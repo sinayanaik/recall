@@ -26,6 +26,7 @@ import { nextSyncStamp } from "../sync/stats.js?v=__BUILD__";
 import { dropPendingQuickNoteAnchors, noteAnchorsFromMeta, queuePendingQuickNoteAnchors, trimNoteAnchor } from "./anchors.js?v=__BUILD__";
 import { adoptQuickNoteCategories, categoryUpsertOp, ensureLocalQuickNotesSnapshot, queuePendingQuickNoteCategoryOps, quickNoteCategoriesFromMeta, readCachedQuickNoteCategories } from "./categories.js?v=__BUILD__";
 import { QUICK_NOTES_DELETED_KEY } from "./palette.js?v=__BUILD__";
+import { extraPlacesByNote, withoutDeletedAnchors } from "./word-places.js?v=__BUILD__";
 
 // Runs `change(snapshot, now)` on this device's quick notes file, under its
 // lock, and writes the result back if it returned anything but false. Resolves
@@ -80,6 +81,7 @@ export async function patchQuickNote(cardId, fields, known = null) {
         category: known.category || null,
         ...(known.noteAnchor ? { noteAnchor: known.noteAnchor } : {})
       };
+      if (known.places) snapshot.meta = { ...(snapshot.meta || {}), noteAnchors: { ...known.places, ...noteAnchorsFromMeta(snapshot.meta) } };
       snapshot.cards.push(card);
       // A card that is here is not deleted — or the push would send it up while
       // the pull skipped it, and the edit would be lost between the two.
@@ -94,18 +96,21 @@ export async function patchQuickNote(cardId, fields, known = null) {
 }
 
 // Deletes notes for good (until Undo). Resolves with what was removed, each as
-// { card, index }, which is exactly what putBackQuickNotes takes.
+// { card, index }, which is exactly what putBackQuickNotes takes; `card.places` are
+// the other files a word was in (./word-places.js).
 export async function deleteQuickNotes(ids, known = []) {
   const wanted = new Set((ids || []).map(String).filter(Boolean));
   if (!wanted.size) return [];
   const removed = await changeQuickNotesFile((snapshot, now) => {
     const before = { cards: snapshot.cards, deletedCardIds: snapshot.deletedCardIds };
     const anchors = noteAnchorsFromMeta(snapshot.meta);
+    const places = extraPlacesByNote(anchors);
     const gone = [];
     snapshot.cards.forEach((card, index) => {
       if (!wanted.has(String(card.id))) return;
       const anchor = card.noteAnchor || anchors[String(card.id)] || null;
-      gone.push({ card: { ...card, ...(anchor ? { noteAnchor: anchor } : {}) }, index });
+      const extra = places.get(String(card.id));
+      gone.push({ card: { ...card, ...(anchor ? { noteAnchor: anchor } : {}), ...(extra ? { places: extra } : {}) }, index });
     });
     // On the board but never pulled to this device: deleted all the same.
     for (const card of known) {
@@ -118,15 +123,13 @@ export async function deleteQuickNotes(ids, known = []) {
     recordDeletedCardIds(snapshot, before, now);
     const tombstones = { ...(snapshot.deletedCardIds || {}) };
     const deleted = { ...(snapshot.meta?.[QUICK_NOTES_DELETED_KEY] || {}) };
-    const nextAnchors = { ...anchors };
     for (const { card } of gone) {
       const id = String(card.id);
       tombstones[id] = now;
       deleted[id] = now;
-      delete nextAnchors[id];
     }
     snapshot.deletedCardIds = tombstones;
-    snapshot.meta = { ...(snapshot.meta || {}), [QUICK_NOTES_DELETED_KEY]: deleted, noteAnchors: nextAnchors };
+    snapshot.meta = { ...(snapshot.meta || {}), [QUICK_NOTES_DELETED_KEY]: deleted, noteAnchors: withoutDeletedAnchors(anchors, new Set(gone.map(({ card }) => String(card.id)))) };
     return gone;
   });
   if (!Array.isArray(removed)) return [];
@@ -149,11 +152,12 @@ export async function putBackQuickNotes(entries) {
       const id = String(card.id);
       if (here.has(id)) continue;
       here.add(id);
-      const { syncBase: _base, pinnedAt: _pinned, ...rest } = card;
+      const { syncBase: _base, pinnedAt: _pinned, places, ...rest } = card;
       const at = Number.isInteger(index) ? Math.min(index, snapshot.cards.length) : snapshot.cards.length;
       snapshot.cards.splice(at, 0, { ...rest, id, dirty: true, updatedAt: now });
       const anchor = trimNoteAnchor(card.noteAnchor);
       if (anchor) anchorPatch[id] = anchor;
+      Object.assign(anchorPatch, places || {});
       count += 1;
     }
     if (!count) return false;
@@ -172,13 +176,36 @@ export async function putBackQuickNotes(entries) {
   return back;
 }
 
+// Adds to or takes from the files a word is listed in (./word-places.js). `add` is
+// { key: place }; `remove` is the keys of places that are gone. Resolves with whether
+// it was written. `known` is the board's own copy, as for patchQuickNote.
+export async function changeWordPlaces(cardId, { add = {}, remove = [] }, known = null) {
+  const id = String(cardId || "");
+  const changed = await changeQuickNotesFile((snapshot, now) => {
+    if (!snapshot.cards.some((card) => String(card.id) === id) && !known) return false;
+    const deleted = { ...(snapshot.meta?.[QUICK_NOTES_DELETED_KEY] || {}) };
+    for (const key of remove) deleted[key] = now;
+    snapshot.meta = {
+      ...(snapshot.meta || {}),
+      [QUICK_NOTES_DELETED_KEY]: deleted,
+      noteAnchors: withoutDeletedAnchors({ ...noteAnchorsFromMeta(snapshot.meta), ...add }, new Set(remove))
+    };
+    return true;
+  });
+  if (changed !== true) return false;
+  if (remove.length) dropPendingQuickNoteAnchors(remove);
+  if (Object.keys(add).length) queuePendingQuickNoteAnchors(add);
+  return true;
+}
+
 // A whole quick notes file, merged into the one that is there: what Restore does
 // with a copy in Recently deleted. Written back as a file of its own it would be
 // a second "quick_notes" the board never reads.
 export async function mergeQuickNotesFileBack(copy) {
   const anchors = noteAnchorsFromMeta(copy?.meta);
+  const places = extraPlacesByNote(anchors);
   const count = await putBackQuickNotes((copy?.cards || []).map((card, index) => ({
-    card: { ...card, noteAnchor: card.noteAnchor || anchors[String(card.id)] || undefined },
+    card: { ...card, noteAnchor: card.noteAnchor || anchors[String(card.id)] || undefined, places: places.get(String(card.id)) },
     index
   })));
   const mine = readCachedQuickNoteCategories();

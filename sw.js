@@ -95,6 +95,8 @@ const CDN_CACHE_NAME = "recall-cdn-v1";
 // by the dictionary's own edition, so a new edition is a new cache and the old
 // one goes in the next sweep.
 const DICTIONARY_CACHE_NAME = "recall-dictionary-wn31-1";
+// The Hindi beside it (dictionary/hi1/, src/dictionary/hindi.js), kept the same way.
+const HINDI_CACHE_NAME = "recall-dictionary-hi-1";
 
 // A .recall file shared to the installed app from the system share sheet
 // (manifest.webmanifest → share_target). The share arrives as a POST, which a
@@ -485,6 +487,14 @@ const APP_SHELL = [
   `./src/dictionary/lookup-text.js?v=${STAMP}`,
   `./src/dictionary/lookup.js?v=${STAMP}`,
   `./src/dictionary/popup.js?v=${STAMP}`,
+  `./src/dictionary/files.js?v=${STAMP}`,
+  `./src/dictionary/hindi.js?v=${STAMP}`,
+  `./src/dictionary/saved-marks.js?v=${STAMP}`,
+  `./src/dictionary/say.js?v=${STAMP}`,
+  `./src/dictionary/settings.js?v=${STAMP}`,
+  `./src/dictionary/show.js?v=${STAMP}`,
+  `./src/dictionary/speak.js?v=${STAMP}`,
+  `./src/dictionary/word-mark.js?v=${STAMP}`,
   `./src/documents/blank-pdf.js?v=${STAMP}`,
   `./src/documents/block-actions-popover.js?v=${STAMP}`,
   `./src/documents/canvas-page-menu.js?v=${STAMP}`,
@@ -715,6 +725,7 @@ const APP_SHELL = [
   `./src/notes/touch-selection.js?v=${STAMP}`,
   `./src/panels/cloze-panel.js?v=${STAMP}`,
   `./src/panels/drawer-highlights.js?v=${STAMP}`,
+  `./src/panels/drawer-words.js?v=${STAMP}`,
   `./src/panels/highlight-cycle.js?v=${STAMP}`,
   `./src/panels/highlight-index.js?v=${STAMP}`,
   `./src/panels/highlight-sections.js?v=${STAMP}`,
@@ -734,6 +745,11 @@ const APP_SHELL = [
   `./src/quick-notes/practise.js?v=${STAMP}`,
   `./src/quick-notes/words.js?v=${STAMP}`,
   `./src/quick-notes/words-tab.js?v=${STAMP}`,
+  `./src/quick-notes/word-files.js?v=${STAMP}`,
+  `./src/quick-notes/word-hindi.js?v=${STAMP}`,
+  `./src/quick-notes/word-places.js?v=${STAMP}`,
+  `./src/quick-notes/words-export.js?v=${STAMP}`,
+  `./src/quick-notes/words-export-dialog.js?v=${STAMP}`,
   `./src/render/block-cache.js?v=${STAMP}`,
   `./src/render/callout-types.js?v=${STAMP}`,
   `./src/render/callouts.js?v=${STAMP}`,
@@ -1197,6 +1213,7 @@ self.addEventListener("activate", (event) => {
             && key !== VENDOR_CACHE_NAME
             && key !== CDN_CACHE_NAME
             && key !== DICTIONARY_CACHE_NAME
+            && key !== HINDI_CACHE_NAME
             && key !== SHARE_TARGET_CACHE_NAME)
           .map((key) => caches.delete(key))
       ))
@@ -1314,7 +1331,7 @@ self.addEventListener("fetch", (event) => {
   // The dictionary's files: the page keeps them itself (DICTIONARY_CACHE_NAME).
   // Its DATA, by its full folder — src/dictionary/ is code, and code not
   // answered from here is an app that does not start offline.
-  if (isSameOrigin && url.pathname.includes("/dictionary/wn31/")) return;
+  if (isSameOrigin && /\/dictionary\/(?:wn31|hi1)\//.test(url.pathname)) return;
 
   if (!isSameOrigin && !isCdnAsset && !isImage) return;
 

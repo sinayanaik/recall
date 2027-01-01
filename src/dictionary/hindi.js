@@ -1,0 +1,69 @@
+// The Hindi for an English word.
+//
+// From dictionary/hi1/, which tools/build-hindi.mjs makes and describes. The
+// formal, Sanskrit-derived words and the everyday ones are kept apart, and a line
+// says so when it is not a dictionary's own answer: written by an AI, or borrowed
+// from a word that means the same.
+//
+// Nothing waits for this. The English is shown as soon as it is found, and a Hindi
+// file that cannot be had leaves the card as it would be without one.
+
+import { dictionaryFolder } from "./files.js?v=__BUILD__";
+import { baseFormsOf, cleanLookupText, spellingsOf } from "./lookup-text.js?v=__BUILD__";
+
+// As for the English: sw.js and dictionary/hi1/index.json say the same, and
+// tools/dictionary-check.mjs fails when they part ways.
+export const HINDI_EDITION = "hi-1";
+export const HINDI_CACHE_NAME = `recall-dictionary-${HINDI_EDITION}`;
+export const hindiFiles = dictionaryFolder("hi1", HINDI_CACHE_NAME);
+
+const HINDI_POS = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
+
+// One line of Hindi: { pos, formal, everyday, hint, sense, ai, from }.
+//   sense  which of the English entry's meanings it is for, from 1; 0 = not known
+//   from   the word it was borrowed from, or ""
+export function readHindiRow(row) {
+  return (Array.isArray(row) ? row : []).map(([pos, formal = "", everyday = "", hint = "", sense = 0, note = ""]) => ({
+    pos: HINDI_POS[pos] || "", formal, everyday, hint, sense, ai: note.startsWith("ai"), from: note.split("=")[1] || ""
+  }));
+}
+
+// The Hindi for a word as the dictionary spells it. [] when there is none, and when
+// it could not be read — the second is for the caller to know through `onProblem`.
+export async function hindiFor(word, onProblem = () => {}) {
+  try {
+    return readHindiRow(await hindiFiles.rowFor(String(word || "").toLowerCase()));
+  } catch (error) {
+    console.warn("Could not read the Hindi dictionary", error);
+    onProblem(error);
+    return [];
+  }
+}
+
+// The Hindi for a selection no English entry was found for ("with", "Monday"):
+// { word, lines } for the first spelling or form of it that has any, or null.
+export async function hindiForText(text) {
+  const cleaned = cleanLookupText(text);
+  for (const spelling of cleaned ? spellingsOf(cleaned) : []) {
+    for (const word of [spelling, ...(spelling.includes(" ") ? [] : baseFormsOf(spelling))]) {
+      const lines = await hindiFor(word);
+      if (lines.length) return { word, lines };
+    }
+  }
+  return null;
+}
+
+// Which line goes with a meaning. The one made for it. Else, for a word's main meaning
+// (`isMain`: the first of its part of speech), the main line: two dictionaries divide
+// "light" differently, and begin with the same thing. Else, where no line of that part
+// of speech is tied to any meaning, the first of them, which is for the word at large.
+// -1 when there is none of those, which is said rather than guessed at.
+export function hindiLineFor(lines, pos, senseNumber, isMain = false) {
+  const own = lines.filter((line) => line.pos === pos);
+  const line = own.find((each) => each.sense === senseNumber && senseNumber)
+    || (isMain || own.every((each) => !each.sense) ? own[0] : null);
+  return lines.indexOf(line);
+}
+
+// Every Hindi word of a line, the formal first.
+export const hindiWordsOf = (line) => [line?.formal, line?.everyday].filter(Boolean).join(", ");

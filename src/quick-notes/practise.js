@@ -1,17 +1,25 @@
 // Practise: the words still being learnt, one at a time.
 //
+// The words of whatever list it was opened from — all of them, or one file's.
+//
 // A word; press to see what it means and the sentence it came from; then Still
 // learning or Mastered. A mastered word is not asked again, here or next time.
 // Twenty to a round, so a round has an end. Each answer is written as it is
 // given: closing halfway loses nothing.
 
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
+import { dictionaryShows } from "../dictionary/settings.js?v=__BUILD__";
+import { hindiLineHtml, sayHtml, speakerHtml } from "../dictionary/show.js?v=__BUILD__";
+import { speakWord } from "../dictionary/speak.js?v=__BUILD__";
 import { lockPageScroll, unlockPageScroll } from "../ui/overlays.js?v=__BUILD__";
-import { repaintQuickNotesBoard, qnBoard } from "./board.js?v=__BUILD__";
+import { repaintWords } from "./board.js?v=__BUILD__";
+import { hindiOfWord } from "./word-hindi.js?v=__BUILD__";
 import { practiceRound, readWordAnswer } from "./words.js?v=__BUILD__";
 import { sentenceHtml, setWordMastered } from "./words-tab.js?v=__BUILD__";
 
 let practising = null; // { words, at, shown, mastered, learning, asked: Set }
+let practiceWords = () => []; // the cards to take a round from, as they are now
+let practiceOpener = null;
 
 const practiseSheet = () => document.getElementById("qwPractise");
 
@@ -19,8 +27,12 @@ export function isPractiseOpen() {
   return Boolean(practiseSheet());
 }
 
-export function openPractise() {
+// `words` is a function, asked again at the end of a round: a word mastered in this
+// one is not in the next.
+export function openPractise(words, opener = null) {
   if (isPractiseOpen()) return;
+  practiceWords = words;
+  practiceOpener = opener;
   if (!startRound(new Set())) return;
   const node = document.createElement("section");
   node.id = "qwPractise";
@@ -42,12 +54,13 @@ export function closePractise() {
   node.remove();
   practising = null;
   unlockPageScroll();
-  repaintQuickNotesBoard();
-  document.querySelector("#qnFilters [data-qw-practise]")?.focus({ preventScroll: true });
+  repaintWords();
+  // The list was painted again, and the button that opened this with it.
+  (practiceOpener?.isConnected ? practiceOpener : document.querySelector("#qnFilters [data-qw-practise]"))?.focus({ preventScroll: true });
 }
 
 function startRound(asked) {
-  const words = practiceRound(qnBoard.cards, { skip: asked });
+  const words = practiceRound(practiceWords(), { skip: asked });
   if (!words.length) return false;
   for (const word of words) asked.add(word.id);
   practising = { words, at: 0, shown: false, mastered: 0, learning: 0, asked };
@@ -57,16 +70,18 @@ function startRound(asked) {
 function practiseQuestionHtml() {
   const card = practising.words[practising.at];
   const { pos, ipa, meaning, sentence } = readWordAnswer(card.answer);
+  const hindi = dictionaryShows("hindi") ? hindiLineHtml(hindiOfWord(card)) : "";
   const answer = practising.shown ? `
     <div class="qw-answer">
       ${pos ? `<p class="qw-pos">${escapeHtml(pos)}</p>` : ""}
-      <p class="qw-meaning">${escapeHtml(meaning || "No meaning was saved with this word.")}</p>
+      ${hindi ? `<p class="qw-hindi">${hindi}</p>` : ""}
+      <p class="qw-meaning">${escapeHtml(meaning || (hindi ? "" : "No meaning was saved with this word."))}</p>
       ${sentence ? `<p class="qw-sentence">${sentenceHtml(sentence)}</p>` : ""}
     </div>` : `<p class="qw-tap">Tap to see what it means</p>`;
   return `
     <div class="qw-face" data-qw-show>
       <p class="qw-big">${escapeHtml(card.question)}</p>
-      ${ipa ? `<p class="qw-ipa">/${escapeHtml(ipa)}/</p>` : ""}
+      <div class="qw-said">${speakerHtml(card.question)}${sayHtml(card.question, ipa)}</div>
       ${answer}
     </div>
     <div class="qw-answers">
@@ -78,8 +93,8 @@ function practiseQuestionHtml() {
 }
 
 function practiseEndHtml() {
-  const left = practiceRound(qnBoard.cards, { skip: practising.asked }).length;
-  const again = practiceRound(qnBoard.cards).length;
+  const left = practiceRound(practiceWords(), { skip: practising.asked }).length;
+  const again = practiceRound(practiceWords()).length;
   const next = left
     ? `<button type="button" class="qw-answer-btn is-mastered" data-qw-next>Next ${left === 1 ? "word" : `${left} words`}</button>`
     : again ? `<button type="button" class="qw-answer-btn" data-qw-again>Practise ${again === 1 ? "it" : `the ${again}`} again</button>` : "";
@@ -120,6 +135,8 @@ function answerPractise(mastered) {
 
 function onPractiseClick(event) {
   if (event.target.closest("[data-qw-close]")) return closePractise();
+  const speak = event.target.closest("[data-dict-speak]");
+  if (speak) { speakWord(speak.dataset.dictSpeak); return; }
   const given = event.target.closest("[data-qw-answer]");
   if (given) return answerPractise(given.dataset.qwAnswer === "mastered");
   if (event.target.closest("[data-qw-next]")) { if (startRound(practising.asked)) paintPractise(); return; }

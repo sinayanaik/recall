@@ -41,6 +41,7 @@ import { loadDeckFromLibrary, readLocalDeckIndex } from "../library/local-librar
 import { renderMyDecksList } from "../library/my-decks-render.js?v=__BUILD__";
 import { ensureLocalQuickNotesSnapshot, getQuickNotesDeckId, quickNotesLocalId } from "../quick-notes/categories.js?v=__BUILD__";
 import { QUICK_NOTES_DECK_TITLE } from "../quick-notes/palette.js?v=__BUILD__";
+import { anchorKeyFor, anchorOwner } from "../quick-notes/word-places.js?v=__BUILD__";
 import { NOTE_LINK_PATTERN } from "../render/note-links.js?v=__BUILD__";
 import { deckWriteSettled, forEachDeckSnapshot, readDeckSnapshot, withDeckLock, writeDeckSnapshot } from "../storage/deck-store.js?v=__BUILD__";
 import { scheduleDocumentBackfill } from "../storage/document-migration.js?v=__BUILD__";
@@ -165,8 +166,8 @@ export function remintPackageDeck(deck, { targetLocalId, cardIds, deckIds, origi
   if (Array.isArray(meta.pdfs)) meta.pdfs = meta.pdfs.map(stripAccountLocators);
   if (meta.noteAnchors && typeof meta.noteAnchors === "object") {
     const anchors = {};
-    for (const [cardId, anchor] of Object.entries(meta.noteAnchors)) {
-      anchors[mapCard(cardId)] = remapPackageAnchor(anchor, deckIds, mapCard);
+    for (const [key, anchor] of Object.entries(meta.noteAnchors)) {
+      anchors[anchorKeyFor(key, mapCard(anchorOwner(key)))] = remapPackageAnchor(anchor, deckIds, mapCard);
     }
     meta.noteAnchors = anchors;
   }

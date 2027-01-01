@@ -34,6 +34,7 @@ import { addKnownFolder, normalizeDeckCategory } from "./folders.js?v=__BUILD__"
 import { generateLocalDeckId, readLocalDeckIndex, writeLocalDeckIndex } from "./local-library.js?v=__BUILD__";
 import { deleteDeckEverywhere, isQuickNotesHome } from "./tombstones.js?v=__BUILD__";
 import { mergeQuickNotesFileBack } from "../quick-notes/store.js?v=__BUILD__";
+import { anchorKeyFor, anchorOwner } from "../quick-notes/word-places.js?v=__BUILD__";
 import { forgetReadingLogOf } from "../stats/reading-log-live.js?v=__BUILD__";
 
 export const TRASH_DB = "recall-trash";
@@ -244,7 +245,10 @@ export function snapshotForRestore(item, newLocalId, now = new Date().toISOStrin
   const meta = source.meta && typeof source.meta === "object" ? { ...source.meta } : {};
   if (meta.noteAnchors && typeof meta.noteAnchors === "object") {
     const anchors = {};
-    for (const [cardId, anchor] of Object.entries(meta.noteAnchors)) anchors[cardIds.get(String(cardId)) || cardId] = anchor;
+    for (const [key, anchor] of Object.entries(meta.noteAnchors)) {
+      const id = cardIds.get(anchorOwner(key));
+      anchors[id ? anchorKeyFor(key, id) : key] = anchor;
+    }
     meta.noteAnchors = anchors;
   }
   if (Array.isArray(meta.pdfBlocks)) {
