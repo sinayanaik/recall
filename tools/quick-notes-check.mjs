@@ -422,6 +422,45 @@ const CASES = [
     ]
   },
   {
+    name: "during: a pin made as a sync begins goes up with the next one",
+    seed: () => quickNotesCloud({}),
+    run: async () => {
+      const t = window.__t;
+      const { deckHasLocalEdits } = await import("/src/sync/stats.js?v=__BUILD__");
+      await t.signIn();
+      await t.sync();
+      await t.pin("First");
+      const entry = () => t.lib.readLocalDeckIndex().find((e) => e.deckId === t.QN);
+      // The file is busy; the sync's push waits for it, and the pin waits behind the push.
+      // So the pin is stamped before the push is, and is not in what the push sends.
+      const release = await t.store.holdDeckLock(entry().id);
+      const from = t.cloud.__log.length;
+      const syncing = t.rec.reconcileAllDecks({ explicit: false, wait: true });
+      await t.until(() => t.cloud.__log.slice(from).includes("select cards"));
+      await t.wait(150);
+      const pinning = t.board.saveQuickNote("Second", null, null);
+      await t.wait(50);
+      release();
+      await Promise.all([syncing, pinning]);
+      const sent = () => t.cloudCards().filter((c) => /^(First|Second)$/.test(c.question)).map((c) => c.question).sort();
+      const first = sent();
+      const owed = deckHasLocalEdits(entry());
+      await t.sync();
+      const then = sent();
+      const settled = !deckHasLocalEdits(entry());
+      // Nothing is left to send, so nothing is sent.
+      const at = t.cloud.__log.length;
+      await t.sync();
+      return { first, owed, then, settled, again: t.cloud.__log.slice(at).filter((line) => /^(insert|upsert|update) (cards|decks)$/.test(line)) };
+    },
+    expect: (o) => [
+      [JSON.stringify(o.first) === '["First"]', "(the sync that was running did not have it)", o.first],
+      [o.owed === true, "the file still says it has something to send", o.owed],
+      [JSON.stringify(o.then) === '["First","Second"]', "and the next sync sends it", o.then],
+      [o.settled === true && o.again?.length === 0, "...once: the sync after that has nothing to send", [o.settled, o.again]]
+    ]
+  },
+  {
     name: "words: looked up, saved, and the same on the next sign-in",
     seed: () => quickNotesCloud({ sourceNotes: "# Cells\n\nFirst line. The colony ran $5 *over* its ephemeral joys, he said. Last line." }),
     run: async () => {

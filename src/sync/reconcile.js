@@ -1046,6 +1046,11 @@ async function pushLibraryDeckToCloudHeld(localMeta, { cloudExists = false, clou
     // already synced, and it would never be pushed at all.
     const untouchedDuringPush = entry.updatedAt === localMeta.updatedAt;
     if (!stillDirty && untouchedDuringPush) entry.updatedAt = now;
+    // ...and only claim it. An edit takes its stamp before it waits for the deck's
+    // lock, so one made as this push began can be stamped BEFORE `now` and still not
+    // be in what was sent. Left behind lastSyncedAt it reads as nothing to send, and
+    // stays on this device until the next edit; moved past it, the next sync sends it.
+    else entry.updatedAt = nextSyncStamp(entry.updatedAt, now);
     entry.lastSyncedAt = now;
     // See the pull's copy of this line. `snapshot.notes` is what the push
     // actually sent, so this is the body the cloud holds — which is what the
