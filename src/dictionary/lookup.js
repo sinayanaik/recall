@@ -26,13 +26,16 @@ const POS_NAMES = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
 
 export const englishFiles = dictionaryFolder(DICTIONARY_EDITION, DICTIONARY_CACHE_NAME);
 
+// As it will be kept: a saved meaning is found again here by its words.
+const tidySense = (text) => String(text || "").replace(/\s+/g, " ").trim();
+
 function readEntry(word, row) {
   const [ipa, ...rest] = row;
   return {
     word,
     ipa: ipa || "",
-    senses: rest.filter(Array.isArray).map(([pos, meaning, example = "", synonyms = ""]) => ({
-      pos: POS_NAMES[pos] || "", meaning, example, synonyms
+    senses: rest.filter(Array.isArray).map(([pos, meaning, example, synonyms]) => ({
+      pos: POS_NAMES[pos] || "", meaning: tidySense(meaning), example: tidySense(example), synonyms: tidySense(synonyms)
     }))
   };
 }
@@ -72,14 +75,11 @@ async function findHere(cleaned) {
   return [];
 }
 
-// Which of a word's meanings this is: { number, isMain }, the number from 1, or 0 when
-// it is none of them, and whether it is the first of its part of speech. For a word
-// saved before its Hindi was, whose card has the meaning and not its number.
-export async function meaningNumber(word, pos, meaning) {
+// The meanings of a word as the dictionary spells it, for one that is saved already: [] when
+// it is not in the files. Nothing is asked online.
+export async function sensesOf(word) {
   const row = await englishFiles.rowFor(String(word || "").toLowerCase());
-  const senses = Array.isArray(row) ? row.filter(Array.isArray) : [];
-  const at = senses.findIndex(([p, text]) => POS_NAMES[p] === pos && text === meaning);
-  return { number: at + 1, isMain: at !== -1 && at === senses.findIndex(([p]) => POS_NAMES[p] === pos) };
+  return Array.isArray(row) ? readEntry(word, row).senses : [];
 }
 
 async function findOnline(cleaned) {
@@ -99,10 +99,10 @@ async function findOnline(cleaned) {
       .slice(0, 4)
       .filter((d) => d?.definition)
       .map((d) => ({
-        pos: String(group.partOfSpeech || ""),
-        meaning: String(d.definition),
-        example: String(d.example || ""),
-        synonyms: (Array.isArray(d.synonyms) ? d.synonyms : []).slice(0, 4).join(", ")
+        pos: tidySense(group.partOfSpeech),
+        meaning: tidySense(d.definition),
+        example: tidySense(d.example),
+        synonyms: tidySense((Array.isArray(d.synonyms) ? d.synonyms : []).slice(0, 4).join(", "))
       })))
   })).filter((entry) => entry.senses.length);
 }

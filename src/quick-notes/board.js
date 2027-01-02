@@ -21,10 +21,10 @@ import { activePdfId, deckPdfById } from "../documents/pdf-multi.js?v=__BUILD__"
 import { switchToPdf } from "../documents/pdf-view.js?v=__BUILD__";
 import { scheduleDeckAutosave } from "../storage/deck-store.js?v=__BUILD__";
 import { setViewMode } from "../ui/view-mode.js?v=__BUILD__";
-import { changeWordPlaces, deleteQuickNotes, putBackQuickNotes } from "./store.js?v=__BUILD__";
+import { changeWordPlaces, deleteQuickNotes, patchQuickNote, putBackQuickNotes } from "./store.js?v=__BUILD__";
 import { fileFinder, placesWithFiles } from "./word-files.js?v=__BUILD__";
 import { extraPlacesByNote, firstPlaceKey, newPlaceKey, withoutDeletedAnchors } from "./word-places.js?v=__BUILD__";
-import { WORD_CATEGORY, findSavedWord, isWordCard, wordAnswer } from "./words.js?v=__BUILD__";
+import { WORD_CATEGORY, findSavedWord, isWordCard, remarkedAnswer, wholeWordAnswer } from "./words.js?v=__BUILD__";
 import { renderWordsBody, renderWordsFilters, wordsSummary } from "./words-tab.js?v=__BUILD__";
 import { closeDictionary } from "../dictionary/popup.js?v=__BUILD__";
 import { markdownToSafeHtml } from "../render/preprocess.js?v=__BUILD__";
@@ -564,14 +564,17 @@ export function restoreQnReturnState() {
   showBoardCard(cardId);
 }
 
-// Brings one note or word into view and lights it for a moment.
-function showBoardCard(cardId) {
-  const card = el.qnBody.querySelector(`[data-qn-card="${CSS.escape(cardId)}"]`);
-  if (!card) return;
+// Brings one note or word of a list into view and lights it for a moment. Returns it.
+export function showCardIn(root, cardId) {
+  const card = root.querySelector(`[data-qn-card="${CSS.escape(cardId)}"]`);
+  if (!card) return null;
   card.scrollIntoView({ block: "nearest" });
   card.classList.add("is-returned");
   setTimeout(() => card.classList.remove("is-returned"), 1600);
+  return card;
 }
+
+const showBoardCard = (cardId) => showCardIn(el.qnBody, cardId);
 
 // `tab` opens it on Words; `showCard` finds one note or word on it, which is
 // where "In your Words" on the dictionary card goes.
@@ -979,10 +982,10 @@ export async function saveQuickNote(rawText, button, sourceAnchor = null) {
 // The dictionary's Save word. A word is kept once, under its dictionary form: saved
 // from a second file it is the one already there, listed in that file as well.
 // Resolves with its card, or null.
-export async function saveWord({ word, pos, ipa, meaning, hindi, sentence, anchor }) {
+export async function saveWord({ word, ipa, meanings, marked, sentence, anchor }) {
   const already = await savedWordHere(word);
   if (already) return addWordPlace(already, { anchor, sentence });
-  const fields = { question: String(word || "").trim(), answer: wordAnswer({ pos, ipa, meaning, hindi, sentence }), category: WORD_CATEGORY };
+  const fields = { question: String(word || "").trim(), answer: wholeWordAnswer({ ipa, sentence, meanings, marked }), category: WORD_CATEGORY };
   const card = fields.question ? await keepQuickNote(fields, anchor, "word") : null;
   if (!card) return null;
   setStatus(`Saved “${card.question}” to your Words.`);
@@ -990,6 +993,21 @@ export async function saveWord({ word, pos, ipa, meaning, hindi, sentence, ancho
   if (!navigator.onLine) showToast(`“${card.question}” is in your Words — syncs when you're back online`);
   repaintWords();
   return card;
+}
+
+// Marks which of a saved word's meanings fits its sentence: the one at `marked` in
+// `meanings`, the dictionary's, or none when that is -1 (remarkedAnswer, ./words.js).
+// Resolves with the word, or null if it could not be written.
+export async function markWordMeaning(card, meanings, marked) {
+  const answer = remarkedAnswer(card.answer, meanings, marked);
+  if (!(await patchQuickNote(card.id, { answer }, card).catch(() => false))) {
+    showToast("Couldn't save that change", "error");
+    return null;
+  }
+  const kept = qnBoard.cards.find((c) => String(c.id) === String(card.id)) || card;
+  kept.answer = answer;
+  repaintWords();
+  return kept;
 }
 
 // A saved word, whether or not the board has been opened since the app started.

@@ -5,8 +5,8 @@
  *   .dict-pop      the card a word opens (src/dictionary/popup.js)
  *   ::highlight    the word being looked up, and the saved ones in a file's text
  *   .qn-tab(s)     Notes | Words on the Quick Notes board
- *   .qw-*          the list of words (src/quick-notes/words-tab.js) and
- *                  Practise (src/quick-notes/practise.js)
+ *   .qw-*          the list of words (src/quick-notes/words-tab.js), the word
+ *                  view (word-view.js) and Practise (practise.js)
  *   .drawer-words  the same list for one file (src/panels/drawer-words.js)
  *   .words-export  Export words (src/quick-notes/words-export-dialog.js)
  */
@@ -96,6 +96,7 @@
    device's: the reading fonts have no Devanagari. */
 .dict-pop [lang="hi"],
 .qw-row [lang="hi"],
+.qw-view [lang="hi"],
 .qw-practise [lang="hi"] {
   font-family: "Noto Sans Devanagari", "Nirmala UI", "Kohinoor Devanagari", Mangal, sans-serif;
   line-height: 1.5;
@@ -287,42 +288,59 @@
   font-size: 1.05rem;
 }
 
-/* A meaning is a choice: the one that fits is the one saved. */
-.dict-sense {
+/* One meaning: to read, and on the dictionary card to press if it is the one that
+   fits. Nothing about it asks to be chosen. */
+.dict-sense,
+.dict-read {
   display: block;
+  box-sizing: border-box;
   width: 100%;
   border: 0;
   border-radius: 9px;
   background: transparent;
   color: inherit;
-  padding: 7px 8px 7px 28px;
+  padding: 7px 8px;
   position: relative;
   font: inherit;
   font-size: 0.94rem;
   line-height: 1.42;
   text-align: left;
+}
+
+.dict-sense {
   cursor: pointer;
 }
 
-.dict-sense::before {
-  content: "";
+.is-numbered {
+  padding-left: 30px;
+}
+
+.dict-number {
   position: absolute;
   left: 8px;
-  top: 12px;
-  width: 9px;
-  height: 9px;
-  border: 2px solid color-mix(in srgb, var(--text) 38%, transparent);
-  border-radius: 50%;
+  top: 8px;
+  min-width: 15px;
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
-.dict-sense[aria-pressed="true"]::before {
-  border-color: var(--accent);
-  background: var(--accent);
-  box-shadow: inset 0 0 0 2px var(--panel);
+.dict-meaning {
+  display: block;
 }
 
-.dict-sense[aria-pressed="true"] {
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
+.dict-sense[aria-pressed="true"],
+.dict-read.is-fit {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.dict-fits {
+  display: block;
+  color: var(--accent-strong);
+  font-size: 0.76rem;
+  font-weight: 800;
 }
 
 @media (hover: hover) {
@@ -334,7 +352,8 @@
 .dict-sense:focus-visible,
 .dict-foot button:focus-visible,
 .dict-speak:focus-visible,
-.qw-word:focus-visible,
+.qw-open:focus-visible,
+.qw-page .qw-big:focus-visible,
 .qw-export-btn:focus-visible,
 .qw-remove:focus-visible,
 .qw-select:focus-visible,
@@ -555,16 +574,16 @@
   cursor: default;
 }
 
-/* A list is read down. Two columns only where each is still a full line long. */
-.qw-list {
-  columns: 2 420px;
-  column-gap: 28px;
+/* One line to a word, so that there are many on the screen and one is quickly found. */
+.qw-list,
+.drawer-words {
+  container-type: inline-size;
 }
 
 .qw-row {
-  break-inside: avoid;
+  display: flex;
+  align-items: center;
   border-bottom: 1px solid var(--line);
-  padding: 12px 4px 10px;
 }
 
 .qw-row.is-returned {
@@ -572,9 +591,90 @@
   background: color-mix(in srgb, var(--accent) 16%, transparent);
 }
 
-.qw-row:hover .qn-card-copy,
-.qw-row:focus-within .qn-card-copy {
-  opacity: 1;
+.qw-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 4px 14px;
+  min-width: 0;
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  padding: 5px 4px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .qw-open:hover {
+    background: color-mix(in srgb, var(--accent) 9%, transparent);
+  }
+}
+
+.qw-open > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qw-row .qw-word {
+  flex: 0 1 auto;
+  min-width: 42%;
+  font-size: 1.03rem;
+  font-weight: 800;
+}
+
+/* The Hindi gives way, and who wrote it does not. */
+.qw-open > .qw-hindi {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.qw-hindi-words {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.qw-row .qw-meaning {
+  flex: 1 1 0;
+  color: var(--muted);
+  font-size: 0.89rem;
+}
+
+.qw-row.has-hindi .qw-meaning {
+  display: none;
+}
+
+/* Room for the English as well, and then the three stand in columns. */
+@container (min-width: 620px) {
+  .qw-row .qw-word {
+    flex: 0 0 24%;
+    min-width: 0;
+  }
+
+  .qw-open > .qw-hindi {
+    flex: 0 0 26%;
+  }
+
+  .qw-row.has-hindi .qw-meaning {
+    display: block;
+  }
+}
+
+.qw-row .qw-state {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  border-color: transparent;
+  padding: 0;
+  font-size: 1rem;
 }
 
 .qw-top,
@@ -583,51 +683,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 2px 10px;
-}
-
-/* It opens the word's card, and reads as the word. */
-.qw-word {
-  border: 0;
-  border-radius: 5px;
-  background: none;
-  color: inherit;
-  padding: 2px 0;
-  font: inherit;
-  font-size: 1.05rem;
-  font-weight: 800;
-  text-align: left;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-}
-
-@media (hover: hover) {
-  .qw-word:hover {
-    color: var(--accent-strong);
-  }
-}
-
-.qw-row .dict-speak {
-  min-height: 30px;
-  margin: 0 -6px;
-  font-size: 0.9rem;
-}
-
-.qw-row .dict-say {
-  font-size: 0.86rem;
-}
-
-.qw-hindi {
-  margin: 4px 0 0;
-}
-
-.qw-hindi .dict-hindi-formal {
-  font-size: 1.05rem;
-}
-
-.qw-pos {
-  color: var(--accent-strong);
-  font-size: 0.8rem;
-  font-weight: 700;
 }
 
 .qw-state {
@@ -652,10 +707,10 @@
   color: var(--text);
 }
 
-.qw-meaning {
-  margin: 5px 0 0;
-  font-size: 0.95rem;
-  line-height: 1.45;
+.qw-row .qw-state[aria-pressed="true"] {
+  border-color: transparent;
+  background: none;
+  color: #22c55e;
 }
 
 .qw-sentence {
@@ -688,7 +743,7 @@
 /* ── One file's words, in the drawer beside it ────────────────────────────── */
 
 .drawer-words .qw-row {
-  padding: 12px 2px 10px;
+  padding-left: 2px;
 }
 
 .drawer-words-count {
@@ -757,6 +812,180 @@
   color: var(--muted);
   font-size: 0.78rem;
   font-weight: 500;
+}
+
+/* ── The word view ────────────────────────────────────────────────────────── */
+/* Where Practise is, over the board (72) and every panel and under the dialogs (230):
+   the whole screen of a phone, and a sheet of its own on anything wider. */
+.qw-view {
+  position: fixed;
+  inset: 0;
+  z-index: 226;
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--bg, #000) 82%, transparent);
+  padding: 16px;
+}
+
+.qw-view-card {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  box-sizing: border-box;
+  width: min(620px, 100%);
+  height: min(760px, 100%);
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  overflow: hidden;
+}
+
+.qw-view-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 8px 8px 18px;
+}
+
+.qw-view-list {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 0.86rem;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Every word is a page as wide as this, and a flick turns one of them. */
+.qw-pages {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+}
+
+.qw-pages::-webkit-scrollbar {
+  display: none;
+}
+
+.qw-page {
+  flex: 0 0 100%;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scroll-snap-align: start;
+  scroll-snap-stop: always;
+  scrollbar-width: thin;
+  padding: 16px 20px 20px;
+}
+
+.qw-page:focus {
+  outline: none;
+}
+
+.qw-page-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+}
+
+/* It opens the word's card, and reads as the word. */
+.qw-page .qw-big {
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: inherit;
+  padding: 0;
+  font-family: inherit;
+  font-size: clamp(1.6rem, 7vw, 2rem);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (hover: hover) {
+  .qw-page .qw-big:hover {
+    color: var(--accent-strong);
+  }
+}
+
+.qw-page .dict-say {
+  font-size: 1.02rem;
+}
+
+/* The meanings are what it is for, so they are a size up from the dictionary card's, and
+   line up with the word over them. */
+.qw-page .qw-meanings {
+  margin: 12px -8px 0;
+}
+
+.qw-page .dict-read {
+  padding-block: 8px;
+  font-size: 1.02rem;
+  line-height: 1.48;
+}
+
+.qw-page .dict-read.is-fit {
+  margin-bottom: 14px;
+  padding: 10px 12px 10px 14px;
+}
+
+.dict-fit-pos {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dict-fits:has(+ .dict-fit-pos) {
+  display: inline-block;
+  margin-right: 8px;
+}
+
+.qw-page .dict-hindi-formal {
+  font-size: 1.24rem;
+}
+
+.qw-page .qw-sentence {
+  margin-top: 14px;
+  border-left: 3px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  padding-left: 12px;
+  font-size: 0.98rem;
+}
+
+.qw-page .qw-foot {
+  gap: 8px 10px;
+  margin-top: 14px;
+}
+
+.qw-page .qn-card-delete {
+  min-width: 40px;
+  min-height: 36px;
+  font-size: 0.95rem;
+  opacity: 1;
+}
+
+.qw-view-nav {
+  display: flex;
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding: 10px 12px;
+}
+
+.qw-view-nav .qw-answer-btn {
+  min-height: 44px;
+}
+
+.qw-view-nav .qw-answer-btn:disabled {
+  color: var(--muted);
+  opacity: 0.5;
+  cursor: default;
 }
 
 /* ── Practise ─────────────────────────────────────────────────────────────── */
@@ -877,6 +1106,24 @@
   font-size: 1.35rem;
 }
 
+/* One meaning is said in the middle, under its word. A list of them is read. */
+.qw-answer:not(.has-many) .dict-read {
+  text-align: center;
+}
+
+.qw-answer.has-many {
+  width: 100%;
+  text-align: left;
+}
+
+.qw-answer.has-many .dict-hindi-formal {
+  font-size: 1.2rem;
+}
+
+.qw-face .qw-answer .dict-more {
+  margin: 8px 8px 0;
+}
+
 .qw-face .qw-tap {
   margin-top: 22px;
   margin-bottom: auto;
@@ -890,8 +1137,12 @@
   margin-top: 20px;
 }
 
-.qw-answer .qw-meaning {
-  font-size: 1.1rem;
+.qw-answer .dict-read {
+  font-size: 1.04rem;
+}
+
+.qw-answer .qw-sentence {
+  padding-inline: 8px;
 }
 
 .qw-answers {
@@ -989,13 +1240,20 @@
     min-height: 38px;
   }
 
-  .qw-state {
+  .qw-page .qw-state {
     min-height: 36px;
   }
 
-  .qw-foot .qn-card-copy {
-    min-width: 40px;
-    min-height: 36px;
+  .qw-view {
+    padding: 0;
+  }
+
+  .qw-view-card {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    border-radius: 0;
+    padding: env(safe-area-inset-top, 0px) 0 env(safe-area-inset-bottom, 0px);
   }
 }
 

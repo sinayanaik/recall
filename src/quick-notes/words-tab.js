@@ -2,25 +2,25 @@
 // file in the drawer beside its text (src/panels/drawer-words.js).
 //
 // Both are wordsIn(), which decides what is in a list, and wordRowHtml(), which draws
-// one word, so the two cannot come to disagree; and what is exported or practised is
-// whatever wordsIn() gave, so that is always the list on the screen.
+// one word on one line, so the two cannot come to disagree; and what is read one at a
+// time (./word-view.js), exported or practised is whatever wordsIn() gave, so that is
+// always the list on the screen.
 //
 // The tab is drawn by renderQuickNotesBoard (board.js), which owns the board, its
 // search box, its loading and its "couldn't read" states; this is only what is
-// between them. A press on a row is handleWordPress, for both lists.
+// between them. A press on one of a word's buttons is handleWordPress, wherever it is.
 
 import { el } from "../core/dom.js?v=__BUILD__";
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { dictionaryShows } from "../dictionary/settings.js?v=__BUILD__";
-import { hindiLineHtml, sayHtml, speakerHtml } from "../dictionary/show.js?v=__BUILD__";
+import { shortHindiHtml } from "../dictionary/show.js?v=__BUILD__";
 import { speakWord } from "../dictionary/speak.js?v=__BUILD__";
-import { formatRelativeTime } from "../sync/indicator.js?v=__BUILD__";
 import { showToast } from "../ui/feedback.js?v=__BUILD__";
 import { deleteQuickNote, jumpToQuickNoteSource, qnBoard, removeWordPlace, repaintQuickNotesBoard, repaintWords } from "./board.js?v=__BUILD__";
 import { patchQuickNote } from "./store.js?v=__BUILD__";
 import { fileFinder, placesWithFiles } from "./word-files.js?v=__BUILD__";
-import { hindiOfWord, readHindiOf } from "./word-hindi.js?v=__BUILD__";
-import { isMastered, isWordCard, readWordAnswer } from "./words.js?v=__BUILD__";
+import { hindiOfWord, readHindiOf } from "./word-meanings.js?v=__BUILD__";
+import { isMastered, isWordCard, meaningsKept, readWordAnswer } from "./words.js?v=__BUILD__";
 
 export const NO_FILE = "none";
 
@@ -28,9 +28,13 @@ export function savedWords() {
   return qnBoard.cards.filter(isWordCard);
 }
 
+// By the word, what it means in either language, and the sentence. Not by what only goes
+// with a meaning: every other word has "light" among its synonyms.
 function wordMatches(card, query) {
-  const hindi = hindiOfWord(card);
-  return `${card.question}\n${card.answer}\n${hindi ? `${hindi.formal} ${hindi.everyday}` : ""}`.toLowerCase().includes(query);
+  const kept = readWordAnswer(card.answer);
+  const { before = "", word = "", after = "" } = kept.sentence || {};
+  const meanings = [{ hindi: hindiOfWord(card) }, ...meaningsKept(kept)].map(({ pos = "", hindi, meaning = "" }) => `${pos}\n${meaning}\n${hindi ? `${hindi.formal} ${hindi.everyday}` : ""}`);
+  return [card.question, ...meanings, `${before}${word}${after}`].join("\n").toLowerCase().includes(query);
 }
 
 // The words of a list: [{ card, places }], the places being all of the word's, each
@@ -42,7 +46,10 @@ export function wordsIn({ file = "", query = "", state = "all", sort = "new" } =
     .map((card) => ({ card, places: placesWithFiles(card, find) }))
     .filter(({ places }) => !file || (file === NO_FILE ? !places.some((place) => place.file) : places.some((place) => place.file?.key === file)));
   // qnBoard.cards is newest first already.
-  return sort === "az" ? list.sort((a, b) => a.card.question.localeCompare(b.card.question, "en", { sensitivity: "base" })) : list;
+  if (sort === "az") list.sort((a, b) => a.card.question.localeCompare(b.card.question, "en", { sensitivity: "base" }));
+  // The word that was typed is before the ones that only mention it.
+  const isNamed = ({ card }) => card.question.toLowerCase().includes(q);
+  return q ? [...list.filter(isNamed), ...list.filter((entry) => !isNamed(entry))] : list;
 }
 
 // The files there are words from: [{ key, title, count }], by name.
@@ -74,39 +81,27 @@ export function sentenceIn(entry, file = "") {
   return here ? here.sentence : readWordAnswer(entry.card.answer).sentence;
 }
 
-// `file` is the file the list is of, or "".
-export function wordRowHtml({ card, places }, file = "") {
-  const { pos, ipa, meaning } = readWordAnswer(card.answer);
+// One line: the word, its Hindi, and as much of the English as there is room for
+// (styles/b9-words.css). The rest of it is a press away (./word-view.js).
+export function wordRowHtml({ card }) {
+  const { fits, meaning, more } = readWordAnswer(card.answer);
   const id = escapeHtml(card.id);
   const word = escapeHtml(card.question);
   const mastered = isMastered(card);
-  const when = formatRelativeTime(card.pinnedAt || card.updatedAt);
-  const here = placeIn({ places }, file);
-  const met = sentenceIn({ card, places }, file);
-  const hindi = dictionaryShows("hindi") ? hindiLineHtml(hindiOfWord(card)) : "";
-  const jumps = places.filter((place) => place.file).map((place) => `<button type="button" class="qn-card-source" data-qn-jump="${id}" data-qn-place="${escapeHtml(place.key)}" title="Go to where you met it in ${escapeHtml(place.file.title)}">&#8618; ${place === here && file ? "Go to it" : escapeHtml(place.file.title)}</button>`);
-  const inOthers = here?.file && places.filter((place) => place.file).length > 1;
-  return `<article class="qw-row${mastered ? " is-mastered" : ""}" data-qn-card="${id}">
-    <div class="qw-top">
-      <button type="button" class="qw-word" data-qw-lookup="${word}" title="Open it in the dictionary">${word}</button>
-      ${speakerHtml(card.question)}
-      ${pos ? `<span class="qw-pos">${escapeHtml(pos)}</span>` : ""}
-      <button type="button" class="qw-state" data-qw-state="${id}" aria-pressed="${mastered}" title="${mastered ? "Mastered. Press to learn it again" : "Learning. Press when you know it"}">${mastered ? "&#10003; Mastered" : "&#9675; Learning"}</button>
-    </div>
-    ${sayHtml(card.question, ipa)}
-    ${hindi ? `<p class="qw-hindi">${hindi}</p>` : ""}
-    ${meaning ? `<p class="qw-meaning">${escapeHtml(meaning)}</p>` : ""}
-    ${met ? `<p class="qw-sentence">${sentenceHtml(met)}</p>` : ""}
-    <div class="qw-foot">
-      ${jumps.join("")}
-      ${when ? `<time class="qn-card-time" datetime="${escapeHtml(card.pinnedAt || card.updatedAt || "")}">${escapeHtml(when)}</time>` : ""}
-      ${file && inOthers ? `<button type="button" class="qw-remove" data-qw-remove="${id}" data-qn-place="${escapeHtml(here.key)}" title="It stays in the other files it is from">Take out of this file</button>` : ""}
-      <button type="button" class="qn-card-copy qn-card-delete" data-qn-delete="${id}" title="Delete this word${inOthers ? " from every file" : ""}" aria-label="Delete ${word}${inOthers ? " from every file" : ""}">&#128465;</button>
-    </div>
+  // The Hindi of the meaning that is first; and, unless that one was chosen, of the next
+  // that has any.
+  const hindi = dictionaryShows("hindi") ? shortHindiHtml(hindiOfWord(card) || (!fits && more.find((each) => each.hindi)?.hindi)) : "";
+  return `<article class="qw-row${mastered ? " is-mastered" : ""}${hindi ? " has-hindi" : ""}" data-qn-card="${id}">
+    <button type="button" class="qw-open" data-qw-open="${id}" title="Read everything about it">
+      <span class="qw-word">${word}</span>
+      ${hindi ? `<span class="qw-hindi">${hindi}</span>` : ""}
+      ${meaning ? `<span class="qw-meaning">${escapeHtml(meaning)}</span>` : ""}
+    </button>
+    <button type="button" class="qw-state" data-qw-state="${id}" aria-pressed="${mastered}" aria-label="${word}: ${mastered ? "Mastered" : "Learning"}" title="${mastered ? "Mastered. Press to learn it again" : "Learning. Press when you know it"}">${mastered ? "&#10003;" : "&#9675;"}</button>
   </article>`;
 }
 
-// A press anywhere in a list of words. True when it was for one of its buttons.
+// A press on a button of a word, in a list or in the word view. True when it was one.
 // `lookUpWord` opens the dictionary card: main.js's business on the board, and the
 // drawer's own there.
 export function handleWordPress(event, lookUpWord) {
@@ -189,7 +184,7 @@ export function renderWordsBody() {
   const query = qnBoard.query.trim();
   const list = wordsOnBoard();
   if (list.length) {
-    el.qnBody.innerHTML = `<div class="qw-list">${list.map((entry) => wordRowHtml(entry, qnBoard.wordFile === NO_FILE ? "" : qnBoard.wordFile)).join("")}</div>`;
+    el.qnBody.innerHTML = `<div class="qw-list">${list.map(wordRowHtml).join("")}</div>`;
   } else if (query && !wordsIn(boardList("all")).length) {
     el.qnBody.innerHTML = `<div class="qn-empty"><p class="qn-empty-title">Not one of ${qnBoard.wordFile ? "this file's" : "your"} words</p><p><button type="button" class="qw-lookup-btn" data-qw-lookup="${escapeHtml(query)}">Look up &ldquo;${escapeHtml(query)}&rdquo;</button></p></div>`;
   } else if (savedWords().length) {

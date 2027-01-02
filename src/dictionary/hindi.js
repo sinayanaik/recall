@@ -76,5 +76,22 @@ export function hindiLineFor(lines, pos, senseNumber, isMain = false) {
   return lines.indexOf(line);
 }
 
-// Every Hindi word of a line, the formal first.
-export const hindiWordsOf = (line) => [line?.formal, line?.everyday].filter(Boolean).join(", ");
+// Every meaning of a word, each with its Hindi: [{ pos, hindi, meaning, example, synonyms }],
+// the English dictionary's in its order, and after them the Hindi that goes with none of
+// them, which is a meaning by itself. Every line is in it once. This is what the card
+// shows and what Save word keeps (src/quick-notes/words.js).
+//
+// A line no source ties to a meaning goes with the first of its part of speech, if that
+// has none of its own, and with no other: see hindiLineFor.
+export function meaningsWithHindi(senses, lines) {
+  const used = new Set();
+  const said = ({ formal, everyday, ai, from, formalOnly }) => ({ formal, everyday, ai, from, formalOnly });
+  const meanings = senses.map(({ pos, meaning, example = "", synonyms = "" }, s) => {
+    const line = lines[hindiLineFor(lines, pos, s + 1, s === senses.findIndex((sense) => sense.pos === pos))];
+    const isIts = line && !used.has(line) && (line.sense === s + 1 || !line.sense);
+    if (isIts) used.add(line);
+    return { pos, hindi: isIts ? said(line) : null, meaning, example, synonyms };
+  });
+  const others = lines.filter((line) => !used.has(line)).map((line) => ({ pos: line.pos, hindi: said(line), meaning: line.hint, example: "", synonyms: "" }));
+  return [...meanings, ...others];
+}

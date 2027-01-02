@@ -1,5 +1,5 @@
-// The dictionary card: a word, how it is said, what it means in Hindi and in English,
-// and Save word.
+// The dictionary card: a word, how it is said, everything it means in Hindi and in
+// English, and Save word.
 //
 // Beside the word on a screen with room, and a sheet at the bottom of a phone,
 // where a card beside the word would be over the sentence being read. Built when
@@ -9,23 +9,25 @@
 // While it is open the word stays lit where it was met (./word-mark.js), and every
 // way of closing it goes through closeDictionary, which lets the word go.
 //
-// A Hindi line made for one meaning is shown with that meaning, in one button, so
-// there is no guessing which goes with which. Those that no source ties to a meaning
-// are by themselves and can be chosen so: above the meanings when they are all the
-// Hindi there is, and after them when they are more of it. What Save word will keep
-// is written out under the meanings.
+// Save word keeps all of it, and nothing has to be chosen first. A press on a meaning
+// marks it as the one that fits the sentence: it is the first on the saved word, and
+// another press takes the mark off. That can be done before the word is saved and after.
+//
+// What is shown is what is saved: one list (meaningsWithHindi, ./hindi.js), with each line
+// of Hindi beside the meaning it was made for, and what goes with none of them by itself.
 
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { addWordPlace, openQuickNotesBoard, saveWord, savedWordHere } from "../quick-notes/board.js?v=__BUILD__";
+import { addWordPlace, markWordMeaning, openQuickNotesBoard, saveWord, savedWordHere } from "../quick-notes/board.js?v=__BUILD__";
 import { fileFinder, placesWithFiles } from "../quick-notes/word-files.js?v=__BUILD__";
-import { isMastered, readWordAnswer, wordKey } from "../quick-notes/words.js?v=__BUILD__";
+import { closeWordView } from "../quick-notes/word-view.js?v=__BUILD__";
+import { findMeaning, isMastered, readWordAnswer, wordKey } from "../quick-notes/words.js?v=__BUILD__";
 import { prefersMobileStyleProfile } from "../ui/style-tokens.js?v=__BUILD__";
 import { openWebSearchFor } from "../ui/web-search.js?v=__BUILD__";
 import { dictionaryProblemText } from "./files.js?v=__BUILD__";
-import { hindiFor, hindiForText, hindiLineFor, hindiWordsOf } from "./hindi.js?v=__BUILD__";
+import { hindiFor, hindiForText, meaningsWithHindi } from "./hindi.js?v=__BUILD__";
 import { canAskOnline, lookUpHere, lookUpOnline } from "./lookup.js?v=__BUILD__";
 import { DICTIONARY_PARTS, dictionaryShows, onDictionaryShowsChange, setDictionaryShows } from "./settings.js?v=__BUILD__";
-import { hindiLineHtml, sayHtml, speakerHtml } from "./show.js?v=__BUILD__";
+import { FITS_MARK, meaningGroupsHtml, meaningHtml, sayHtml, speakerHtml } from "./show.js?v=__BUILD__";
 import { canSpeak, onVoicesChange, speakWord, stopSpeaking } from "./speak.js?v=__BUILD__";
 import { canPaintRanges, keepWordLit, letWordGo, litWordElement, litWordRect } from "./word-mark.js?v=__BUILD__";
 
@@ -39,17 +41,14 @@ const HINDI_HEAD_START_MS = 150;
 // What the open card is about. `lookupTurn` counts openings, so an answer that comes
 // back after another word was opened is dropped.
 //
-//   entries  null while looking; then [{ word, ipa, senses, hindi, hindiProblem, saved }],
-//            `saved` being its card, if it is one of the saved words. More than one
-//            entry is more than one word: "found", and find's past
+//   entries  null while looking; then [{ word, ipa, senses, hindi, hindiProblem, saved, marked }],
+//            `saved` being its card, if it is one of the saved words, and `marked` which of
+//            its meanings (meaningsOf) is marked, or -1. More than one entry is more than
+//            one word: "found", and find's past. Each is saved by itself
 //   looking  the online dictionary has been asked for the English and has not answered
-//   chosen   [entry, sense, line]: what Save word will keep. A sense or a line of -1
-//            is none: a word like "with" has Hindi here and no English entry
 //   savedAs  the saved word this was opened from, where it was opened from one
 let lookupTurn = 0;
-let wordShown = null; // { asked, entries, looking, from, problem, sentence, anchor, rect, range, rects, savedAs, chosen, settings, returnFocus }
-
-const entryShown = () => wordShown.entries[wordShown.chosen[0]];
+let wordShown = null; // { asked, entries, looking, from, problem, sentence, anchor, rect, range, rects, savedAs, settings, returnFocus }
 
 const dictionaryCard = () => document.getElementById("dictPop");
 
@@ -102,7 +101,7 @@ export async function openDictionary({ text, rect = null, range = null, rects = 
   const mine = ++lookupTurn;
   const returnFocus = isDictionaryOpen() ? wordShown?.returnFocus : document.activeElement;
   const settings = Boolean(isDictionaryOpen() && wordShown?.settings);
-  wordShown = { asked: String(text || "").trim(), entries: null, looking: false, from: "", problem: "", sentence, anchor, rect, range, rects, savedAs, chosen: null, settings, returnFocus };
+  wordShown = { asked: String(text || "").trim(), entries: null, looking: false, from: "", problem: "", sentence, anchor, rect, range, rects, savedAs, settings, returnFocus };
   node.hidden = false;
   node.classList.toggle("is-sheet", prefersMobileStyleProfile());
   node.classList.remove("is-top");
@@ -127,47 +126,51 @@ export async function openDictionary({ text, rect = null, range = null, rects = 
   else { Object.assign(wordShown, answer, { asked: answer.asked || wordShown.asked }); paintDictionary(); }
 }
 
+// Two words spelt the same are one word here, as they are in Words: the online dictionary
+// has an entry for each.
+function oneForEachWord(entries) {
+  const words = new Map();
+  for (const entry of entries) {
+    const same = words.get(wordKey(entry.word));
+    if (same) same.senses = [...same.senses, ...entry.senses];
+    else words.set(wordKey(entry.word), { ...entry, marked: -1 });
+  }
+  return [...words.values()];
+}
+
 async function showAnswer(answer, mine) {
-  const reading = Promise.all(answer.entries.map(async (entry) => {
+  const entries = oneForEachWord(answer.entries);
+  const reading = Promise.all(entries.map(async (entry) => {
     entry.hindi ||= await hindiFor(entry.word, (why) => { entry.hindiProblem = why; });
   }));
-  const saves = Promise.all(answer.entries.map(async (entry) => { entry.saved = await savedWordHere(entry.word); }));
+  const saves = Promise.all(entries.map(async (entry) => { entry.saved = await savedWordHere(entry.word); }));
   let late = false;
   await Promise.race([reading, new Promise((resolve) => { setTimeout(() => { late = true; resolve(); }, HINDI_HEAD_START_MS); })]);
   await saves;
   if (mine !== lookupTurn) return;
-  Object.assign(wordShown, { looking: false, problem: "" }, answer, { asked: answer.asked || wordShown.asked });
-  // Opened at the word that is saved already, when one of them is.
-  const { entries, savedAs } = wordShown;
-  const at = Math.max(0, savedAs ? entries.findIndex((entry) => entry.saved && wordKey(entry.word) === wordKey(savedAs)) : entries.findIndex((entry) => entry.saved));
-  chooseEntry(at);
+  // Opened from a saved word, that one is the card's.
+  const { savedAs } = wordShown;
+  if (savedAs) entries.sort((a, b) => (wordKey(b.word) === wordKey(savedAs)) - (wordKey(a.word) === wordKey(savedAs)));
+  Object.assign(wordShown, { looking: false, problem: "" }, answer, { entries, asked: answer.asked || wordShown.asked });
+  entries.forEach(readMark);
   paintDictionary();
   if (!late) return;
   await reading;
   if (mine !== lookupTurn) return;
-  chooseMeaning(wordShown.chosen[0], wordShown.chosen[1]);
+  entries.forEach(readMark);
   paintDictionary();
 }
 
-// A word's first meaning; or, kept already, the meaning it was kept with, if that is
-// one of these.
-function chooseEntry(e) {
-  const { senses, saved } = wordShown.entries[e];
-  const kept = saved ? readWordAnswer(saved.answer) : null;
-  const at = kept ? senses.findIndex((sense) => sense.pos === kept.pos && sense.meaning === kept.meaning) : 0;
-  chooseMeaning(e, senses.length ? Math.max(0, at) : -1);
-}
+// Everything a word means, as it is shown and as it will be kept.
+const meaningsOf = (entry) => meaningsWithHindi(entry.senses, hindiOf(entry));
 
-// A meaning brings the Hindi that goes with it; with no meaning, the first there is.
-function chooseMeaning(e, s) {
-  const { senses, hindi = [] } = wordShown.entries[e];
-  const line = s === -1 ? (hindi.length ? 0 : -1) : lineOfMeaning(senses, hindi, s);
-  wordShown.chosen = [e, s, line];
-}
-
-function lineOfMeaning(senses, lines, s) {
-  const { pos } = senses[s];
-  return hindiLineFor(lines, pos, s + 1, s === senses.findIndex((sense) => sense.pos === pos));
+// The meaning a saved word has marked. One kept when only one was kept has the meaning
+// that was picked then, which is a mark if it is not just the first there is.
+function readMark(entry) {
+  if (!entry.saved) return;
+  const kept = readWordAnswer(entry.saved.answer);
+  const at = findMeaning(meaningsOf(entry), kept);
+  entry.marked = kept.fits || (at > 0 && !kept.more.length) ? at : -1;
 }
 
 // The word is never under its own card. The card opens below it, else above it, else on
@@ -225,42 +228,13 @@ function keepToSide(node) {
 
 // ── What is in it ───────────────────────────────────────────────────────────
 
-const isChosen = (e, s, l) => {
-  const chosen = wordShown.chosen || [];
-  return chosen[0] === e && (s === null ? chosen[2] === l : chosen[1] === s);
-};
-
 const hindiOf = (entry) => (dictionaryShows("hindi") ? entry.hindi || [] : []);
 
-function senseHtml(sense, e, s, line) {
-  const more = [
-    sense.example ? `<span class="dict-example">&ldquo;${escapeHtml(sense.example)}&rdquo;</span>` : "",
-    sense.synonyms ? `<span class="dict-also">Also: ${escapeHtml(sense.synonyms)}</span>` : ""
-  ].join("");
-  return `<button type="button" class="dict-sense" data-dict-sense="${e}:${s}" aria-pressed="${isChosen(e, s)}">${line ? `<span class="dict-hindi">${hindiLineHtml(line)}</span>` : ""}<span class="dict-meaning">${escapeHtml(sense.meaning)}</span>${more}</button>`;
-}
-
-// A line no meaning is known for. Its hint is in the source's own English.
-function looseLineHtml(line, e, l) {
-  return `<button type="button" class="dict-sense is-hindi" data-dict-hindi="${e}:${l}" aria-pressed="${isChosen(e, null, l)}"><span class="dict-hindi">${hindiLineHtml(line)}</span>${line.hint ? `<span class="dict-hint-en">${escapeHtml(line.hint)}</span>` : ""}</button>`;
-}
-
 function entryHtml(entry, e) {
-  // Hindi of no part of speech is the word's own, so it comes first, and not again under
-  // another entry of the same spelling.
-  const isRepeat = wordShown.entries.slice(0, e).some((other) => other.word === entry.word);
-  const lines = hindiOf(entry);
-  const parts = [...new Set([...(isRepeat ? [] : [""]), ...entry.senses.map((sense) => sense.pos), ...lines.map((line) => line.pos).filter(Boolean)])];
-  const groups = parts.map((pos) => {
-    const senses = entry.senses.map((sense, s) => {
-      if (sense.pos !== pos) return "";
-      const line = lines[lineOfMeaning(entry.senses, lines, s)];
-      return senseHtml(sense, e, s, line?.sense ? line : null);
-    }).join("");
-    const loose = lines.map((line, l) => (line.pos === pos && !line.sense ? looseLineHtml(line, e, l) : "")).join("");
-    const isMore = loose && lines.some((line) => line.pos === pos && line.sense);
-    return `${pos ? `<h3 class="dict-pos">${escapeHtml(pos)}</h3>` : ""}${isMore ? `${senses}<p class="dict-more">More Hindi for this word</p>${loose}` : loose + senses}`;
-  }).join("");
+  const groups = meaningGroupsHtml(meaningsOf(entry), (meaning, at, number) => {
+    const isMarked = entry.marked === at;
+    return `<button type="button" class="dict-sense${number ? " is-numbered" : ""}" data-dict-sense="${e}:${at}" aria-pressed="${isMarked}" title="${isMarked ? "Marked as the meaning that fits. Press to take the mark off" : "Press if this is the meaning that fits: it will be first"}">${number ? `<span class="dict-number">${number}</span>` : ""}${isMarked ? FITS_MARK : ""}${meaningHtml(meaning)}</button>`;
+  });
   const said = !dictionaryShows("hindi") || !entry.hindi || entry.hindi.length ? "" : `<p class="dict-none">${entry.hindiProblem ? `<strong>The Hindi isn't here yet.</strong> ${problemHtml(entry.hindiProblem)}` : "No Hindi for this word yet."}</p>`;
   // The first entry's word is the card's heading already.
   const head = e ? `<h2 class="dict-other">${escapeHtml(entry.word)} ${speakerHtml(entry.word)}</h2>${sayHtml(entry.word, entry.ipa)}` : "";
@@ -297,42 +271,34 @@ function settingsHtml() {
   return `<fieldset class="dict-settings" id="dictSettings"><legend>Show in the dictionary</legend>${switches}${canSpeak() ? "" : `<p class="dict-none">This device has no English voice, so there is no button to hear a word.</p>`}</fieldset>`;
 }
 
-// What the chosen meaning comes to, as it will be kept.
-function chosenWord() {
-  const [e, s, l] = wordShown.chosen;
-  const entry = wordShown.entries[e];
-  const sense = entry.senses[s];
-  const line = hindiOf(entry)[l];
-  return {
-    word: entry.word, ipa: entry.ipa, pos: sense?.pos || line?.pos || "", meaning: sense?.meaning || "",
-    hindi: line ? { formal: line.formal, everyday: line.everyday, ai: line.ai, from: line.from, formalOnly: line.formalOnly } : null
-  };
-}
-
+// That all of it is kept, said once and quietly. Nothing is asked.
 function savingHtml() {
-  const { entries, chosen } = wordShown;
-  const choices = entries.reduce((n, entry) => n + entry.senses.length + hindiOf(entry).length, 0);
-  if (entryShown().saved || choices < 2) return "";
-  const { hindi, meaning, word } = chosenWord();
-  const kept = [hindi && `<span lang="hi">${escapeHtml(hindiWordsOf(hindi))}</span>`, escapeHtml(meaning)].filter(Boolean).join(" · ");
-  const noHindi = !hindi && hindiOf(entryShown()).length ? " (no Hindi is known for this meaning)" : "";
-  return `<p class="dict-hint">Tap the meaning that fits. <span class="dict-saving">Saving${chosen[0] ? ` <strong>${escapeHtml(word)}</strong>` : ""}: ${kept}${noHindi}</span></p>`;
+  const { entries } = wordShown;
+  const counts = entries.map((entry) => meaningsOf(entry).length);
+  if (!counts.some((count) => count > 1)) return "";
+  const isMarked = entries.some((entry) => entry.marked !== -1);
+  const isSaved = entries.every((entry) => entry.saved);
+  const all = entries.length > 1 ? "every meaning" : counts[0] === 2 ? "both meanings" : `all ${counts[0]} meanings`;
+  const said = [!isSaved && `Saves ${all}${isMarked ? ", the marked one first" : ""}.`, !isMarked && "Tap one to put it first."].filter(Boolean).join(" ");
+  return said && `<p class="dict-hint">${said}</p>`;
 }
 
 // The file the word was met in, when its saved card is not listed there yet.
-function fileToAdd() {
-  const { saved } = entryShown();
+function fileToAdd({ saved }) {
   const find = fileFinder();
   const file = saved && find(wordShown.anchor);
   return file && !placesWithFiles(saved, find).some((place) => place.file?.key === file.key) ? file : null;
 }
 
-function saveHtml() {
-  const { saved } = entryShown();
-  if (!saved) return `<button type="button" class="dict-save" data-dict-save>&#43; Save word</button>`;
-  const file = fileToAdd();
-  return `<button type="button" class="dict-save is-saved" data-dict-words>&#10003; In your Words &middot; ${isMastered(saved) ? "Mastered" : "Learning"}</button>`
-    + (file ? `<button type="button" class="dict-save" data-dict-add title="It is in your Words from another file. Add it to the words of ${escapeHtml(file.title)}">&#43; Add to this file</button>` : "");
+// Two words found are two to save, and each button says which it is for.
+function saveHtml(entry, e) {
+  const { saved } = entry;
+  const isOneOf = wordShown.entries.length > 1;
+  const word = escapeHtml(entry.word);
+  if (!saved) return `<button type="button" class="dict-save" data-dict-save="${e}">&#43; Save ${isOneOf ? word : "word"}</button>`;
+  const file = fileToAdd(entry);
+  return `<button type="button" class="dict-save is-saved" data-dict-words="${e}">&#10003; ${isOneOf ? `${word} is in` : "In"} your Words &middot; ${isMastered(saved) ? "Mastered" : "Learning"}</button>`
+    + (file ? `<button type="button" class="dict-save" data-dict-add="${e}" title="It is in your Words from another file. Add it to the words of ${escapeHtml(file.title)}">&#43; Add ${isOneOf ? `${word} ` : ""}to this file</button>` : "");
 }
 
 // A button that is replaced by painting, found again by what it does.
@@ -363,7 +329,7 @@ function paintDictionary() {
     ${first && sentence ? `<p class="dict-sentence">${escapeHtml(sentence.before)}<mark>${escapeHtml(sentence.word)}</mark>${escapeHtml(sentence.after)}</p>` : ""}
     ${first ? savingHtml() : ""}
     <footer class="dict-foot">
-      ${first ? saveHtml() : ""}
+      ${first ? entries.map(saveHtml).join("") : ""}
       <button type="button" class="dict-web" data-dict-web>Search the web</button>
       ${from === "online" ? `<span class="dict-from">English from Wiktionary, online</span>` : ""}
     </footer>`;
@@ -374,32 +340,25 @@ function paintDictionary() {
 
 // ── What is pressed in it ───────────────────────────────────────────────────
 
-async function keepShownWord(write) {
+async function keepShownWord(entry, write) {
   const mine = lookupTurn;
-  const entry = entryShown();
   const saved = await write();
-  if (mine !== lookupTurn || !saved) return;
+  if (mine !== lookupTurn || !saved) return false;
   entry.saved = saved;
   paintDictionary();
+  return true;
 }
 
-// A word that is kept is kept with the meaning it has; another word in the same card
-// can still be gone to.
-function chooseShown(e, s, l) {
+// Marks a meaning, or takes its mark off. On a word that is saved it is written at once,
+// and put back if it could not be.
+async function markShown(e, at) {
   const entry = wordShown.entries[e];
-  const same = wordShown.chosen[0] === e;
-  if (entry.saved) {
-    if (same) return;
-    chooseEntry(e);
-  } else if (l === undefined) chooseMeaning(e, s);
-  else {
-    // A line of Hindi by itself keeps the meaning that is chosen, unless that is
-    // another word's, or another part of speech.
-    const { pos } = entry.hindi[l];
-    const keep = same && entry.senses[wordShown.chosen[1]]?.pos === pos;
-    wordShown.chosen = [e, keep ? wordShown.chosen[1] : entry.senses.findIndex((sense) => sense.pos === pos), l];
-  }
+  const before = entry.marked;
+  entry.marked = before === at ? -1 : at;
   paintDictionary();
+  if (!entry.saved || await keepShownWord(entry, () => markWordMeaning(entry.saved, meaningsOf(entry), entry.marked))) return;
+  entry.marked = before;
+  if (wordShown?.entries?.includes(entry)) paintDictionary();
 }
 
 function onDictionaryClick(event) {
@@ -417,16 +376,15 @@ function onDictionaryClick(event) {
   } else if (asks.dictWord) openDictionary({ ...wordShown, text: asks.dictWord });
   else if ("dictAgain" in asks) openDictionary({ ...wordShown, text: wordShown.asked });
   else if ("dictWords" in asks) {
-    const { id } = entryShown().saved;
+    const { id } = wordShown.entries[asks.dictWords].saved;
     closeDictionary();
+    closeWordView();
     openQuickNotesBoard({ tab: "words", showCard: id });
   } else if ("dictSave" in asks || "dictAdd" in asks) {
     target.disabled = true;
-    keepShownWord(() => ("dictAdd" in asks ? addWordPlace(entryShown().saved, { anchor, sentence }) : saveWord({ ...chosenWord(), sentence, anchor })))
+    const entry = wordShown.entries[asks.dictSave ?? asks.dictAdd];
+    const { word, ipa, marked } = entry;
+    keepShownWord(entry, () => ("dictAdd" in asks ? addWordPlace(entry.saved, { anchor, sentence }) : saveWord({ word, ipa, meanings: meaningsOf(entry), marked, sentence, anchor })))
       .finally(() => { target.disabled = false; });
-  } else if (asks.dictSense) chooseShown(...asks.dictSense.split(":").map(Number));
-  else if (asks.dictHindi) {
-    const [e, l] = asks.dictHindi.split(":").map(Number);
-    chooseShown(e, null, l);
-  }
+  } else if (asks.dictSense) markShown(...asks.dictSense.split(":").map(Number));
 }

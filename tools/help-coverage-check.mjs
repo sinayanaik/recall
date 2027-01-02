@@ -44,10 +44,11 @@ const help = start >= 0 && end > start
 // [what, module that does it, phrases the guide must hold (all of them)]
 const FEATURES = [
   ["Deleting a quick note", "src/quick-notes/store.js", ["deletes one note, with Undo"]],
-  ["Looking a word up", "src/dictionary/popup.js", ["one to three words", "open book", "Save word", "tap the one that fits first", "press Enter to look it up"]],
+  ["Looking a word up", "src/dictionary/popup.js", ["one to three words", "open book", "Save word", "every meaning it has", "tap it to put it first", "press Enter to look it up"]],
   ["A word's Hindi, and how it is said", "src/dictionary/hindi.js", ["Hindi and English", "Everyday", "AI was written by a computer", "in Hindi letters and in plain English", "chooses what it shows"]],
   ["Saved words, underlined and in several files", "src/dictionary/saved-marks.js", ["thin dotted line", "Add to this file", "Take out of this file"]],
   ["A file's own words", "src/panels/drawer-words.js", ["only the words saved from this file", "↪ Go to it"]],
+  ["A word at a time, by swiping", "src/quick-notes/word-view.js", ["Swipe left for the next word", "never changes anything", "one line for each word"]],
   ["Words exported", "src/quick-notes/words-export.js", ["for Excel (CSV), as Markdown, or for Anki"]],
   ["The dictionary offline, and what is asked online", "src/dictionary/download.js", ["Download the dictionary", "downloads by itself", "set to save data", "the card says what", "only that word is sent", "dictionaryapi.dev"]],
   ["Words, and practising them", "src/quick-notes/practise.js", ["▶ Practise", "Still learning or Mastered", "Mastered words are not asked again"]],

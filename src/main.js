@@ -145,6 +145,7 @@ import { openSectionStyle, openSectionStyleFromPanel, setOpenAppStyleHandler, se
 import { styleCoarsePointerMedia, styleMobileMedia } from "./ui/style-tokens.js?v=__BUILD__";
 import { setTheme, setThemeMenuOpen, setThemeRepaintHook } from "./ui/theme.js?v=__BUILD__";
 import { openPractise } from "./quick-notes/practise.js?v=__BUILD__";
+import { openWordOnBoard } from "./quick-notes/word-view.js?v=__BUILD__";
 import { boardExport, handleWordPress, wordsOnBoard } from "./quick-notes/words-tab.js?v=__BUILD__";
 import { openWordsExport } from "./quick-notes/words-export-dialog.js?v=__BUILD__";
 import { sentenceAroundRange, sentenceAroundSelection } from "./dictionary/context.js?v=__BUILD__";
@@ -2887,7 +2888,10 @@ el.qnSearch?.addEventListener("keydown", (event) => {
 });
 el.qnBody?.addEventListener("click", (event) => {
   if (qnBoard.tab === "words") {
-    handleWordPress(event, (text, rect) => openDictionary({ text, rect, savedAs: text }));
+    const lookUpWord = (text, rect) => openDictionary({ text, rect, savedAs: text });
+    const word = event.target.closest("[data-qw-open]");
+    if (word) openWordOnBoard(word.dataset.qwOpen, lookUpWord);
+    else handleWordPress(event, lookUpWord);
     return;
   }
   const jump = event.target.closest("[data-qn-jump]");

@@ -102,6 +102,8 @@ export function anyModalOpen() {
     document.getElementById("mermaidBuilderModal")?.hidden === false ||
     // Export words (src/quick-notes/words-export-dialog.js), there only while open.
     Boolean(document.getElementById("wordsExportModal")) ||
+    // The word view (src/quick-notes/word-view.js), the same.
+    Boolean(document.getElementById("qwView")) ||
     (el.stylePanel && !el.stylePanel.hidden) ||
     (el.storagePanel && !el.storagePanel.hidden) ||
     (el.bucketPanel && !el.bucketPanel.hidden) ||
