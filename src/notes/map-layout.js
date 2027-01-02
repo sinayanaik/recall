@@ -277,6 +277,11 @@ export function crossPath(a, b, { bend = 0.22 } = {}) {
 // then the shortest, bowed least. Its label goes at the first point along it
 // that is clear of every box and every label placed before it.
 //
+// Where every one of those crosses a box, or has no clear place for its label, there is
+// a second round: curves that leave one box by any of its sides and reach the other by
+// any of its, farther out each time, until one is clear. A link that is clear without it
+// is not put through it.
+//
 // Every candidate is tried in a fixed order and a later one must be strictly
 // better, so the same Map is routed the same way every time.
 
@@ -328,7 +333,7 @@ function routeRectsOverlap(a, b) {
 function routeRectOnAny(rect, boxes, grid) {
   for (let cx = Math.floor(rect.x / ROUTE_CELL); cx <= Math.floor((rect.x + rect.w) / ROUTE_CELL); cx += 1) {
     for (let cy = Math.floor(rect.y / ROUTE_CELL); cy <= Math.floor((rect.y + rect.h) / ROUTE_CELL); cy += 1) {
-      const list = grid.cells.get(`${cx},${cy}`);
+      const list = grid.cells.get(routeCell(cx, cy));
       if (list && list.some((k) => routeRectsOverlap(rect, boxes[k]))) return true;
     }
   }
@@ -341,6 +346,9 @@ const routeInflate = (r, by) => ({ x: r.x - by, y: r.y - by, w: r.w + by * 2, h:
 // of boxes (one paint) and asked by every line: a line looks only at the boxes
 // in the cells it passes through, not at every box of a Map of hundreds.
 const ROUTE_CELL = 160;
+// A cell's key, a number: two far-off cells that came to the same one would only be
+// looked in together, as every box found is then measured.
+const routeCell = (cx, cy) => cx * 65536 + cy;
 const routeGrids = new WeakMap();
 
 function routeGridOf(boxes) {
@@ -351,40 +359,62 @@ function routeGridOf(boxes) {
   rects.forEach((r, i) => {
     for (let cx = Math.floor(r.x / ROUTE_CELL); cx <= Math.floor((r.x + r.w) / ROUTE_CELL); cx += 1) {
       for (let cy = Math.floor(r.y / ROUTE_CELL); cy <= Math.floor((r.y + r.h) / ROUTE_CELL); cy += 1) {
-        const key = `${cx},${cy}`;
+        const key = routeCell(cx, cy);
         const list = cells.get(key);
         if (list) list.push(i); else cells.set(key, [i]);
       }
     }
   });
-  grid = { rects, cells };
+  grid = { boxes, rects, cells };
   routeGrids.set(boxes, grid);
   return grid;
 }
 
-// The boxes a path's points pass through (but `skip`, its own two ends), and
-// its length.
-function routeScorePath(points, grid, skip) {
+// The boxes a path's points pass through or within ROUTE_BOX_PAD of (but `skip`, its
+// own two ends), how many of those it is really in, and its length. Not finished, and
+// null, once that is more than `most` boxes.
+function routeScorePath(points, grid, skip, most = Infinity) {
   const hit = new Set();
+  const into = new Set();
   let length = 0;
-  for (let i = 1; i < points.length; i += 1) {
-    const [x1, y1] = points[i - 1];
-    const [x2, y2] = points[i];
+  for (let i = 2; i < points.length; i += 2) {
+    const x1 = points[i - 2];
+    const y1 = points[i - 1];
+    const x2 = points[i];
+    const y2 = points[i + 1];
     length += Math.hypot(x2 - x1, y2 - y1);
     for (let cx = Math.floor(Math.min(x1, x2) / ROUTE_CELL); cx <= Math.floor(Math.max(x1, x2) / ROUTE_CELL); cx += 1) {
       for (let cy = Math.floor(Math.min(y1, y2) / ROUTE_CELL); cy <= Math.floor(Math.max(y1, y2) / ROUTE_CELL); cy += 1) {
-        const list = grid.cells.get(`${cx},${cy}`);
+        const list = grid.cells.get(routeCell(cx, cy));
         if (!list) continue;
         for (const k of list) {
-          if (!hit.has(k) && !skip.has(k) && routeSegmentHitsRect(x1, y1, x2, y2, grid.rects[k])) hit.add(k);
+          if (into.has(k) || skip.has(k) || !routeSegmentHitsRect(x1, y1, x2, y2, grid.rects[k])) continue;
+          hit.add(k);
+          if (hit.size > most) return null;
+          if (routeSegmentHitsRect(x1, y1, x2, y2, grid.boxes[k])) into.add(k);
         }
       }
     }
   }
-  return { hits: hit.size, length, blockers: [...hit].map((k) => grid.rects[k]) };
+  return { hits: hit.size, into: into.size, length, blockers: [...hit].map((k) => grid.rects[k]) };
 }
 
-const routeSample = (cubic) => Array.from({ length: ROUTE_SAMPLES + 1 }, (_, i) => routeCubicAt(cubic, i / ROUTE_SAMPLES));
+// The points along a curve, x, y, x, y… — in one array used again for the next curve, as
+// a Map of hundreds of boxes tries tens of thousands of them.
+const routePoints = new Float64Array((ROUTE_SAMPLES + 1) * 2);
+const ROUTE_WEIGHTS = Array.from({ length: ROUTE_SAMPLES + 1 }, (_, i) => {
+  const t = i / ROUTE_SAMPLES;
+  const s = 1 - t;
+  return [s * s * s, 3 * s * s * t, 3 * s * t * t, t * t * t];
+});
+function routeSample([p0, p1, p2, p3]) {
+  for (let i = 0; i <= ROUTE_SAMPLES; i += 1) {
+    const w = ROUTE_WEIGHTS[i];
+    routePoints[i * 2] = w[0] * p0[0] + w[1] * p1[0] + w[2] * p2[0] + w[3] * p3[0];
+    routePoints[i * 2 + 1] = w[0] * p0[1] + w[1] * p1[1] + w[2] * p2[1] + w[3] * p3[1];
+  }
+  return routePoints;
+}
 
 // A curve from box `a` to box `b` that passes through (mx, my) at its middle.
 function routeCurveThrough(a, b, mx, my) {
@@ -393,12 +423,45 @@ function routeCurveThrough(a, b, mx, my) {
   return routeQuadToCubic([x1, y1], [2 * mx - (x1 + x2) / 2, 2 * my - (y1 + y2) / 2], [x2, y2]);
 }
 
+// How far out of a box a way round goes before it turns, nearest first.
+const ROUTE_ROUNDS = [40, 80, 130, 200, 300, 450, 650];
+const ROUTE_BALANCE = [[1, 1], [1, 0.4], [0.4, 1]];
+// Where a line can leave a box: [along, down, and the way out], from its middle and, as
+// boxes are wide, from near the ends of its top and bottom.
+const ROUTE_DOORS = [[0.5, 0, 0, -1], [0.5, 1, 0, 1], [0, 0.5, -1, 0], [1, 0.5, 1, 0], [0.12, 0, 0, -1], [0.88, 0, 0, -1], [0.12, 1, 0, 1], [0.88, 1, 0, 1]];
+
+// Whether a curve comes back over `r`, the box it left or the one it is going to.
+function routeComesBackOver(points, r) {
+  for (let i = 2; i < points.length - 2; i += 2) {
+    if (points[i] > r.x && points[i] < r.x + r.w && points[i + 1] > r.y && points[i + 1] < r.y + r.h) return true;
+  }
+  return false;
+}
+
+// The ways from `a` to `b` that go `out` before they turn: [{ cubic, bend, round }].
+function routeWaysRound(a, b, out) {
+  const ways = [];
+  for (const [au, av, anx, any] of ROUTE_DOORS) {
+    const p0 = [a.x + a.w * au, a.y + a.h * av];
+    for (const [bu, bv, bnx, bny] of ROUTE_DOORS) {
+      const p3 = [b.x + b.w * bu, b.y + b.h * bv];
+      for (const [fromA, fromB] of ROUTE_BALANCE) {
+        const cubic = [p0, [p0[0] + anx * out * fromA, p0[1] + any * out * fromA], [p3[0] + bnx * out * fromB, p3[1] + bny * out * fromB], p3];
+        const [mx, my] = routeCubicAt(cubic, 0.5);
+        ways.push({ cubic, bend: Math.hypot(mx - (p0[0] + p3[0]) / 2, my - (p0[1] + p3[1]) / 2), round: true });
+      }
+    }
+  }
+  return ways;
+}
+
 // `a`, `b`: the two boxes. `boxes`: every box drawn, the two ends among them
 // or not. `labels`: label rects already placed (added to by this one).
 // `labelSize`: { w, h } of this one's label, or null for none. `avoid`: the
 // cubics already drawn between the same two boxes, which this one should not
-// lie on. Answers { d, cubic, mid, label: [x, y] | null, hits }.
-export function routeCross(a, b, { boxes = [], labels = [], labelSize = null, avoid = [] } = {}) {
+// lie on. `quick`: only the first round, for a line that is being dragged.
+// Answers { d, cubic, mid, label: [x, y] | null, hits }.
+export function routeCross(a, b, { boxes = [], labels = [], labelSize = null, avoid = [], quick = false } = {}) {
   const grid = routeGridOf(boxes);
   const same = (r, q) => r === q || (r.x === q.x && r.y === q.y && r.w === q.w && r.h === q.h);
   const skip = new Set();
@@ -441,12 +504,22 @@ export function routeCross(a, b, { boxes = [], labels = [], labelSize = null, av
     return Math.hypot(m1[0] - m2[0], m1[1] - m2[1]) < 18;
   });
   let best = null;
-  cands.forEach((cand) => {
-    const { hits, length } = routeScorePath(routeSample(cand.cubic), grid, skip);
+  const consider = (cand) => {
+    const points = routeSample(cand.cubic);
+    if (cand.round && (routeComesBackOver(points, a) || routeComesBackOver(points, b))) return;
+    const path = routeScorePath(points, grid, skip, best ? best.hits : Infinity);
+    if (!path) return;
+    const { hits, into, length } = path;
+    // Close by a box is better than through it.
+    const bare = hits * 1000 + into * 500 + (onAnother(cand.cubic) ? 500 : 0) + length + cand.bend * 0.3;
+    if (best && bare >= best.score - 1e-6) return;
     const label = placeLabel(cand.cubic);
-    const score = hits * 1000 + (labelSize && !label ? 300 : 0) + (onAnother(cand.cubic) ? 500 : 0) + length + cand.bend * 0.3;
+    const score = bare + (labelSize && !label ? 300 : 0);
     if (!best || score < best.score - 1e-6) best = { ...cand, hits, label, score };
-  });
+  };
+  cands.forEach(consider);
+  const wanting = () => best.hits || (labelSize && !best.label);
+  for (let i = 0; !quick && wanting() && i < ROUTE_ROUNDS.length; i += 1) routeWaysRound(a, b, ROUTE_ROUNDS[i]).forEach(consider);
   const c = best.cubic;
   const r1 = (n) => Math.round(n * 10) / 10;
   let labelAt = null;

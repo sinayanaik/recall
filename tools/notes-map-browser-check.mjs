@@ -769,19 +769,25 @@ try {
     const mr = more.getBoundingClientRect();
     const hr = head.getBoundingClientRect();
     const fold = head.querySelector('[data-map-action="fold-all"]').getBoundingClientRect();
-    return { moreIn: mr.width > 0 && mr.right <= hr.right + 1 && mr.left >= hr.left, foldIn: fold.right <= hr.right && fold.width > 0, h: Math.round(head.getBoundingClientRect().height), compact: head.classList.contains("is-compact"), tight: head.classList.contains("is-tight"), more: getComputedStyle(more).display !== "none", toCanvas: getComputedStyle(toCanvas).display !== "none", wraps: head.scrollWidth > head.clientWidth + 1 };
+    // Fold all is the last to go into ⋯, and only when there is no room for it: with a
+    // wider letter than Inter's (the CI runner's, and some phones') there is not.
+    const tiny = head.classList.contains("is-tiny");
+    head.classList.remove("is-tiny");
+    const noRoom = head.scrollWidth > head.clientWidth + 1;
+    head.classList.toggle("is-tiny", tiny);
+    return { moreIn: mr.width > 0 && mr.right <= hr.right + 1 && mr.left >= hr.left, foldIn: fold.right <= hr.right && fold.width > 0, foldAway: tiny && noRoom, h: Math.round(head.getBoundingClientRect().height), compact: head.classList.contains("is-compact"), tight: head.classList.contains("is-tight"), more: getComputedStyle(more).display !== "none", toCanvas: getComputedStyle(toCanvas).display !== "none", wraps: head.scrollWidth > head.clientWidth + 1 };
   }`);
   const wide = await headOf();
   check("a wide Map has every tool on its one row, and no ⋯", !wide.compact && !wide.tight && !wide.more && wide.toCanvas && wide.h < 50, JSON.stringify(wide));
   await page.call("Emulation.setDeviceMetricsOverride", { width: 412, height: 900, deviceScaleFactor: 1, mobile: true });
   await settle(900);
   const narrow = await headOf();
-  check("on a phone the tools are one row — Leaves to Fold all and ⋯ in sight, the rest folded into ⋯", narrow.compact && narrow.more && narrow.moreIn && narrow.foldIn && !narrow.toCanvas && narrow.h < 50, JSON.stringify(narrow));
+  check("on a phone the tools are one row — Leaves to Fold all and ⋯ in sight, the rest folded into ⋯", narrow.compact && narrow.more && narrow.moreIn && (narrow.foldIn || narrow.foldAway) && !narrow.toCanvas && narrow.h < 50, JSON.stringify(narrow));
   await snap("map-phone-row.png");
   await pressAt('#notesMapStage .map-head [data-map-action="more"]');
   await settle(250);
   const moreMenu = await page.evaluate(`() => { const p = document.querySelector("#notesMapStage .map-popover"); return p.hidden ? null : { items: [...p.querySelectorAll(".md-menu-item")].map((b) => b.textContent.trim()), caption: p.querySelector(".map-popover-title")?.textContent || "" }; }`);
-  check("...and ⋯ holds them, under the Map's counts", moreMenu && moreMenu.items.includes("To the Canvas") && moreMenu.items.includes("Reset layout") && moreMenu.items.includes("Fit") && /headings/.test(moreMenu.caption), JSON.stringify(moreMenu));
+  check("...and ⋯ holds them, under the Map's counts", moreMenu && moreMenu.items.includes("To the Canvas") && moreMenu.items.includes("Reset layout") && moreMenu.items.includes("Fit") && moreMenu.items.includes("Fold all") === !narrow.foldIn && /headings/.test(moreMenu.caption), JSON.stringify(moreMenu));
   await snap("map-phone-more.png");
   await page.call("Emulation.setDeviceMetricsOverride", { width: 1500, height: 950, deviceScaleFactor: 1, mobile: false });
   await settle(600);

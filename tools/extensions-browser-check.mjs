@@ -67,7 +67,10 @@ writeFileSync(path.join(profile, "Default", "Preferences"), JSON.stringify({
 }));
 const chrome = await launchChrome(chromePath, [
   `--disable-extensions-except=${EXT}`,
-  `--load-extension=${EXT}`
+  `--load-extension=${EXT}`,
+  // One of the cases is an embed that can not load. It is YouTube's, and on a machine with
+  // the internet it would.
+  "--host-resolver-rules=MAP *.youtube.com ~NOTFOUND"
 ], { windowSize: "1280,900", profile });
 const client = await connect(chrome.wsUrl);
 
@@ -910,7 +913,7 @@ try {
     check("media: tapping the video's picture opens the post it was in", linkTo("https://example.org/post/42").some((l) => l.w > 150 && l.h > 80), JSON.stringify(linkTo("https://example.org/post/42")));
     check("media: no grey link box for a video that played", !/Video:/.test(text), text.slice(0, 300));
     check("media: the caption names the video", /Sunsetoverthebay/.test(text));
-    // youtube.com is out of reach here: Chrome shows its error page in the frame.
+    // youtube.com is out of reach (the flag this Chrome was started with): it shows its error page in the frame.
     check("media: an embed that could not load is the link box, not Chrome's error page", /Embeddedcontent:AYouTubevideo/.test(text) && lastJob.frames === 4, `${lastJob.frames} pictures`);
     check("media: a YouTube embed links to the video's own page", linkTo("https://www.youtube.com/watch?v=abc123XYZ00&t=30s").length > 0, JSON.stringify(links.map((l) => l.url)));
     check("media: a moving picture links to its moving original", linkTo(GIF).length > 0 && lastJob.moving >= 1, JSON.stringify(links.map((l) => l.url)));

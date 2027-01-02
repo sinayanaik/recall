@@ -750,8 +750,8 @@ function mapPaintEdges() {
 
 // Finds a way for each of `wanted`, round the boxes as they are now, clear of
 // the labels of the lines that are not being routed and of any other line
-// between the same two boxes.
-function mapRouteLines(wanted) {
+// between the same two boxes. `quick` while they are being dragged.
+function mapRouteLines(wanted, { quick = false } = {}) {
   const { layout, lines: { lines } } = mapCurrent;
   const again = new Set(wanted);
   const boxes = mapDrawnRects();
@@ -770,7 +770,7 @@ function mapRouteLines(wanted) {
     const a = layout.pos.get(line.edge.drawnFrom);
     const b = layout.pos.get(line.edge.drawnTo);
     if (!a || !b) return;
-    const routed = routeCross(a, b, { boxes, labels, labelSize: line.size, avoid: byPair.get(mapPairOf(line.edge)) || [] });
+    const routed = routeCross(a, b, { boxes, labels, labelSize: line.size, avoid: byPair.get(mapPairOf(line.edge)) || [], quick });
     line.rect = line.size ? labels[labels.length - 1] : null;
     mapPlaceLine(line, routed);
     keep(line);
@@ -795,7 +795,7 @@ function mapDragLines(moved) {
     line.shift = [line.shift[0] + a[0], line.shift[1] + a[1]];
     [line.group, line.text, line.back].forEach((part) => part?.setAttribute("transform", `translate(${line.shift[0]} ${line.shift[1]})`));
   });
-  if (stretched.length) mapRouteLines(stretched);
+  if (stretched.length) mapRouteLines(stretched, { quick: true });
 }
 
 // ── Pan and zoom ──────────────────────────────────────────────────────────

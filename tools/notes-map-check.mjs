@@ -592,6 +592,49 @@ must("a line goes round a box between its ends, and its label sits on no box", (
   return r.hits === 0 && !onBox || JSON.stringify(r);
 });
 
+// The Map of a short note, as boxes: the one link that has to leave by one side and
+// arrive by another, over everything between. No arc from middle to middle is clear.
+must("a line with no clear arc leaves by another side, and a dragged one does not look for it", () => {
+  const boxes = [[-15, -17, 31, 34], [80, -73, 66, 52], [210, -153, 73, 52], [210, -93, 80, 52], [354, -105, 136, 34], [354, -63, 122, 34], [210, -33, 73, 34], [210, 15, 115, 34],
+    [389, 15, 108, 34], [80, 89, 66, 52], [210, 77, 80, 34], [210, 119, 129, 34], [-159, -72, 80, 52], [-194, 8, 115, 52], [-331, -4, 73, 34], [-345, 38, 87, 34]].map(([x, y, w, h]) => ({ x, y, w, h }));
+  const full = layout.routeCross(boxes[8], boxes[12], { boxes });
+  const quick = layout.routeCross(boxes[8], boxes[12], { boxes, quick: true });
+  return full.hits === 0 && quick.hits > 0 || JSON.stringify([full, quick]);
+});
+
+// A box is as wide as its words in whatever font the device has, and a link that was
+// clear in Inter went through a box in another. So: the same note at many letter widths.
+must("no link of a short note crosses a box, nor its label sits on one, however wide the letters", () => {
+  const m = build(`# Forces\n\n- **Gravity:** pulls masses together → causes [[#Orbits]]\n- **Friction** — resists sliding\n- Tension\n\n## Newton's laws\n\n**Every action** has an equal and opposite reaction. → explains [[#Momentum]]\n\n# Orbits\n\nAn orbit is a fall that keeps missing.\n\n- Ellipses\n- Escape velocity → needs [[#Energy budget]]\n\n# Momentum\n\nMass times velocity.\n\n# Energy budget\n\n**Kinetic** and **potential** trade places. → see also [[#Forces]]\n`);
+  const bad = [];
+  for (let letter = 5.5; letter <= 8.5; letter += 0.1) {
+    const sizes = new Map(m.nodes.map((n) => {
+      const width = 24 + (n.plain || "x").length * letter;
+      return [n.key, { w: Math.round(Math.min(250, width)), h: 16 + 18 * Math.ceil(width / 250) + (n.summary ? 18 : 0) }];
+    }));
+    const { pos } = layout.layoutMap(m, sizes);
+    const boxes = [...pos.values()];
+    const labels = [];
+    const links = edgesOf(m, model.MAP_EDGE_LINK);
+    if (links.length !== 4) return `${links.length} links`;
+    links.forEach((e) => {
+      const size = { w: 10 + e.label.length * letter, h: 14 };
+      const r = layout.routeCross(pos.get(e.from), pos.get(e.to), { boxes, labels, labelSize: size });
+      const [x, y] = r.label;
+      const onBox = boxes.some((q) => x - size.w / 2 < q.x + q.w && q.x < x + size.w / 2 && y - size.h / 2 < q.y + q.h && q.y < y + size.h / 2);
+      if (r.hits || onBox) bad.push(`${letter.toFixed(1)} ${e.label}${onBox ? " (label)" : ""}`);
+    });
+  }
+  return bad.length === 0 || bad.join(", ");
+});
+
+must("a line that is clear at once is not sent round", () => {
+  const a = { x: 0, y: 0, w: 100, h: 40 };
+  const b = { x: 400, y: 30, w: 100, h: 40 };
+  const far = { x: 180, y: 400, w: 140, h: 60 };
+  return layout.routeCross(a, b, { boxes: [a, b, far] }).d === layout.routeCross(a, b, { boxes: [a, b, far], quick: true }).d;
+});
+
 must("two lines between the same two boxes are drawn apart", () => {
   const a = { x: 0, y: 0, w: 100, h: 40 };
   const b = { x: 400, y: 100, w: 100, h: 40 };

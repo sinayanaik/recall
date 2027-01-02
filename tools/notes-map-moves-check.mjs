@@ -557,15 +557,25 @@ try {
   check("on a phone Find is on the row, and its bar is all in reach", phone.tool && phone.field.length === 4 && phone.field.every(Boolean) && phone.count === "1 of 1" && phone.wide <= 390, phone);
   await snap("find-phone.png");
   const rows = {};
+  let roomForFold = true;
   for (const width of [412, 390, 360]) {
     await page.call("Emulation.setDeviceMetricsOverride", { width, height: 800, deviceScaleFactor: 1, mobile: true });
     await settle(400);
+    // "Fold all" is the last to go into ⋯, and only when there is no room for it.
+    if (width === 412) roomForFold = await page.evaluate(`() => {
+      const head = document.querySelector("#notesMapStage .map-head");
+      const tiny = head.classList.contains("is-tiny");
+      head.classList.remove("is-tiny");
+      const fits = head.scrollWidth <= head.clientWidth + 1;
+      head.classList.toggle("is-tiny", tiny);
+      return fits;
+    }`);
     rows[width] = await page.evaluate(`() => [...document.querySelectorAll("#notesMapStage .map-head .map-tool")].filter((n) => n.offsetWidth).map((n) => {
       const r = n.getBoundingClientRect();
       return [n.textContent, [r.left + 3, r.right - 3].every((x) => x < innerWidth && n.contains(document.elementFromPoint(x, r.top + r.height / 2)))];
     })`);
   }
-  check("...and no tool on its row is under another, at any phone's width", Object.values(rows).every((row) => row.length >= 5 && row.every(([, clear]) => clear) && row.some(([name]) => name === "Find")) && rows[412].some(([name]) => name === "Fold all"), rows);
+  check("...and no tool on its row is under another, at any phone's width", Object.values(rows).every((row) => row.length >= 5 && row.every(([, clear]) => clear) && row.some(([name]) => name === "Find")) && rows[412].some(([name]) => name === "Fold all") === roomForFold, { rows, roomForFold });
   await pressKey("Escape");
   }
 
