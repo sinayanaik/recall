@@ -1,7 +1,7 @@
 // Words: what the dictionary saved, kept where the quick notes are.
 //
 // A word is a card in the quick notes file, like a pin: the question is the word
-// and the answer is what it means and the sentence it was met in. That is the
+// and the answer is everything it means and the sentence it was met in. That is the
 // whole storage. It syncs, is backed up, keeps its link to where it was found
 // and can be deleted with Undo because a quick note can — no table of its own,
 // and no SQL for anyone to run.
@@ -38,8 +38,9 @@ export function findSavedWord(cards, word) {
 
 // The answer is Markdown, because a card's is, but what goes in it is not: a
 // sentence out of a PDF can hold $ and * and < and must come out as it went in.
-export const escapeWordText = (text) => String(text || "").replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]<>$#|~=^]/g, "\\$&");
-const unescapeWordText = (text) => String(text || "").replace(/\\([\\`*_{}[\]<>$#|~=^])/g, "$1");
+// A dash is only anything at the start of a line, where it would begin a list.
+export const escapeWordText = (text) => String(text || "").replace(/\s+/g, " ").trim().replace(/[\\`*_{}[\]<>$#|~=^]|^-/g, "\\$&");
+const unescapeWordText = (text) => String(text || "").replace(/\\([\\`*_{}[\]<>$#|~=^-])/g, "$1");
 
 // The Hindi has a line of its own, which reads as one in Cards and is taken apart
 // again here: हिन्दी: उज्ज्वल · चमकीला (बोलचाल). The everyday words are the ones marked;
@@ -82,34 +83,91 @@ function sentenceMarkdown(sentence) {
   return `${escapeWordText(sentence.before)}${space(sentence.before, /\s$/)}**${escapeWordText(sentence.word)}**${space(sentence.after, /^\s/)}${escapeWordText(sentence.after)}`;
 }
 
-// `sentence` is { before, word, after } (src/dictionary/context.js) or null;
-// `hindi` is { formal, everyday, ai, from, formalOnly } or null.
-export function wordAnswer({ pos = "", ipa = "", meaning = "", hindi = null, sentence = null }) {
+// ── Every meaning ───────────────────────────────────────────────────────────
+//
+// A meaning is { pos, hindi, meaning, example, synonyms }. The first of a word's is at
+// the head of its answer, as the only one used to be, and the others are a list under
+// the sentence:
+//
+//   *noun* · /ˈdʒʌstɪs/
+//   हिन्दी: न्याय
+//   **the quality of being just or fair**
+//   > He sought **justice** for all.
+//   - *noun*
+//     हिन्दी: न्यायाधीश
+//     a public official who decides in a court
+//     *“example”*
+//     Also: judge, jurist
+//
+// Bold is the mark for "this is the one that fits the sentence", and the one marked is
+// the one that is first. Nothing has to be marked.
+
+const exampleLine = (example) => example && `*“${escapeWordText(example)}”*`;
+const alsoLine = (synonyms) => synonyms && `Also: ${escapeWordText(synonyms)}`;
+
+// A meaning's lines after its part of speech. Bold goes on the English, or on the Hindi
+// where that is all there is.
+function meaningLines({ hindi = null, meaning = "", example = "", synonyms = "" }, fits = false) {
+  const marked = (text, isMarked) => (text && isMarked ? `**${text}**` : text);
+  const english = escapeWordText(meaning);
+  return [marked(hindi && escapeWordText(hindiLine(hindi)), fits && !english), marked(english, fits), exampleLine(example), alsoLine(synonyms)];
+}
+
+// `sentence` is { before, word, after } (src/dictionary/context.js) or null; `hindi` is
+// { formal, everyday, ai, from, formalOnly } or null; `more` is the other meanings.
+export function wordAnswer({ pos = "", ipa = "", sentence = null, fits = false, more = [], ...first }) {
   const head = [pos && `*${escapeWordText(pos)}*`, ipa && `/${escapeWordText(ipa)}/`].filter(Boolean).join(" · ");
-  const parts = [head, hindi && escapeWordText(hindiLine(hindi)), escapeWordText(meaning)];
+  const parts = [head, ...meaningLines(first, fits)];
   if (sentence?.word) parts.push(`> ${sentenceMarkdown(sentence)}`);
+  for (const other of more) {
+    const lines = [other.pos && `*${escapeWordText(other.pos)}*`, ...meaningLines(other)].filter(Boolean);
+    if (lines.length) parts.push(`- ${lines.join("\n\n  ")}`);
+  }
   return parts.filter(Boolean).join("\n\n");
 }
 
-// The same, read back: { pos, ipa, hindi, meaning, sentence }. Lenient, because the
-// card can be edited in Cards like any other: what is not recognised is meaning.
+const WHOLLY_BOLD = /^\*\*((?:[^*\\]|\\.)+)\*\*$/;
+const EXAMPLE_LINE = /^\*“((?:[^*\\]|\\.)*)”\*$/;
+const POS_LINE = /^\*((?:[^*\\]|\\.)+)\*$/;
+
+// The same, read back: the first meaning's own fields, with { ipa, sentence, fits, more }.
+// Lenient, because the card can be edited in Cards like any other: what is not recognised
+// is meaning.
 export function readWordAnswer(answer) {
-  const out = { pos: "", ipa: "", hindi: null, meaning: "", sentence: null };
-  const meaning = [];
+  const out = { pos: "", ipa: "", hindi: null, meaning: "", example: "", synonyms: "", sentence: null, fits: false, more: [] };
   const quote = [];
+  let into = out;
   String(answer || "").split(/\r?\n/).forEach((line, i) => {
-    const text = line.trim();
+    let text = line.trim();
     if (!text) return;
     const head = i === 0 ? /^(?:\*((?:[^*\\]|\\.)+)\*)?(?:(?:^| · )\/(.+)\/)?$/.exec(text) : null;
-    const hindi = out.hindi ? null : readHindiLine(unescapeWordText(text));
     if (head && (head[1] || head[2])) {
       out.pos = unescapeWordText(head[1]);
       out.ipa = unescapeWordText(head[2]);
-    } else if (hindi) out.hindi = hindi;
-    else if (/^>/.test(text)) quote.push(text.replace(/^>\s?/, ""));
-    else meaning.push(unescapeWordText(text));
+      return;
+    }
+    if (/^>/.test(text)) { quote.push(text.replace(/^>\s?/, "")); return; }
+    let isNew = false;
+    if (/^-\s/.test(text)) {
+      text = text.replace(/^-\s+/, "");
+      into = { pos: "", hindi: null, meaning: "", example: "", synonyms: "" };
+      out.more.push(into);
+      isNew = true;
+    }
+    const pos = isNew && !EXAMPLE_LINE.test(text) ? POS_LINE.exec(text) : null;
+    if (pos) { into.pos = unescapeWordText(pos[1]); return; }
+    const bold = WHOLLY_BOLD.exec(text);
+    if (bold) {
+      text = bold[1];
+      if (into === out) out.fits = true;
+    }
+    const example = into.meaning && EXAMPLE_LINE.exec(text);
+    const hindi = into.hindi ? null : readHindiLine(unescapeWordText(text));
+    if (example) into.example = unescapeWordText(example[1]);
+    else if (hindi) into.hindi = hindi;
+    else if (into.meaning && /^Also: /.test(text)) into.synonyms = unescapeWordText(text.slice(6));
+    else into.meaning = [into.meaning, unescapeWordText(text)].filter(Boolean).join(" ");
   });
-  out.meaning = meaning.join(" ");
   const sentence = quote.join(" ");
   if (sentence) {
     const marked = /^(.*?)\*\*((?:[^*\\]|\\.)+)\*\*(.*)$/.exec(sentence);
@@ -118,6 +176,52 @@ export function readWordAnswer(answer) {
       : { before: unescapeWordText(sentence), word: "", after: "" };
   }
   return out;
+}
+
+// The meanings in an answer that was read, the first first.
+export function meaningsKept({ pos, hindi, meaning, example, synonyms, more }) {
+  return [{ pos, hindi, meaning, example, synonyms }, ...more].filter((each) => each.meaning || each.hindi);
+}
+
+export const isSameHindi = (a, b) => Boolean(a && b && a.formal === b.formal && a.everyday === b.everyday);
+
+// Where one meaning is in a list of them, or -1. By the English, and the Hindi with it
+// where the same English is there twice; and by the Hindi alone where there is no English.
+export function findMeaning(meanings, { pos, meaning, hindi }) {
+  const isIts = (each) => each.pos === pos && isSameHindi(each.hindi, hindi);
+  const both = meanings.findIndex((each) => isIts(each) && each.meaning === meaning);
+  if (both !== -1) return both;
+  return meanings.findIndex(meaning ? (each) => each.pos === pos && each.meaning === meaning : isIts);
+}
+
+// What a card says of a meaning, and the dictionary where the card says nothing.
+export const filledFrom = (own, theirs) => ({
+  pos: own.pos, hindi: own.hindi || theirs.hindi, meaning: own.meaning || theirs.meaning, example: own.example || theirs.example, synonyms: own.synonyms || theirs.synonyms
+});
+
+// The answer a word is saved with: every one of `meanings`, and first the one at
+// `marked`, if it is not -1.
+export function wholeWordAnswer({ ipa = "", sentence = null, meanings, marked = -1 }) {
+  const first = meanings[marked] || meanings[0] || {};
+  return wordAnswer({ ...first, ipa, sentence, fits: Boolean(meanings[marked]), more: meanings.filter((each) => each !== first) });
+}
+
+// The answer of a saved word with another of its meanings marked: the one at `marked`
+// in `meanings`, the dictionary's, or none when that is -1. What the card has and those
+// have not is kept: in front of the rest where somebody wrote it, and after them where it
+// is only Hindi, which is what the card shows none of with the Hindi switched off.
+export function remarkedAnswer(answer, meanings, marked) {
+  const kept = readWordAnswer(answer);
+  const all = [...meanings];
+  const own = [];
+  for (const mine of meaningsKept(kept)) {
+    const at = findMeaning(meanings, mine);
+    if (at === -1) own.push(mine);
+    else all[at] = filledFrom(mine, meanings[at]);
+  }
+  const written = own.filter((each) => each.meaning);
+  const hindiOnly = own.filter((each) => !each.meaning);
+  return wholeWordAnswer({ ipa: kept.ipa, sentence: kept.sentence, meanings: [...written, ...all, ...hindiOnly], marked: marked < 0 ? -1 : written.length + marked });
 }
 
 // What a practice round asks: words still being learnt, in no order, a round's

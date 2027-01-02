@@ -6,8 +6,9 @@
 // tools/dictionary-check.mjs asks whether the dictionary is right and
 // tools/quick-notes-check.mjs whether what is saved survives. This is what is between
 // them, in the real app: the word that has to stay lit while its card is open and to go
-// dark however the card is closed; the Hindi that goes with the meaning pressed; one
-// word met in two files, which is one word and in both of their lists; the drawer and
+// dark however the card is closed; the Hindi that goes with each meaning; every meaning
+// kept with one press, and read again a word at a time, a swipe apart; one word met in two
+// files, which is one word and in both of their lists; the drawer and
 // the lines under saved words, which are only ever the open file's; and a list exported
 // four ways and read back. And the dictionary itself: on a network that refuses
 // compressed files, on one that refuses it altogether, and fetched without being asked.
@@ -292,10 +293,6 @@ const CASES = [
       await t.lookUpInNotes("Justice");
       await ready();
       const senses = [...document.querySelectorAll("#dictPop [data-dict-sense]")].map((n) => [n.querySelector(".dict-hindi")?.textContent || "", n.querySelector(".dict-meaning").textContent]);
-      const saving = text(".dict-saving");
-      const judge = [...document.querySelectorAll("#dictPop [data-dict-sense]")].find((n) => /न्यायाधीश/.test(n.textContent));
-      judge.click();
-      const savingJudge = text(".dict-saving");
       await saveIt();
       const savedAnswer = (await t.local()).find((c) => c.question === "justice").answer;
       // A dictionary's everyday word and an AI's formal one: the label is the formal word's.
@@ -326,7 +323,7 @@ const CASES = [
       let online = null;
       window.fetch = (url, options) => (!String(url).includes("dictionaryapi.dev") ? real(url, options) : online ? Promise.resolve(new Response(JSON.stringify(online))) : Promise.reject(new TypeError("Failed to fetch")));
       await t.lookUpInNotes("with");
-      const withWord = await t.until(() => $("#dictPop [data-dict-hindi]") && $("#dictPop").innerText);
+      const withWord = await t.until(() => $("#dictPop .dict-hindi") && $("#dictPop").innerText);
       await t.until(() => !/Looking for/.test(text("#dictPop .dict-body")));
       await saveIt();
       const withAnswer = (await t.local()).find((c) => c.question === "with").answer;
@@ -335,10 +332,7 @@ const CASES = [
       await t.lookUpInNotes("and");
       await t.until(() => $("#dictPop [data-dict-sense]"));
       await ready();
-      const andCard = { first: $("#dictPop .dict-sense").textContent, lines: document.querySelectorAll("#dictPop [data-dict-hindi]").length, saving: text(".dict-saving") };
-      [...document.querySelectorAll("#dictPop [data-dict-sense]")].at(-1).click();
-      andCard.twin = text(".dict-saving");
-      $("#dictPop [data-dict-sense]").click();
+      const andCard = { first: $("#dictPop .dict-sense").textContent, twin: [...document.querySelectorAll("#dictPop .dict-sense")].find((n) => /spelt the same/.test(n.textContent)).textContent, buttons: document.querySelectorAll("#dictPop [data-dict-save]").length };
       await saveIt();
       andCard.answer = (await t.local()).find((c) => c.question === "and").answer;
       window.fetch = real;
@@ -348,19 +342,203 @@ const CASES = [
       const search = $("#qnSearch");
       search.value = "क्षणभंगुर";
       search.dispatchEvent(new Event("input", { bubbles: true }));
-      return { senses, saving, savingJudge, savedAnswer, halfAi, halfAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, andCard, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.words().map((w) => w.word) };`),
+      return { senses, savedAnswer, halfAi, halfAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, andCard, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.rows() };`),
     expect: (o) => [
       [/न्याय/.test(o.senses?.[0]?.[0]) && o.senses.some(([h, e]) => /न्यायाधीश/.test(h) && /court/.test(e)), "the Hindi made for a meaning is with that meaning", o.senses],
-      [/न्याय/.test(o.saving || "") && /न्यायाधीश/.test(o.savingJudge || "") && /court/.test(o.savingJudge || ""), "pressing a meaning says what will be saved, in both", [o.saving, o.savingJudge]],
-      [/न्यायाधीश/.test(o.savedAnswer || "") && /court/.test(o.savedAnswer || ""), "...and that is what is", o.savedAnswer],
+      [o.senses?.length >= 4 && o.senses.every(([h, e]) => o.savedAnswer.includes(e.split(" (")[0].split("$")[0]) && (!h || o.savedAnswer.includes(h.split(/ Everyday| AI/)[0]))), "...and every one of them is saved, with its Hindi, by one press", o.savedAnswer],
       [/जनता[^A-Z]*AI\s*Everyday\s*लोग\s*$/.test(o.halfAi || "") && /हिन्दी: [^\n]*जनता[^\n]* \(AI\) · लोग \(बोलचाल\)/.test(o.halfAnswer || ""), "where only the formal word is an AI's, the label stands with it, on the card and in what is saved", [o.halfAi, o.halfAnswer]],
       [JSON.stringify(o.switches) === '[["hindi",true],["hindiSound",true],["englishSound",true],["symbols",false],["marks",true]]', "the ⚙ has a switch for each part, symbols off", o.switches],
       [/^\/.+\/$/.test(o.symbols || "") && o.hindiOff === 0 && !/हिन्दी/.test(o.withoutHindi || "x हिन्दी"), "a switch is obeyed at once, and by what is saved", o],
       [/के साथ/.test(o.withWord || "") && /के साथ/.test(o.withAnswer || ""), "a word with no English entry still has its Hindi, and can be saved", [o.withWord, o.withAnswer]],
-      [/एवं/.test(o.andCard?.first || "") && /एवं/.test(o.andCard.saving) && /As well as/.test(o.andCard.saving) && /एवं/.test(o.andCard.answer) && /As well as/.test(o.andCard.answer), "...and with its English from the online dictionary it has both, the Hindi first, and both are saved", o.andCard],
-      [o.andCard?.lines === 2 && !/एवं/.test(o.andCard.twin), "...but not for another word spelt the same", o.andCard],
+      [/एवं[^]*As well as/.test(o.andCard?.first || "") && /एवं[^\n]*\n\nAs well as/.test(o.andCard.answer) && /And then/.test(o.andCard.answer), "...and with its English from the online dictionary it has both, the Hindi first, and both are saved", o.andCard],
+      [o.andCard?.buttons === 1 && !/[\u0900-\u097F]/.test(o.andCard.twin) && /spelt the same/.test(o.andCard.answer), "...another word spelt the same is saved with it, and is given none of its Hindi", o.andCard],
       [/क्षणभंगुर/.test(o.older || "") && !/हिन्दी/.test(o.olderCard || ""), "a word saved before this is shown with Hindi, its card left as it is", [o.older, o.olderCard]],
       [JSON.stringify(o.found) === '["ephemeral"]', "and the search box finds it by it", o.found]
+    ]
+  },
+  {
+    // "found" is a word and find's past; "light" has nineteen meanings and three more
+    // lines of Hindi; and "abate" was saved
+    // when a word was kept with one, and that one not its first.
+    name: "every: one press keeps every meaning, and a mark puts one first",
+    seed: () => {
+      const seed = twoFiles();
+      seed.decks[1].notes = "# Cells\n\nThe light was soft. They found a cell.\n";
+      seed.cards.push({ id: "card-1767950000000-old", deck_id: "quick-notes-user-1", user_id: "user-1", position: 9, status: null, category: "qn:words", updated_at: iso(MS),
+        question: "abate", answer: "*verb* · /əˈbeɪt/\n\nbecome less in amount or intensity\n\n> The storm **abated**." });
+      seed.cards.push({ id: "card-1767950000001-own", deck_id: "quick-notes-user-1", user_id: "user-1", position: 10, status: null, category: "qn:words", updated_at: iso(MS),
+        question: "justice", answer: "*noun* · /x/\n\nwhat I think it is\n\n- what my teacher says" });
+      return seed;
+    },
+    run: inPage(`
+      const { readWordAnswer, meaningsKept } = await import("/src/quick-notes/words.js" + V);
+      const answer = async (word) => (await t.local()).find((c) => c.question === word)?.answer || "";
+      const kept = async (word) => meaningsKept(readWordAnswer(await answer(word))).map((each) => each.meaning);
+      const senses = () => [...document.querySelectorAll("#dictPop [data-dict-sense]")];
+      const pressed = () => senses().filter((n) => n.getAttribute("aria-pressed") === "true").map((n) => n.querySelector(".dict-meaning").textContent);
+      await t.openSource();
+      await t.lookUpInNotes("light");
+      await ready();
+      const before = { pressed: pressed().length, hint: text(".dict-hint"), senses: senses().length };
+      await saveIt();
+      const plain = { kept: await kept("light"), fits: readWordAnswer(await answer("light")).fits };
+      // Marked after it is saved; another instead; and the mark taken off.
+      const mark = async (at, fits = true) => { senses()[at].click(); await t.until(() => readWordAnswer($("#dictPop") && board("light").answer).fits === fits); await t.wait(60); return { kept: await kept("light"), pressed: pressed() }; };
+      const { qnBoard } = await import("/src/quick-notes/board.js" + V);
+      const board = (word) => qnBoard.cards.find((c) => c.question === word);
+      const third = await mark(2);
+      const sentence = readWordAnswer(await answer("light")).sentence;
+      senses()[1].click();
+      await t.until(() => /any device/.test(board("light").answer.split("**")[1]));
+      const second = { kept: await kept("light"), pressed: pressed() };
+      const none = await mark(1, false);
+      t.press("[data-dict-close]");
+      // Two words, and each is saved by itself. The second with a mark made first.
+      await t.lookUpInNotes("found");
+      await ready();
+      const found = { buttons: [...document.querySelectorAll("#dictPop [data-dict-save]")].map((n) => n.textContent.trim()) };
+      const at = senses().findIndex((n) => /basis|base/.test(n.textContent) && n.dataset.dictSense.startsWith("1:"));
+      senses()[at].click();
+      const wanted = pressed()[0];
+      t.press('#dictPop [data-dict-save="1"]');
+      await t.until(() => $("#dictPop .is-saved"));
+      found.after = [...document.querySelectorAll("#dictPop .dict-foot button")].map((n) => n.textContent.trim());
+      found.words = (await t.local()).map((c) => c.question).filter((q) => /^f/.test(q));
+      found.first = (await kept("found"))[0] === wanted;
+      t.press("[data-dict-close]");
+      // The old one, read: everything, its own meaning first; and as it was in the store.
+      const old = await answer("abate");
+      await t.openBoard();
+      t.tab("words");
+      t.openWord("abate");
+      await t.until(() => t.page().querySelectorAll(".dict-read").length > 1);
+      const abate = { fit: t.page().querySelector(".is-fit .dict-meaning")?.textContent, all: [...t.page().querySelectorAll(".dict-read")].map((n) => n.textContent), hindi: t.page().querySelectorAll(".dict-hindi").length, same: old === await answer("abate") };
+      t.closeWord();
+      const own = [...t.openWord("justice").querySelectorAll(".dict-meaning")].map((n) => n.textContent);
+      await t.wait(200);
+      own.push([...t.page().querySelectorAll(".dict-meaning")].length);
+      t.closeWord();
+      // All of it on another device.
+      await t.sync();
+      await t.useDevice("B");
+      await t.sync();
+      const onB = await kept("light");
+      return { before, plain, third, sentence, second, none, found, abate, own, onB };`),
+    expect: (o) => {
+      const all = o.plain?.kept || [];
+      const firstIs = (seen, at) => seen?.kept[0] === all[at] && seen.kept.length === all.length && new Set([...seen.kept, ...all]).size === new Set(all).size;
+      return [
+        [o.before?.pressed === 0 && /^Saves all 22 meanings\. Tap one to put it first\.$/.test(o.before.hint) && o.before.senses === 22, "nothing is chosen, and nothing has to be: it says it saves all of them", o.before],
+        [all.length === 22 && o.plain.fits === false, "one press saves every one", o.plain],
+        [firstIs(o.third, 2) && o.third.pressed.join() === all[2], "one pressed after that is marked and first, and the rest are still there", o.third],
+        [o.sentence?.word === "light" && /was soft/.test(o.sentence.after), "...the sentence too", o.sentence],
+        [firstIs(o.second, 1) && o.second.pressed.join() === all[1], "another pressed is marked instead", o.second],
+        [JSON.stringify(o.none?.kept) === JSON.stringify(all) && !o.none.pressed.length, "pressed again the mark is off, and they are in their order", o.none],
+        [JSON.stringify(o.found?.buttons) === '["+ Save find","+ Save found"]', "two words found are two to save", o.found],
+        [JSON.stringify(o.found?.words) === '["found"]' && o.found.first && /found is in your Words/.test(o.found.after?.join()) && o.found.after.includes("+ Save find"), "...and the one saved is saved with its mark, the other still to save", o.found],
+        [/^become less/.test(o.abate?.fit || "") && o.abate.all.length === 3 && o.abate.all.some((each) => /make less active/.test(each)) && o.abate.hindi === 3, "a word kept with one meaning shows all of them, that one first", o.abate],
+        [o.abate?.same === true, "...and its card is left as it is", o.abate],
+        [JSON.stringify(o.own) === '["what I think it is","what my teacher says",2]', "somebody's own words are shown as they are, and nothing is added", o.own],
+        [JSON.stringify(o.onB) === JSON.stringify(all), "another device has all of it", o.onB?.length]
+      ];
+    }
+  },
+  {
+    name: "view: a word at a time, a swipe to the next",
+    viewport: { width: 390, height: 844, isMobile: true, hasTouch: true },
+    seed: () => {
+      const seed = twoFiles({ words: ["ebb", "dune", "colt", "bark", "apex"] });
+      seed.cards.at(-1).answer = "*noun* · /x/\n\nthe highest point of something\n\n> The **apex**.";
+      seed.cards.push({ id: "card-1767950000000-none", deck_id: "quick-notes-user-1", user_id: "user-1", position: 9, status: null, category: "qn:words", updated_at: iso(MS), question: "fen", answer: "a marsh" });
+      return seed;
+    },
+    run: inPage(`
+      await t.openBoard();
+      t.tab("words");
+      choose("[data-qw-sort]", "az");
+      const list = t.rows();
+      const fits = [...document.querySelectorAll(".qw-row")].every((n) => n.scrollWidth <= n.clientWidth + 1 && n.offsetHeight < 60);
+      const where = () => [text("#qwView .qw-count"), t.page().querySelector(".qw-big").textContent];
+      const at = (n) => t.until(() => text("#qwView .qw-count").startsWith(n + " of") && Math.abs(pages().scrollLeft - (n - 1) * pages().clientWidth) < 2, 3000);
+      const pages = () => $("#qwView .qw-pages");
+      t.openWord("bark");
+      const opened = where();
+      const box = $("#qwView .qw-view-card").getBoundingClientRect();
+      const whole = box.width === innerWidth && box.height === innerHeight && pages().scrollLeft === pages().clientWidth;
+      const style = [getComputedStyle(pages()).scrollSnapType, getComputedStyle(t.page()).scrollSnapStop];
+      // What a swipe comes to, once the finger has done its part.
+      pages().scrollBy({ left: pages().clientWidth, behavior: "smooth" });
+      await at(3);
+      const swiped = where();
+      pages().scrollBy({ left: -pages().clientWidth, behavior: "smooth" });
+      await at(2);
+      const back = where();
+      for (let i = 0; i < 3; i++) $('[data-qw-go="1"]').click();
+      await at(5);
+      const pressed = where();
+      const key = (k) => document.activeElement.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      t.page().focus();
+      key("ArrowRight");
+      await at(6);
+      const last = [where(), $('[data-qw-go="1"]').disabled];
+      key("ArrowRight");
+      key("ArrowLeft");
+      await at(5);
+      const keyed = where();
+      // A trackpad, while a button's turn is still on its way.
+      $('[data-qw-go="1"]').click();
+      pages().dispatchEvent(new WheelEvent("wheel", { deltaX: -40, bubbles: true }));
+      pages().scrollTo({ left: 3 * pages().clientWidth, behavior: "instant" });
+      await at(4);
+      const taken = where();
+      $('[data-qw-go="1"]').click();
+      await at(5);
+      const states = async () => Object.fromEntries((await t.local()).filter((c) => c.category === "qn:words").map((c) => [c.question, c.status]));
+      const untouched = Object.values(await states()).every((s) => s !== "known");
+      t.closeWord();
+      const returned = document.activeElement.textContent.includes(keyed[1]);
+      // Mastered while the list is of the ones still Learning: it is not taken away.
+      $('[data-qw-filter="learning"]').click();
+      t.openWord("colt");
+      t.page().querySelector("[data-qw-state]").click();
+      await t.wait(120);
+      const mastered = [where(), t.page().querySelector("[data-qw-state]").getAttribute("aria-pressed"), (await states()).colt, t.rows().includes("colt")];
+      // Deleted, the next is in its place; and Undo puts it back, there.
+      t.page().querySelector("[data-qn-delete]").click();
+      await t.until(() => /of 5/.test(text("#qwView .qw-count")));
+      const deleted = where();
+      t.toastAction("Undo");
+      await t.until(() => /of 6/.test(text("#qwView .qw-count")));
+      const undone = where();
+      // The dictionary over it: Escape closes one and then the other.
+      t.page().querySelector("[data-qw-lookup]").click();
+      await ready();
+      escape();
+      const layers = [[$("#dictPop").hidden, Boolean($("#qwView"))]];
+      escape();
+      layers.push([Boolean($("#qwView")), $("#quickNotesBoard").hidden]);
+      // Another file's words, from the menu in it.
+      $('[data-qw-filter="all"]').click();
+      t.openWord("bark");
+      choose("[data-qw-view-file]", "none");
+      const other = [where(), $("[data-qw-file]").value];
+      t.closeWord();
+      const noHindi = $('.qw-row.has-hindi .qw-meaning') ? getComputedStyle($('.qw-row.has-hindi .qw-meaning')).display : "";
+      return { list, fits, opened, whole, style, swiped, back, pressed, last, keyed, taken, untouched, returned, mastered, deleted, undone, layers, other, noHindi };`),
+    expect: (o) => [
+      [o.fits && o.list?.length === 6, "a line to a word in the list", o.list],
+      [o.opened?.join() === "2 of 6,bark" && o.whole, "a word pressed fills the phone, at its place in the list", [o.opened, o.whole]],
+      [o.style?.join() === "x mandatory,always", "a flick turns one page", o.style],
+      [o.swiped?.join() === "3 of 6,colt" && o.back?.join() === "2 of 6,bark", "a swipe goes on, and back", [o.swiped, o.back]],
+      [o.pressed?.join() === "5 of 6,ebb", "Next pressed three times is three words on, without waiting for it", o.pressed],
+      [o.last?.[0].join() === "6 of 6,fen" && o.last[1] === true && o.keyed?.join() === "5 of 6,ebb", "the arrow keys do the same, and stop at the end", [o.last, o.keyed]],
+      [o.taken?.join() === "4 of 6,dune", "a trackpad takes over from a button", o.taken],
+      [o.untouched === true, "and none of it changes a word", o.untouched],
+      [o.returned === true, "closed, the list is at the word that was being read", o.returned],
+      [JSON.stringify(o.mastered) === '[["3 of 6","colt"],"true","known",false]', "marked Mastered it stays to be read, though its list is of the others", o.mastered],
+      [o.deleted?.join() === "3 of 5,dune" && o.undone?.join() === "3 of 6,colt", "deleted, the next takes its place; Undo brings it back to it", [o.deleted, o.undone]],
+      [JSON.stringify(o.layers) === "[[true,true],[false,false]]", "Escape closes the dictionary, then the word, and not the board", o.layers],
+      [o.other?.join() === "1 of 1,fen,none", "the menu in it goes to another file's words, and the board with it", o.other]
     ]
   },
   {
@@ -382,7 +560,7 @@ const CASES = [
       await t.until(() => !$("[data-dict-add]"));
       t.press("#dictPop [data-dict-words]");
       await t.until(() => t.words().length);
-      const jumps = () => [...document.querySelectorAll(".qw-row [data-qn-jump]")].map((n) => n.textContent.replace("↪", "").trim());
+      const jumps = () => t.words().flatMap((w) => w.sources);
       const filter = (title) => { choose("[data-qw-file]", title ? fileOption(title) : ""); return t.words().map((w) => [w.word, w.sentence]); };
       const all = { rows: t.words().length, jumps: jumps(), files: [...document.querySelectorAll("[data-qw-file] option")].map((o) => o.textContent) };
       const biology = filter("Biology");
@@ -398,7 +576,7 @@ const CASES = [
         await t.openBoard();
         t.tab("words");
         filter("");
-        [...document.querySelectorAll(".qw-row [data-qn-jump]")].find((n) => n.textContent.includes(title)).click();
+        [...t.openWord("ephemeral").querySelectorAll("[data-qn-jump]")].find((n) => n.textContent.includes(title)).click();
         await t.until(() => $("#quickNotesBoard").hidden);
         await t.wait(500);
         went.push(state.deckId);
@@ -412,7 +590,7 @@ const CASES = [
       const onB = jumps();
       // Taken out of the file it was first saved from: still in the other, on both.
       filter("Biology");
-      $("[data-qw-remove]").click();
+      t.openWord("ephemeral").querySelector("[data-qw-remove]").click();
       await t.until(() => !fileOption("Biology"));
       filter("");
       const removed = jumps();
@@ -421,7 +599,7 @@ const CASES = [
       filter("");
       const undone = jumps();
       filter("Biology");
-      $("[data-qw-remove]").click();
+      t.openWord("ephemeral").querySelector("[data-qw-remove]").click();
       await t.until(() => !fileOption("Biology"));
       await t.sync();
       await t.useDevice("A");
@@ -431,7 +609,7 @@ const CASES = [
       filter("");
       const onA = jumps();
       // Deleted and put back: with the file it was in.
-      $("[data-qn-delete]").click();
+      t.openWord("ephemeral").querySelector("[data-qn-delete]").click();
       await t.until(() => !t.words().length);
       const metaGone = Object.keys((await t.cats.readLocalSnapshotByDeckId(t.QN)).snapshot.meta.noteAnchors || {});
       t.toastAction("Undo");
@@ -443,7 +621,7 @@ const CASES = [
       await t.openBoard();
       t.tab("words");
       const again = jumps();
-      $("[data-qn-delete]").click();
+      t.openWord("ephemeral").querySelector("[data-qn-delete]").click();
       await t.until(() => !t.words().length);
       await t.sync();
       await t.useDevice("B");
@@ -502,7 +680,7 @@ const CASES = [
       await t.openFile("d-hist");
       await t.lookUpInNotes("empire"); await ready(); await saveIt(); t.press("[data-dict-close]");
       const drawer = $("#notesTocDrawer");
-      const rows = () => [...drawer.querySelectorAll(".qw-row .qw-word")].map((n) => n.textContent);
+      const rows = () => t.rows(drawer);
       $("#notesTocBtn").click();
       const tabs = [...drawer.querySelectorAll("[data-drawer-tab]")].map((n) => n.textContent);
       drawer.querySelector('[data-drawer-tab="words"]').click();
@@ -524,11 +702,17 @@ const CASES = [
       const exporting = text(".words-export-which");
       escape();
       const layers = [Boolean($("#wordsExportModal")), drawer.classList.contains("is-open")];
-      drawer.querySelector("[data-qn-delete]").click();
+      // Read there: the file's own list, by its name, with the sentence from this file.
+      const page = t.openWord(rows()[0], drawer);
+      const reading = { list: text("#qwView .qw-view-list"), count: text("#qwView .qw-count"), jump: page.querySelector("[data-qn-jump]").textContent, sentence: page.querySelector(".qw-sentence").textContent };
+      page.querySelector("[data-qn-delete]").click();
       await t.until(() => rows().length === 1);
       const afterDelete = rows();
+      reading.next = [text("#qwView .qw-count"), t.page().querySelector(".qw-big").textContent];
+      escape();
+      reading.closed = [Boolean($("#qwView")), drawer.classList.contains("is-open")];
       const markedAfter = await t.until(() => marked().length === 2 || marked().length === 1 ? marked() : null, 3000);
-      return { tabs, history, biology, count, narrow, asked, exporting, layers, afterDelete, markedAfter };`),
+      return { tabs, history, biology, count, narrow, asked, exporting, layers, reading, afterDelete, markedAfter };`),
     expect: (o) => [
       [JSON.stringify(o.tabs) === '["Contents","Highlights","Words"]' && o.narrow, "Words is the drawer's third tab, and all three fit", [o.tabs, o.narrow]],
       [JSON.stringify(o.history) === '["empire"]' && JSON.stringify([...(o.biology || [])].sort()) === '["ephemeral","speed"]', "each file lists its own and no others", [o.history, o.biology]],
@@ -536,7 +720,9 @@ const CASES = [
       [o.asked === "1 of 1", "Practise there asks this file's words, and not the mastered one", o.asked],
       [/^2 words from Biology\.$/.test(o.exporting || ""), "Export there says it is this file's", o.exporting],
       [JSON.stringify(o.layers) === "[false,true]", "Escape closes Export and not the drawer", o.layers],
-      [o.afterDelete?.length === 1, "a word deleted there is gone there", o.afterDelete]
+      [o.reading?.list === "Biology" && o.reading.count === "1 of 2" && /Go to it/.test(o.reading.jump) && o.reading.sentence, "a word pressed there is read there, in this file's list", o.reading],
+      [o.afterDelete?.length === 1 && o.reading?.next.join() === `1 of 1,${o.afterDelete[0]}`, "a word deleted there is gone there, and the next is in its place", [o.afterDelete, o.reading]],
+      [JSON.stringify(o.reading?.closed) === "[false,true]", "Escape goes back to the list", o.reading]
     ]
   },
   {

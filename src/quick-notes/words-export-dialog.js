@@ -15,12 +15,13 @@ import { slugifyFileName } from "../export/markdown.js?v=__BUILD__";
 import { printViaHiddenIframe } from "../export/run.js?v=__BUILD__";
 import { setStatus, showToast } from "../ui/feedback.js?v=__BUILD__";
 import { lockPageScroll, unlockPageScroll } from "../ui/overlays.js?v=__BUILD__";
-import { hindiOfWord, readHindiOf } from "./word-hindi.js?v=__BUILD__";
+import { meaningsOfWord, readMeaningsOf } from "./word-meanings.js?v=__BUILD__";
 import { wordsAnki, wordsCsv, wordsMarkdown, wordsPrintHtml } from "./words-export.js?v=__BUILD__";
 import { placeIn, sentenceIn } from "./words-tab.js?v=__BUILD__";
 import { isMastered, readWordAnswer } from "./words.js?v=__BUILD__";
 
 const EXPORT_PARTS = [
+  ["meanings", "Every meaning"],
   ["hindi", "Hindi meaning"],
   ["hindiSound", "How to say it, in Hindi"],
   ["englishSound", "How to say it, in English"],
@@ -56,7 +57,7 @@ export function openWordsExport({ list, file = null, only = [] }) {
   const count = `${list.length} word${list.length === 1 ? "" : "s"}`;
   const which = `${count}${file ? ` from ${file.title}` : " from all your files"}${only.length ? `, ${only.join(", ")}` : ""}.`;
   wordsExport.which = which;
-  const starts = { sentence: true, files: !file };
+  const starts = { meanings: true, sentence: true, files: !file };
   const node = document.createElement("section");
   node.id = "wordsExportModal";
   node.className = "confirm-modal words-export";
@@ -66,7 +67,7 @@ export function openWordsExport({ list, file = null, only = [] }) {
   node.innerHTML = `<div class="confirm-modal-content words-export-content">
     <h3 class="prompt-modal-title" id="wordsExportTitle">Export words</h3>
     <p class="words-export-which">${escapeHtml(which)}</p>
-    <fieldset class="dict-settings"><legend>With each word and its meaning</legend>
+    <fieldset class="dict-settings"><legend>With each word and its first meaning</legend>
       ${EXPORT_PARTS.map(([part, label]) => `<label class="dict-switch"><input type="checkbox" data-export-part="${part}"${(starts[part] ?? dictionaryShows(part)) ? " checked" : ""}> ${label}</label>`).join("")}
     </fieldset>
     <div class="words-export-formats">
@@ -88,13 +89,15 @@ export function openWordsExport({ list, file = null, only = [] }) {
 }
 
 function exportRow({ card, places }, file, parts) {
-  const { pos, ipa, meaning } = readWordAnswer(card.answer);
+  const { ipa } = readWordAnswer(card.answer);
+  const [first, ...others] = meaningsOfWord(card).map(({ pos, hindi, meaning }) => ({ pos, hindi: (parts.hindi && hindi) || null, meaning }));
+  const { pos = "", hindi = null, meaning = "" } = first || {};
   const said = ipa ? sayIt(card.question, ipa) : null;
   const here = placeIn({ places }, file?.key || "");
   const titles = file ? [here?.file?.title] : places.map((place) => place.file?.title);
   return {
-    word: card.question, pos, meaning,
-    hindi: (parts.hindi && hindiOfWord(card)) || null,
+    word: card.question, pos, hindi, meaning,
+    more: parts.meanings ? others.filter((each) => each.hindi || each.meaning) : [],
     sayHindi: (parts.hindiSound && said?.hindi) || "",
     sayEnglish: (parts.englishSound && said?.english) || "",
     symbols: parts.symbols ? ipa : "",
@@ -112,7 +115,7 @@ async function exportWords(format) {
   const parts = Object.fromEntries([...exportDialog().querySelectorAll("[data-export-part]")].map((box) => [box.dataset.exportPart, box.checked]));
   exportDialog().querySelectorAll("button").forEach((button) => { button.disabled = true; });
   try {
-    if (parts.hindi) await readHindiOf(list.map(({ card }) => card));
+    if (parts.hindi || parts.meanings) await readMeaningsOf(list.map(({ card }) => card));
     const rows = list.map((entry) => exportRow(entry, file, parts));
     const name = slugifyFileName(title, "words");
     if (format === "pdf") {

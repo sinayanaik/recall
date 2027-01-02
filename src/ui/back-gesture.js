@@ -31,6 +31,7 @@ import { closeDiagnosticsPanel } from "../pwa/diagnostics-panel.js?v=__BUILD__";
 import { closeExtensionStore } from "../extensions/extension-store.js?v=__BUILD__";
 import { closeQnCatMenu, closeQnCatModal, closeQuickNotesBoard } from "../quick-notes/board.js?v=__BUILD__";
 import { closePractise, isPractiseOpen } from "../quick-notes/practise.js?v=__BUILD__";
+import { closeWordView, isWordViewOpen } from "../quick-notes/word-view.js?v=__BUILD__";
 import { closeWordsExport, isWordsExportOpen } from "../quick-notes/words-export-dialog.js?v=__BUILD__";
 import { closeDictionary, isDictionaryOpen } from "../dictionary/popup.js?v=__BUILD__";
 import { closeDiagramModal } from "../render/diagram-zoom.js?v=__BUILD__";
@@ -76,6 +77,8 @@ export const OVERLAY_LAYERS = [
   // over the board it was opened from.
   { isOpen: () => isDictionaryOpen(), close: () => closeDictionary() },
   { isOpen: () => isPractiseOpen(), close: () => closePractise() },
+  // The word view, over the list its word was pressed in.
+  { isOpen: () => isWordViewOpen(), close: () => closeWordView() },
   { isOpen: () => isWordsExportOpen(), close: () => closeWordsExport() },
   // The pen's panel and the bar's three menus. On a tablet the Back gesture is
   // how a popover is put away, and one with no entry here loses it to

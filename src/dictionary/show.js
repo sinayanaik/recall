@@ -1,5 +1,6 @@
-// The parts of a word that the card, the lists of words and Practise all show: how it
-// is said, and the Hindi. HTML out, for what the ⚙ has switched on (./settings.js).
+// The parts of a word that the card, the lists of words, the word view and Practise all
+// show: how it is said, the Hindi, and every meaning. HTML out, for what the ⚙ has
+// switched on (./settings.js).
 
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
 import { sayIt } from "./say.js?v=__BUILD__";
@@ -42,4 +43,53 @@ export function hindiLineHtml(line) {
       : `<span class="dict-hindi-formal is-everyday" lang="hi">${escapeHtml(line.everyday)}</span>`),
     !line.formalOnly && note
   ].filter(Boolean).join(" ");
+}
+
+// The same in a line of a list: the formal words, or the everyday where there are none.
+export function shortHindiHtml(line) {
+  const words = line?.formal || line?.everyday;
+  return words ? `<span class="qw-hindi-words" lang="hi">${escapeHtml(words)}</span>${line.ai && (line.formal || !line.formalOnly) ? ` <span class="dict-ai" title="Written by an AI. Check it before you rely on it">AI</span>` : ""}` : "";
+}
+
+// ── Every meaning ───────────────────────────────────────────────────────────
+
+export const FITS_MARK = `<span class="dict-fits">&#10003; Fits here</span>`;
+
+// One meaning, { pos, hindi, meaning, example, synonyms }: its Hindi, its English, and what
+// goes with that.
+export function meaningHtml({ hindi, meaning, example, synonyms }) {
+  const said = dictionaryShows("hindi") ? hindiLineHtml(hindi) : "";
+  return [
+    said && `<span class="dict-hindi">${said}</span>`,
+    meaning && `<span class="dict-meaning">${escapeHtml(meaning)}</span>`,
+    example && `<span class="dict-example">&ldquo;${escapeHtml(example)}&rdquo;</span>`,
+    synonyms && `<span class="dict-also">Also: ${escapeHtml(synonyms)}</span>`
+  ].filter(Boolean).join("");
+}
+
+// Meanings under their parts of speech, in the order they are in, and numbered in each.
+// `drawOne(meaning, at, number)` draws one; `at` is its place in the list given, and
+// `number` is 0 where there is nothing to tell it from. Hindi that goes with none of the
+// English is after it, and headed so.
+export function meaningGroupsHtml(meanings, drawOne) {
+  const shown = meanings.map((each, at) => ({ each, at })).filter(({ each }) => each.meaning || (dictionaryShows("hindi") && each.hindi));
+  const more = `<p class="dict-more">More Hindi for this word</p>`;
+  return [...new Set(shown.map(({ each }) => each.pos))].map((pos, p) => {
+    const own = shown.filter(({ each }) => each.pos === pos);
+    const withEnglish = own.filter(({ each }) => each.meaning);
+    const hindiOnly = own.filter(({ each }) => !each.meaning);
+    return (pos ? `<h3 class="dict-pos">${escapeHtml(pos)}</h3>` : p ? more : "")
+      + withEnglish.map(({ each, at }, i) => drawOne(each, at, withEnglish.length > 1 ? i + 1 : 0)).join("")
+      + (hindiOnly.length && withEnglish.length && pos ? more : "")
+      + hindiOnly.map(({ each, at }) => drawOne(each, at, 0)).join("");
+  }).join("");
+}
+
+// All of a saved word's meanings, to be read: the one that fits the sentence by itself at
+// the top, where there is one, and then the rest.
+export function wordMeaningsHtml(meanings) {
+  const [first] = meanings;
+  const drawOne = (each, at, number) => `<div class="dict-read${number ? " is-numbered" : ""}">${number ? `<span class="dict-number">${number}</span>` : ""}${meaningHtml(each)}</div>`;
+  if (!first?.fits || meanings.length < 2) return meaningGroupsHtml(meanings, drawOne);
+  return `<div class="dict-read is-fit">${FITS_MARK}${first.pos ? `<span class="dict-fit-pos">${escapeHtml(first.pos)}</span>` : ""}${meaningHtml(first)}</div>${meaningGroupsHtml(meanings.slice(1), drawOne)}`;
 }

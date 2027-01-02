@@ -1,9 +1,9 @@
 // Words: the third part of the drawer beside the text, after Contents and Highlights.
 //
-// The words saved from the open file, and no others, each with the sentence it was
-// met in here. The rows are the board's (src/quick-notes/words-tab.js), and a press on
-// one does what it does there; a row's "Go to it" stays in the file, so the drawer is
-// put away first where it would be over the text.
+// The words saved from the open file, and no others. The rows are the board's
+// (src/quick-notes/words-tab.js), and a press on one opens the word view there as it does
+// here, with the sentence the word was met in here. "Go to it" stays in the file, so the
+// drawer is put away first where it would be over the text.
 
 import { state } from "../core/state.js?v=__BUILD__";
 import { openDictionary } from "../dictionary/popup.js?v=__BUILD__";
@@ -12,7 +12,8 @@ import { onVoicesChange } from "../dictionary/speak.js?v=__BUILD__";
 import { ensureWordsRead, onWordsChange, openQuickNotesBoard } from "../quick-notes/board.js?v=__BUILD__";
 import { openPractise } from "../quick-notes/practise.js?v=__BUILD__";
 import { openFile } from "../quick-notes/word-files.js?v=__BUILD__";
-import { readHindiOf } from "../quick-notes/word-hindi.js?v=__BUILD__";
+import { readHindiOf } from "../quick-notes/word-meanings.js?v=__BUILD__";
+import { openWordView } from "../quick-notes/word-view.js?v=__BUILD__";
 import { openWordsExport } from "../quick-notes/words-export-dialog.js?v=__BUILD__";
 import { handleWordPress, wordRowHtml, wordsIn } from "../quick-notes/words-tab.js?v=__BUILD__";
 import { isMastered } from "../quick-notes/words.js?v=__BUILD__";
@@ -50,6 +51,8 @@ const wordsOfFile = () => {
   return { file, list: file ? wordsIn({ file: file.key }) : [] };
 };
 
+const lookUpFromDrawer = (text, rect) => openDictionary({ text, rect, savedAs: text });
+
 // The pane, empty until renderDrawerWords is asked for it. `closeForJump` puts the
 // drawer away.
 export function buildDrawerWords(closeForJump) {
@@ -64,10 +67,11 @@ export function buildDrawerWords(closeForJump) {
     } else if (pressedOn("all")) {
       closeForJump();
       openQuickNotesBoard({ tab: "words" });
-    } else {
-      if (event.target.closest("[data-qn-jump]")) closeForJump();
-      handleWordPress(event, (text, rect) => openDictionary({ text, rect, savedAs: text }));
-    }
+    } else if (event.target.closest("[data-qw-open]")) {
+      const { file, list } = wordsOfFile();
+      const cardId = event.target.closest("[data-qw-open]").dataset.qwOpen;
+      openWordView({ list, cardId, file: file?.key, title: file?.title, root: pane, lookUpWord: lookUpFromDrawer, beforeJump: closeForJump });
+    } else handleWordPress(event, lookUpFromDrawer);
   });
   wordPanes.add(pane);
   listenForWords();
@@ -92,7 +96,7 @@ export async function renderDrawerWords(pane) {
       <button type="button" class="drawer-side-by-side" data-drawer-words="export">Export</button>` : ""}
       <button type="button" class="drawer-side-by-side" data-drawer-words="all" title="The words of every file, in Quick Notes">All words</button>
     </div>
-    ${list.map((entry) => wordRowHtml(entry, file.key)).join("")}`;
+    ${list.map(wordRowHtml).join("")}`;
   pane.scrollTop = scroll;
   if (await readHindiOf(list.map(({ card }) => card)) && pane.offsetParent) renderDrawerWords(pane);
 }

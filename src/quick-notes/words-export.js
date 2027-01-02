@@ -2,7 +2,9 @@
 // printer. Plain data in, text out; the dialog that asks is words-export-dialog.js.
 //
 // A row is what one word comes to, whatever it is being written as:
-//   { word, pos, hindi, sayHindi, sayEnglish, symbols, meaning, sentence, files, mastered, saved }
+//   { word, pos, hindi, sayHindi, sayEnglish, symbols, meaning, more, sentence, files, mastered, saved }
+// `pos`, `hindi` and `meaning` are its first meaning's, and `more` the others, each with the
+// same three.
 // `hindi` is { formal, everyday, ai, from, formalOnly } or null and `sentence`
 // { before, word, after } or null. What was not asked for is empty in it, so no format has to ask again.
 
@@ -18,6 +20,9 @@ function hindiParts(hindi, { formal, everyday, note }) {
     !hindi.formalOnly && said
   ].filter(Boolean).join(" · ");
 }
+const asItIs = (text) => text;
+// Another of a word's meanings, in one line: (noun) न्यायाधीश · a public official…
+const otherMeaning = ({ pos, hindi, meaning }, draw, drawHindi) => [pos && draw(`(${pos})`), [hindi && drawHindi(hindi), meaning && draw(meaning)].filter(Boolean).join(" · ")].filter(Boolean).join(" ");
 const sentenceText = (sentence) => (sentence ? `${sentence.before}${sentence.word}${sentence.after}` : "");
 const saidParts = (row) => [row.sayHindi, row.sayEnglish, row.symbols && `/${row.symbols}/`].filter(Boolean);
 
@@ -33,6 +38,7 @@ const CSV_COLUMNS = [
   ["Say it (English)", (row) => row.sayEnglish, "englishSound"],
   ["Phonetic symbols", (row) => row.symbols, "symbols"],
   ["Meaning", (row) => row.meaning],
+  ["Other meanings", (row) => row.more.map((each) => otherMeaning(each, asItIs, (hindi) => hindiParts(hindi, { formal: asItIs, everyday: asItIs, note: asItIs }))).join("\n"), "meanings"],
   ["Sentence", (row) => sentenceText(row.sentence), "sentence"],
   ["File", (row) => row.files.join("; "), "files"],
   ["Status", (row) => (row.mastered ? "Mastered" : "Learning")],
@@ -59,11 +65,13 @@ export function wordsCsv(rows, parts) {
 // ── Markdown ────────────────────────────────────────────────────────────────
 
 export function wordsMarkdown(rows, title) {
+  const hindiText = (hindi) => hindiParts(hindi, { formal: (text) => `**${escapeWordText(text)}**`, everyday: escapeWordText, note: escapeWordText });
   const blocks = rows.map((row) => [
     `## ${escapeWordText(row.word)}`,
     [row.pos && `*${escapeWordText(row.pos)}*`, ...saidParts(row).map(escapeWordText)].filter(Boolean).join(" · "),
-    row.hindi && hindiParts(row.hindi, { formal: (text) => `**${escapeWordText(text)}**`, everyday: escapeWordText, note: escapeWordText }),
+    row.hindi && hindiText(row.hindi),
     escapeWordText(row.meaning),
+    row.more.map((each) => `- ${otherMeaning(each, escapeWordText, hindiText)}`).join("\n"),
     row.sentence && `> ${escapeWordText(row.sentence.before)}${/\s$/.test(row.sentence.before) ? " " : ""}${row.sentence.word ? `**${escapeWordText(row.sentence.word)}**` : ""}${/^\s/.test(row.sentence.after) ? " " : ""}${escapeWordText(row.sentence.after)}`,
     row.files.length ? `— ${row.files.map(escapeWordText).join(", ")}` : ""
   ].filter(Boolean).join("\n\n"));
@@ -82,6 +90,9 @@ function hindiHtml(hindi) {
   }) : "";
 }
 
+// The others as a list that goes on from the first.
+const moreHtml = (row) => (row.more.length ? `<ol start="2">${row.more.map((each) => `<li>${otherMeaning(each, escapeHtml, hindiHtml)}</li>`).join("")}</ol>` : "");
+
 // Anki's own text format: two fields, for the note type it comes with, and a tag for
 // each file. The lines at the top are its directions, so nothing has to be chosen in
 // the window that imports it.
@@ -93,6 +104,7 @@ export function wordsAnki(rows) {
       saidParts(row).map(escapeHtml).join(" · "),
       hindiHtml(row.hindi),
       [row.pos && `<i>${escapeHtml(row.pos)}</i>`, escapeHtml(row.meaning)].filter(Boolean).join(" "),
+      moreHtml(row),
       row.sentence && `<small>${sentenceMarked(row.sentence)}</small>`
     ].filter(Boolean).join("<br>");
     return [escapeHtml(row.word), back, row.files.map(tag).join(" ")].map(field).join("\t");
@@ -108,6 +120,7 @@ export function wordsPrintHtml(rows, { title, note = "", fontFaces = "" }) {
     ${saidParts(row).length ? `<p class="say">${saidParts(row).map(escapeHtml).join(" · ")}</p>` : ""}
     ${row.hindi ? `<p class="hindi">${hindiHtml(row.hindi)}</p>` : ""}
     ${row.meaning ? `<p>${escapeHtml(row.meaning)}</p>` : ""}
+    ${moreHtml(row)}
     ${row.sentence ? `<p class="met">${sentenceMarked(row.sentence)}</p>` : ""}
     ${row.files.length ? `<p class="file">${escapeHtml(row.files.join(", "))}</p>` : ""}
   </article>`).join("");
@@ -124,6 +137,7 @@ export function wordsPrintHtml(rows, { title, note = "", fontFaces = "" }) {
     p { margin: 1.5pt 0 0; }
     .say, .met, .file { color: #444; font-size: 9pt; }
     .hindi { font-size: 11.5pt; }
+    ol { margin: 1.5pt 0 0; padding-left: 14pt; font-size: 9.5pt; }
     .file { color: #777; font-size: 8pt; }
     small { color: #666; }
   </style></head><body><h1>${escapeHtml(title)}</h1><p class="note">${escapeHtml(note)}</p><div class="words">${items}</div>

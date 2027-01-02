@@ -8,12 +8,11 @@
 // given: closing halfway loses nothing.
 
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { dictionaryShows } from "../dictionary/settings.js?v=__BUILD__";
-import { hindiLineHtml, sayHtml, speakerHtml } from "../dictionary/show.js?v=__BUILD__";
+import { sayHtml, speakerHtml, wordMeaningsHtml } from "../dictionary/show.js?v=__BUILD__";
 import { speakWord } from "../dictionary/speak.js?v=__BUILD__";
 import { lockPageScroll, unlockPageScroll } from "../ui/overlays.js?v=__BUILD__";
 import { repaintWords } from "./board.js?v=__BUILD__";
-import { hindiOfWord } from "./word-hindi.js?v=__BUILD__";
+import { meaningsOfWord, readMeaningsOf } from "./word-meanings.js?v=__BUILD__";
 import { practiceRound, readWordAnswer } from "./words.js?v=__BUILD__";
 import { sentenceHtml, setWordMastered } from "./words-tab.js?v=__BUILD__";
 
@@ -63,19 +62,21 @@ function startRound(asked) {
   const words = practiceRound(practiceWords(), { skip: asked });
   if (!words.length) return false;
   for (const word of words) asked.add(word.id);
-  practising = { words, at: 0, shown: false, mastered: 0, learning: 0, asked };
+  const round = { words, at: 0, shown: false, mastered: 0, learning: 0, asked };
+  practising = round;
+  // Words saved with one meaning have the rest looked up. It is nearly always done before
+  // the first answer is asked for.
+  readMeaningsOf(words).then((more) => { if (more && practising === round && round.shown) paintPractise(); });
   return true;
 }
 
 function practiseQuestionHtml() {
   const card = practising.words[practising.at];
-  const { pos, ipa, meaning, sentence } = readWordAnswer(card.answer);
-  const hindi = dictionaryShows("hindi") ? hindiLineHtml(hindiOfWord(card)) : "";
+  const { ipa, sentence } = readWordAnswer(card.answer);
+  const meanings = meaningsOfWord(card);
   const answer = practising.shown ? `
-    <div class="qw-answer">
-      ${pos ? `<p class="qw-pos">${escapeHtml(pos)}</p>` : ""}
-      ${hindi ? `<p class="qw-hindi">${hindi}</p>` : ""}
-      <p class="qw-meaning">${escapeHtml(meaning || (hindi ? "" : "No meaning was saved with this word."))}</p>
+    <div class="qw-answer${meanings.length > 1 ? " has-many" : ""}">
+      <div class="qw-meanings">${wordMeaningsHtml(meanings) || `<p class="dict-none">No meaning was saved with this word.</p>`}</div>
       ${sentence ? `<p class="qw-sentence">${sentenceHtml(sentence)}</p>` : ""}
     </div>` : `<p class="qw-tap">Tap to see what it means</p>`;
   return `

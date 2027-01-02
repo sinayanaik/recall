@@ -432,10 +432,9 @@ const CASES = [
       const offered = await t.lookUpInNotes("ephemeral");
       await t.until(() => document.querySelector("#dictPop .dict-hindi"));
       const popup = document.querySelector("#dictPop").innerText;
-      const senses = [...document.querySelectorAll("#dictPop [data-dict-sense]")];
-      const pick = senses.find((n) => /very short time/.test(n.textContent));
-      pick?.click();
-      const picked = pick?.getAttribute("aria-pressed");
+      const pick = () => [...document.querySelectorAll("#dictPop [data-dict-sense]")].find((n) => /very short time/.test(n.textContent));
+      pick()?.click();
+      const picked = pick()?.getAttribute("aria-pressed");
       t.press("#dictPop [data-dict-save]");
       await t.until(() => document.querySelector("#dictPop .is-saved"));
       const after = document.querySelector("#dictPop .dict-save")?.textContent;
@@ -462,11 +461,11 @@ const CASES = [
     expect: (o) => [
       [o.offered === true, "the book is on the bar for one word", o.offered],
       [/ephemeral/.test(o.popup || "") && /इफ़ेमरल/.test(o.popup || "") && /ih-FEM-er-uhl/.test(o.popup) && /क्षणभंगुर/.test(o.popup) && /adjective/i.test(o.popup || ""), "the card has the word, how it is said, and what it is in Hindi and English", o.popup],
-      [o.picked === "true" && /In your Words/.test(o.after || ""), "the meaning pressed is the one saved", { picked: o.picked, after: o.after }],
+      [o.picked === "true" && /In your Words/.test(o.after || ""), "a meaning pressed is marked, and the word is saved", { picked: o.picked, after: o.after }],
       [o.again === true, "looked up again it says it is already kept", o.again],
       [o.base === "run", "\"ran\" is saved as run", o.base],
       [JSON.stringify(o.counts) === "[3,2]", "the tabs count 3 notes and 2 words", o.counts],
-      [/very short time/.test(o.list?.find((w) => w.word === "ephemeral")?.meaning || ""), "Words has the meaning that was picked", o.list],
+      [/very short time/.test(o.list?.find((w) => w.word === "ephemeral")?.meaning || ""), "Words has the meaning that was marked first", o.list],
       [o.list?.find((w) => w.word === "ephemeral")?.sentence === "The colony ran $5 over its ephemeral joys, he said.", "...the sentence, as it reads", o.list?.map((w) => w.sentence)],
       [o.list?.find((w) => w.word === "run")?.marked === "ran", "...with the word as it was met marked in it", o.list?.map((w) => w.marked)],
       [o.list?.every((w) => w.source === "Biology" && w.state === "Learning"), "...a link to the file, and Learning", o.list],
@@ -542,7 +541,7 @@ const CASES = [
       const follow = async (word) => {
         await t.openBoard();
         t.tab("words");
-        document.querySelector('[data-qn-jump="' + t.words().find((w) => w.word === word).id + '"]').click();
+        t.openWord(word).querySelector("[data-qn-jump]").click();
         await t.until(() => document.getElementById("quickNotesBoard").hidden);
         await t.wait(900);
         return { file: state.deckTitle, part: state.viewMode };
@@ -641,27 +640,31 @@ const CASES = [
       const layers = [document.getElementById("dictPop").hidden, document.getElementById("quickNotesBoard").hidden];
       type("");
       const added = t.words().map((w) => w.word);
-      document.querySelector('.qw-row [data-qn-delete]').click();
-      await t.until(() => t.words().length === 2);
+      t.openWord(added[0]).querySelector("[data-qn-delete]").click();
+      await t.until(() => t.rows().length === 2);
+      // The next word is in its place.
+      const next = t.page().querySelector(".qw-big").textContent;
+      t.closeWord();
       await t.sync();
       const cloudAfter = t.cloudCards().filter((c) => c.category === "qn:words").length;
       t.toastAction("Undo");
-      await t.until(() => t.words().length === 3);
+      await t.until(() => t.rows().length === 3);
       const undone = t.words().map((w) => w.word);
-      document.querySelector('[data-qn-jump]').click();
+      t.openWord(undone[1]).querySelector("[data-qn-jump]").click();
       const { state } = await import("/src/core/state.js?v=__BUILD__");
       await t.until(() => state.deckTitle === "Biology" && document.getElementById("quickNotesBoard").hidden, 6000);
       const went = state.deckTitle;
       document.getElementById("appBackBtn").click();
       await t.until(() => !document.getElementById("quickNotesBoard").hidden && t.words().length, 6000);
-      return { found, layers, added, cloudAfter, undone, went, back: t.words().length, picker: (await (await import("/src/notes/note-links.js?v=__BUILD__")).loadQuickNotePinIndex()).map((p) => p.title) };
+      return { found, layers, added, next, cloudAfter, undone, went, view: Boolean(document.getElementById("qwView")), back: t.words().length, picker: (await (await import("/src/notes/note-links.js?v=__BUILD__")).loadQuickNotePinIndex()).map((p) => p.title) };
     },
     expect: (o) => [
       [JSON.stringify(o.found) === '["lugubrious"]', "the search box searches the words", o.found],
       [o.added?.[0] === "serendipity" && o.added?.length === 3, "one that is not there can be looked up and saved from the box", o.added],
       [JSON.stringify(o.layers) === "[true,false]", "Escape closes the dictionary and not the board", o.layers],
       [o.cloudAfter === 2 && o.undone?.length === 3 && o.undone?.[0] === "serendipity", "a deleted word leaves the cloud, and Undo brings it back in its place", o],
-      [o.went === "Biology" && o.back === 3, "its source opens, and Back returns to Words", o],
+      [o.next === o.added?.[1], "deleted while it is being read, the next one is there", [o.next, o.added]],
+      [o.went === "Biology" && o.back === 3 && o.view === false, "its source opens, and Back returns to Words", o],
       [o.picker?.length === 3, "the [[ link picker offers the notes, not the words", o.picker]
     ]
   }

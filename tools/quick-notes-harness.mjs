@@ -214,15 +214,32 @@ export const DRIVER = String.raw`async (fakeSrc, seed) => {
       node.click();
       return true;
     },
-    words: () => [...document.querySelectorAll("#qnBody .qw-row")].map((n) => ({
-      id: n.dataset.qnCard,
-      word: n.querySelector(".qw-word").textContent,
-      meaning: n.querySelector(".qw-meaning")?.textContent || "",
-      sentence: n.querySelector(".qw-sentence")?.textContent || "",
-      marked: n.querySelector(".qw-sentence mark")?.textContent || "",
-      state: n.querySelector(".qw-state").textContent.replace(/[^A-Za-z]/g, ""),
-      source: n.querySelector(".qn-card-source")?.textContent.replace("↪", "").trim() || ""
-    })),
+    // The list on the board, each word read where the rest of it is: in the word view.
+    words: () => t.rows().map((word) => {
+      const page = t.openWord(word);
+      const text = (s) => page.querySelector(s)?.textContent || "";
+      const seen = {
+        id: page.dataset.qnCard,
+        word: text(".qw-big"),
+        meaning: text(".dict-meaning"),
+        sentence: text(".qw-sentence"),
+        marked: text(".qw-sentence mark"),
+        state: text(".qw-state").replace(/[^A-Za-z]/g, ""),
+        source: text(".qn-card-source").replace("↪", "").trim(),
+        sources: [...page.querySelectorAll("[data-qn-jump]")].map((n) => n.textContent.replace("↪", "").trim())
+      };
+      t.closeWord();
+      return seen;
+    }),
+    rows: (root = document.getElementById("qnBody")) => [...root.querySelectorAll(".qw-row .qw-word")].map((n) => n.textContent),
+    // Presses a word in a list. Returns its page of the word view.
+    openWord(word, root = document.getElementById("qnBody")) {
+      [...root.querySelectorAll(".qw-row")].find((n) => n.querySelector(".qw-word").textContent === word).querySelector("[data-qw-open]").click();
+      return t.page();
+    },
+    // The page on the screen: the one the view says it is at.
+    page: () => document.querySelectorAll("#qwView .qw-page")[parseInt(document.querySelector("#qwView .qw-count").textContent, 10) - 1],
+    closeWord: () => document.querySelector("#qwView [data-qw-view-close]")?.click(),
     tab: (name) => document.querySelector('[data-qn-tab="' + name + '"]').click(),
     counts: () => [...document.querySelectorAll("#qnTabs .qn-chip-count")].map((n) => Number(n.textContent)),
     // Selects a word where it is shown in the open file's Notes and presses 📖.

@@ -10,7 +10,8 @@
 // a word, the hyphen a PDF broke it with, the ending to take off.
 //
 // The same again for the Hindi in dictionary/hi-3/, and how much of it there is: the
-// share of words with a formal Hindi word may not fall. Then three lists gone through word by word:
+// share of words with a formal Hindi word may not fall. Every word there is in either is
+// then saved with everything it means, and read back. Then three lists gone through word by word:
 // of ordinary English words, the formal Hindi each must have (tools/hindi-known-words.txt);
 // of Hindi words, which are formal and which everyday; and of English ones, how each is
 // said, in Hindi letters and in plain English.
@@ -206,18 +207,59 @@ check(spellingsOf("naïve").includes("naive"), "accents are tried without");
 // ── The sentence, and the card it is kept on ───────────────────────────────
 console.log("── the sentence, and the card ──");
 const { sentenceAround } = await load("src/dictionary/context.js");
-const { findSavedWord, practiceRound, readWordAnswer, wordAnswer } = await load("src/quick-notes/words.js");
+const { findSavedWord, meaningsKept, practiceRound, readWordAnswer, remarkedAnswer, wholeWordAnswer, wordAnswer } = await load("src/quick-notes/words.js");
+const { meaningsWithHindi } = await load("src/dictionary/hindi.js");
 check(same(sentenceAround("One. It is an exam-\nple of ", "ephemeral", " joys. Two."), { before: "It is an example of ", word: "ephemeral", after: " joys." }), "one sentence, with its line breaks healed");
 check(sentenceAround("", "ephemeral", "") === null, "a word alone has no sentence");
 const long = sentenceAround("word ".repeat(200), "ephemeral", " word".repeat(200));
 check(long.before.length + long.after.length < 300 && /^…/.test(long.before) && /…$/.test(long.after), "one with no end is cut to the words nearest", [long.before.length, long.after.length]);
-const kept = { pos: "adjective", ipa: "ɪˈfɛm", hindi: null, meaning: "a <b>bold</b> $x$ *claim* | [1]", sentence: { before: "Costs $5 & *more*, an ", word: "ephemeral", after: " one_off > two." } };
+const kept = { pos: "adjective", ipa: "ɪˈfɛm", hindi: null, meaning: "a <b>bold</b> $x$ *claim* | [1]", example: "", synonyms: "", sentence: { before: "Costs $5 & *more*, an ", word: "ephemeral", after: " one_off > two." }, fits: false, more: [] };
 check(same(readWordAnswer(wordAnswer(kept)), kept), "what is kept reads back exactly, whatever characters it holds", readWordAnswer(wordAnswer(kept)));
 const keptHindi = [{ formal: "उज्ज्वल, दीप्त", everyday: "चमकीला", ai: false, from: "" }, { formal: "", everyday: "रोशन", ai: true, from: "" }, { formal: "निराशाजनक", everyday: "", ai: true, from: "to frustrate" },
   { formal: "गुल्फ", everyday: "टखना", ai: true, from: "", formalOnly: true }, { formal: "व्यायामशाला", everyday: "जिम", ai: false, from: "gymnasium", formalOnly: true }, { formal: "पुत्र, सुत", everyday: "बेटा", ai: true, from: "son", formalOnly: true }]
   .map((each) => ({ ...each, formalOnly: Boolean(each.formalOnly) })).map((each) => ({ ...kept, hindi: each })).filter((each) => !same(readWordAnswer(wordAnswer(each)), each)).map((each) => readWordAnswer(wordAnswer(each)));
 check(!keptHindi.length, "...and the Hindi with it, and where that was from", keptHindi);
 check(readWordAnswer("my own words").meaning === "my own words" && readWordAnswer("").meaning === "", "a card rewritten by hand still reads");
+const before = readWordAnswer("*noun* · /ˈdʒʌstɪs/\n\nहिन्दी: न्याय\n\nthe quality of being just or fair\n\n> He sought **justice**.");
+check(before.meaning === "the quality of being just or fair" && before.hindi.formal === "न्याय" && before.sentence.word === "justice" && !before.more.length && !before.fits, "so does one kept when a word was kept with one meaning", before);
+
+// Every word there is, kept whole: with nothing marked, and with its last meaning marked.
+const senseNames = { n: "noun", v: "verb", a: "adjective", r: "adverb" };
+const tidied = (text) => String(text || "").replace(/\s+/g, " ").trim();
+const whole = { words: 0, longest: 0 };
+const unlike = [];
+const lineLost = [];
+for (const word of new Set([...Object.values(shards).flatMap(Object.keys), ...Object.keys(hindi).map((key) => key.slice(1))])) {
+  const english = row(word);
+  const senses = Array.isArray(english) ? english.filter(Array.isArray).map(([p, meaning, example, synonyms]) => ({ pos: senseNames[p], meaning: tidied(meaning), example: tidied(example), synonyms: tidied(synonyms) })) : [];
+  const lines = hindiRow(word);
+  const meanings = meaningsWithHindi(senses, lines);
+  if (!meanings.length) continue;
+  if (meanings.filter((each) => each.hindi).length !== lines.length || meanings.length < senses.length) lineLost.push(word);
+  // The marks an answer is written with, in the dictionary's own words: read as what they say.
+  if (lines.some((line) => /बोलचाल/.test(line.formal))) continue;
+  whole.words += 1;
+  for (const marked of [-1, meanings.length - 1]) {
+    const answer = wholeWordAnswer({ ipa: "x", sentence: kept.sentence, meanings, marked });
+    whole.longest = Math.max(whole.longest, answer.length);
+    const read = readWordAnswer(answer);
+    const first = meanings[Math.max(0, marked)];
+    if (!same(meaningsKept(read), [first, ...meanings.filter((each) => each !== first)]) || read.fits !== marked >= 0 || !same(read.sentence, kept.sentence)) unlike.push([word, marked]);
+  }
+}
+check(!lineLost.length, "every line of Hindi is with one meaning or is one, and none is lost or there twice", lineLost.slice(0, 10));
+check(!unlike.length && whole.words > 120000, `each of ${whole.words} words is kept with everything it means, and reads back exactly`, unlike.slice(0, 10));
+check(whole.longest < 5000, "...in less than five thousand characters for the longest", whole.longest);
+const three = ["one", "- two", "Also: three"].map((meaning) => ({ pos: "noun", hindi: null, meaning, example: "“so” it *is*", synonyms: "a, b" }));
+const remarked = (answer, at) => { const read = readWordAnswer(remarkedAnswer(answer, three, at)); return [read.fits, ...meaningsKept(read).map((each) => each.meaning)]; };
+const unmarkedAnswer = wholeWordAnswer({ meanings: three });
+check(same(remarked(unmarkedAnswer, 2), [true, "Also: three", "one", "- two"]) && same(remarked(remarkedAnswer(unmarkedAnswer, three, 2), -1), [false, "one", "- two", "Also: three"]), "a mark puts its meaning first, and taken off puts it back", [remarked(unmarkedAnswer, 2)]);
+check(same(remarked("*noun*\n\nmy own", 1), [true, "- two", "my own", "one", "Also: three"]) && same(remarked("*noun*\n\none", 1), [true, "- two", "one", "Also: three"]), "...and what somebody wrote there is kept", remarked("*noun*\n\nmy own", 1));
+// The Hindi switched off: the card shows none, so none of it is in what it is marked with.
+const inHindi = three.map((each, i) => ({ ...each, hindi: i === 1 ? null : { formal: `ह${i}`, everyday: "", ai: false, from: "", formalOnly: false } }));
+const looseHindi = { pos: "noun", hindi: { ...inHindi[0].hindi, formal: "और" }, meaning: "", example: "", synonyms: "" };
+const withoutHindi = readWordAnswer(remarkedAnswer(wholeWordAnswer({ meanings: [...inHindi, looseHindi], marked: 2 }), three, -1));
+check(!withoutHindi.fits && same(meaningsKept(withoutHindi), [...inHindi, looseHindi]), "...and with the Hindi switched off, the Hindi a word was saved with stays where it was", meaningsKept(withoutHindi));
 const deck = [{ id: "1", category: "qn:words", question: "Run", status: "known" }, { id: "2", category: "qn:words", question: "ebb", status: null }, { id: "3", category: null, question: "ebb" }];
 check(findSavedWord(deck, " run ")?.id === "1" && findSavedWord(deck, "ebb")?.id === "2", "a word is found whatever its capitals, and a note is not a word");
 check(same(practiceRound(deck).map((c) => c.id), ["2"]), "a round has only the words still being learnt");
