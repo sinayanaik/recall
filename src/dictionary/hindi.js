@@ -63,8 +63,14 @@ export async function hindiForText(text, onProblem) {
 // for another meaning is taken only when there is no other. Else, where no line of that
 // part of speech is tied to any meaning, the first of them.
 // -1 when there is none of those, which is said rather than guessed at.
+//
+// The Hindi of "with" and "because" has no part of speech, and the online dictionary's
+// English has one: those lines are for a preposition, a conjunction and the like. An
+// adverb has them only when the word has no others, and a noun never: "with" is a twig too.
 export function hindiLineFor(lines, pos, senseNumber, isMain = false) {
-  const own = lines.filter((line) => line.pos === pos);
+  const named = lines.filter((line) => line.pos === pos);
+  const takesUnnamed = !named.length && !["noun", "verb", "adjective"].includes(pos) && (pos !== "adverb" || lines.every((line) => !line.pos));
+  const own = takesUnnamed ? lines.filter((line) => !line.pos) : named;
   const line = own.find((each) => each.sense === senseNumber && senseNumber)
     || (isMain || own.every((each) => !each.sense) ? own.find((each) => !each.sense) || own[0] : null);
   return lines.indexOf(line);

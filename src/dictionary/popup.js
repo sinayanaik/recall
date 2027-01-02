@@ -246,8 +246,11 @@ function looseLineHtml(line, e, l) {
 }
 
 function entryHtml(entry, e) {
+  // Hindi of no part of speech is the word's own, so it comes first, and not again under
+  // another entry of the same spelling.
+  const isRepeat = wordShown.entries.slice(0, e).some((other) => other.word === entry.word);
   const lines = hindiOf(entry);
-  const parts = [...new Set([...entry.senses.map((sense) => sense.pos), ...lines.map((line) => line.pos)])];
+  const parts = [...new Set([...(isRepeat ? [] : [""]), ...entry.senses.map((sense) => sense.pos), ...lines.map((line) => line.pos).filter(Boolean)])];
   const groups = parts.map((pos) => {
     const senses = entry.senses.map((sense, s) => {
       if (sense.pos !== pos) return "";

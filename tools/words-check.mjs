@@ -320,19 +320,35 @@ const CASES = [
       t.press("[data-dict-settings]");
       if (!$('[data-dict-show="hindi"]')) t.press("[data-dict-settings]");
       $('[data-dict-show="hindi"]').click();
-      // A word with Hindi and no English entry.
+      // A word with Hindi and no English entry: with the online dictionary out of reach, and
+      // answering. It is played here, so the same is checked wherever this runs.
+      const real = window.fetch.bind(window);
+      let online = null;
+      window.fetch = (url, options) => (!String(url).includes("dictionaryapi.dev") ? real(url, options) : online ? Promise.resolve(new Response(JSON.stringify(online))) : Promise.reject(new TypeError("Failed to fetch")));
       await t.lookUpInNotes("with");
       const withWord = await t.until(() => $("#dictPop [data-dict-hindi]") && $("#dictPop").innerText);
       await t.until(() => !/Looking for/.test(text("#dictPop .dict-body")));
       await saveIt();
       const withAnswer = (await t.local()).find((c) => c.question === "with").answer;
+      const entry = (...meanings) => ({ word: "and", meanings: meanings.map(([partOfSpeech, ...said]) => ({ partOfSpeech, definitions: said.map((definition) => ({ definition })) })) });
+      online = [entry(["conjunction", "As well as.", "And then."]), entry(["noun", "A word spelt the same."])];
+      await t.lookUpInNotes("and");
+      await t.until(() => $("#dictPop [data-dict-sense]"));
+      await ready();
+      const andCard = { first: $("#dictPop .dict-sense").textContent, lines: document.querySelectorAll("#dictPop [data-dict-hindi]").length, saving: text(".dict-saving") };
+      [...document.querySelectorAll("#dictPop [data-dict-sense]")].at(-1).click();
+      andCard.twin = text(".dict-saving");
+      $("#dictPop [data-dict-sense]").click();
+      await saveIt();
+      andCard.answer = (await t.local()).find((c) => c.question === "and").answer;
+      window.fetch = real;
       t.press("#dictPop [data-dict-words]");
       const older = await t.until(() => [...document.querySelectorAll(".qw-row")].find((n) => text("#qnBody") && n.querySelector(".qw-word").textContent === "ephemeral" && n.querySelector(".qw-hindi")), 5000);
       const olderCard = (await t.local()).find((c) => c.question === "ephemeral").answer;
       const search = $("#qnSearch");
       search.value = "क्षणभंगुर";
       search.dispatchEvent(new Event("input", { bubbles: true }));
-      return { senses, saving, savingJudge, savedAnswer, halfAi, halfAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.words().map((w) => w.word) };`),
+      return { senses, saving, savingJudge, savedAnswer, halfAi, halfAnswer, switches, symbols, hindiOff, withoutHindi, withWord, withAnswer, andCard, older: older?.querySelector(".qw-hindi").textContent, olderCard, found: t.words().map((w) => w.word) };`),
     expect: (o) => [
       [/न्याय/.test(o.senses?.[0]?.[0]) && o.senses.some(([h, e]) => /न्यायाधीश/.test(h) && /court/.test(e)), "the Hindi made for a meaning is with that meaning", o.senses],
       [/न्याय/.test(o.saving || "") && /न्यायाधीश/.test(o.savingJudge || "") && /court/.test(o.savingJudge || ""), "pressing a meaning says what will be saved, in both", [o.saving, o.savingJudge]],
@@ -341,6 +357,8 @@ const CASES = [
       [JSON.stringify(o.switches) === '[["hindi",true],["hindiSound",true],["englishSound",true],["symbols",false],["marks",true]]', "the ⚙ has a switch for each part, symbols off", o.switches],
       [/^\/.+\/$/.test(o.symbols || "") && o.hindiOff === 0 && !/हिन्दी/.test(o.withoutHindi || "x हिन्दी"), "a switch is obeyed at once, and by what is saved", o],
       [/के साथ/.test(o.withWord || "") && /के साथ/.test(o.withAnswer || ""), "a word with no English entry still has its Hindi, and can be saved", [o.withWord, o.withAnswer]],
+      [/एवं/.test(o.andCard?.first || "") && /एवं/.test(o.andCard.saving) && /As well as/.test(o.andCard.saving) && /एवं/.test(o.andCard.answer) && /As well as/.test(o.andCard.answer), "...and with its English from the online dictionary it has both, the Hindi first, and both are saved", o.andCard],
+      [o.andCard?.lines === 2 && !/एवं/.test(o.andCard.twin), "...but not for another word spelt the same", o.andCard],
       [/क्षणभंगुर/.test(o.older || "") && !/हिन्दी/.test(o.olderCard || ""), "a word saved before this is shown with Hindi, its card left as it is", [o.older, o.olderCard]],
       [JSON.stringify(o.found) === '["ephemeral"]', "and the search box finds it by it", o.found]
     ]
