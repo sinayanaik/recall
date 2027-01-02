@@ -1798,20 +1798,19 @@ async function run() {
     await wait(260);
     // 50px in five 10px steps, paced by a wait of our own.
     //
-    // This used to pass `0` and let the CDP round trip do the pacing, on the
-    // estimate that the trip alone costs "roughly 30-40ms". On a GitHub runner
-    // it costs 19.5, and 10px per 19.5ms is 0.51px/ms — over
-    // PRESS_ESCAPE_SPEED_PX_PER_MS by a hundredth, which made the fixture a
-    // flick and failed the assertion below. The assertion was right and the
-    // fixture was wrong: nothing here was ever measuring the app.
+    // All of the pace has to be that wait. It was 0 once, and then 12ms, with the
+    // CDP round trip counted on for the rest: first "roughly 30-40ms", then the
+    // 19.5 a GitHub runner took. A runner that took 7.5 made it 10px in 19.5ms
+    // again, 0.51px/ms, over PRESS_ESCAPE_SPEED_PX_PER_MS by a hundredth — a
+    // flick, by a fixture that is there to be slow. Nothing of the app's was
+    // wrong either time.
     //
-    // 12ms is chosen against both bounds. The gap between moves becomes at
-    // least 12ms plus the trip — at the observed 19.5 that is 31.5ms, so 10px
-    // is 0.32px/ms, a third under the 0.5 floor. And the decisive move, the
-    // second, lands about 63ms after the press, half of PRESS_ESCAPE_MS. Both
-    // stay inside their bound even on a machine twice this slow, and both are
-    // asserted below rather than assumed.
-    await dragTo(crawlFrom.x, crawlFrom.y, crawlFrom.x + 50, crawlFrom.y, 5, 12);
+    // The wait begins when a move has been delivered, so two moves are never
+    // closer than it, however quick the trip: 24ms is 0.42px/ms at the very
+    // fastest. And the decisive move, the second, lands 50-75ms after the press
+    // at the trips seen so far, of PRESS_ESCAPE_MS's 120. Both are asserted below
+    // rather than assumed.
+    await dragTo(crawlFrom.x, crawlFrom.y, crawlFrom.x + 50, crawlFrom.y, 5, 24);
     const crawlView = await page.evaluate(
       (x, y) => window.__escapeView(x, y, window.__press.selectedAt),
       crawlFrom.x, crawlFrom.y
