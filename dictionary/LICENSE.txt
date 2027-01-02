@@ -129,3 +129,17 @@ for the Cologne Digital Sanskrit Dictionaries, University of Cologne
 GNU General Public License, version 3
   Nothing of it is shown. Its headwords decided which words are Sanskrit and so count
   as formal: tools/hindi-sanskrit-words.txt is the list that came of it.
+
+--------------------------------------------------------------------------------
+Which Hindi words are in use
+--------------------------------------------------------------------------------
+
+tools/hindi-in-use.txt is a list of words only, made by tools/build-hindi-in-use.mjs. It
+is used to leave words out of the Hindi dictionary, and no part of the app reads it. It is
+made from two works, and is under the GNU General Public License, version 3 or later
+(GPL-3.txt), which both allow:
+
+- wordfreq 3.1.1, the Hindi list, by Robyn Speer and others: Creative Commons
+  Attribution-ShareAlike 4.0. https://github.com/rspeer/wordfreq
+- hunspell-hi 24.2.1, the Hindi spelling dictionary, by the janabhaaratii team: GNU
+  General Public License, version 2 or later. https://packages.ubuntu.com/hunspell-hi
