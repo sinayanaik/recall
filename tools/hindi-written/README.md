@@ -1,18 +1,25 @@
 # The Hindi written for this app
 
-Formal (Sanskrit-based) Hindi for the meanings that no dictionary we may use had it for.
+Hindi for the meanings that no dictionary we may use had it for, or had it right for.
 **All of it was written by an AI.** The card marks it `AI`, unless a dictionary turned
 out to have the same word. Some of it will be wrong: put it right here.
 
 `tools/build-hindi.mjs` reads every `.txt` file in this folder, lays the lines over what
-the dictionaries have, and writes `dictionary/hi-3/`.
+the dictionaries have, and writes the Hindi dictionary.
+
+## Two rounds
+
+The first round, now in `first-round/`, aimed at a formal word for every meaning, and so
+made words up: *address* was निवास-संकेत. Nothing of it is shown any more unless real Hindi
+text, a spelling list or a dictionary made by people has the word (`tools/hindi-in-use.mjs`).
+It is being written again, one letter to a file in this folder, and `first-round/` goes
+when that is done. **Put nothing new in it.**
 
 ## To put a word right
 
-1. Find its line. Single words are in the file of their first letter; the others are
-   listed below.
-2. Change the Hindi.
-3. Rebuild, and check:
+1. Find its line, in the file of its first letter, or `phrases.txt`. If it is only in
+   `first-round/`, write a new one here instead: it is read later and wins.
+2. Rebuild, and check:
 
        node tools/build-hindi.mjs --langle=DIR --freedict=DIR
        node tools/dictionary-check.mjs
@@ -26,27 +33,30 @@ check reads.
 
 ## A line
 
-    ankle 1: गुल्फ | टखना
+    curse 1: अपशब्द कहना | गाली देना @ shouted, angrily, swearing
 
-The word; the number of its meaning, counted as in `dictionary/en-2/`, which is the
-order on the card; the formal words, best first; and after `|` the everyday ones, which
-may be left out. Where a dictionary has everyday words of its own, those are shown
-instead. Hindi letters only. The build stops at a line it cannot read and names it.
+The word; the number of its meaning, counted as in `dictionary/en-2/`, which is the order
+on the card; the formal words, best first; after `|` the everyday ones; and after `@` a few
+English words that are likely to stand near it when it means this. One line serves every
+word WordNet gives the same meaning to.
 
-## The files
-
-| File | What is in it |
+| | |
 |---|---|
-| `a.txt` … `z.txt` | Single words: their first three meanings, and every meaning of the 5,000 commonest |
-| `phrases.txt` | Common phrases and phrasal verbs: *give up*, *look after* |
-| `by-rule.txt` | Words that follow from another by rule: *-ly* (रूप से), *-ness* (ता), "relating to" (-संबंधी) |
-| `kinds.txt` | Not translations. For rare species, medicines, peoples and units Hindi has no word of its own, and this says what kind of thing it is: *aardwolf* स्तनपायी-विशेष. `tools/dictionary-check.mjs` does not count them as translated |
-| `small-words.txt` | *of*, *because*, *without*: they have no numbered meaning, so their number is 0 |
+| `bank 2: \| बैंक` | No formal word is really used, so the everyday one is shown large |
+| `ankle 1: टखना` | No `\|`: the everyday words of a dictionary stay beside it |
+| `table 1: = @ rows, data` | The Hindi that is there is right. This adds only the words after `@` |
+| `thorough 3: -` | No Hindi is to be shown, not even a synonym's |
+| `beat 10: विस्पंद!` | A real word that the list does not have, such as a schoolbook term. The build counts these |
+
+The build stops at a line it cannot read and names it, and lists every word it left out
+for not being in use.
 
 ## What to write
 
-- A word built from Sanskrit and used in Hindi, not one that is only Sanskrit.
-- No Persian, Arabic or English word, except a name or where Hindi has nothing else
-  (*चाय*). Those belong after the `|`.
-- Verbs end in करना or होना.
+- What a Hindi newspaper, a schoolbook or a teacher would say for **this meaning**. Never a
+  translation of the English definition.
+- A formal word only if it is really used, and an everyday word wherever there is one.
+- Verbs end in करना, होना or another infinitive.
+- `-` for what Hindi has no word for and nobody will look up: a play in baseball, a part of
+  a coat of arms.
 - Nothing obscene. An insult is described as one: *… के प्रति अपशब्द*.

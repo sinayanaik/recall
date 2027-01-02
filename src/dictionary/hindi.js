@@ -90,7 +90,7 @@ export function meaningsWithHindi(senses, lines) {
     const line = lines[hindiLineFor(lines, pos, s + 1, s === senses.findIndex((sense) => sense.pos === pos))];
     const isIts = line && !used.has(line) && (line.sense === s + 1 || !line.sense);
     if (isIts) used.add(line);
-    return { pos, hindi: isIts ? said(line) : null, meaning, example, synonyms };
+    return { pos, hindi: isIts && (line.formal || line.everyday) ? said(line) : null, meaning, example, synonyms };
   });
   const others = lines.filter((line) => !used.has(line)).map((line) => ({ pos: line.pos, hindi: said(line), meaning: line.hint, example: "", synonyms: "" }));
   return [...meanings, ...others];
