@@ -1,4 +1,4 @@
-// Builds dictionary/hi-2/, the Hindi beside the English dictionary.
+// Builds dictionary/hi-3/, the Hindi beside the English dictionary.
 //
 //   node tools/build-hindi.mjs --langle=DIR --freedict=DIR [--out=DIR]
 //   node tools/build-hindi.mjs ... --dry            (sizes only)
@@ -15,6 +15,10 @@
 //   --freedict  usr/share/dictd of Ubuntu's `dict-freedict-eng-hin` 2018.10.21-3:
 //               FreeDict's English–Hindi, which is IIIT Hyderabad's Shabdanjali
 //
+// and tools/hindi-written/, which is in this repository: the formal Hindi that none
+// of those has, written by an AI and kept as lists to be read and put right. Its
+// README.md says how.
+//
 // ── What comes out ─────────────────────────────────────────────────────────
 //
 // The same files as the English (tools/dictionary-files.mjs), divided by the same
@@ -29,12 +33,14 @@
 //   sense     which of the English entry's meanings this is, counting from 1; 0
 //             when it could not be told
 //   note      "ai" for one an AI wrote; "=word" for one borrowed from a synonym or
-//             from the word this is a form of; "ai=word" for both
+//             from the word this is a form of; "ai=word" for both. With "f:" in
+//             front it is about the formal words only, and the everyday ones are
+//             a dictionary's: "f:ai"
 //
 // Missing trailing fields are left off. Change a word here and raise EDITION, in
 // src/dictionary/hindi.js and sw.js too; tools/dictionary-check.mjs compares them.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { gunzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
@@ -46,7 +52,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const arg = (name, fallback = "") => (process.argv.find((a) => a.startsWith(`--${name}=`)) || "").slice(name.length + 3) || fallback;
 const LANGLE = arg("langle");
 const FREEDICT = arg("freedict");
-const EDITION = "hi-2";
+const EDITION = "hi-3";
 const OUT = path.resolve(arg("out", path.join(ROOT, `dictionary/${EDITION}`)));
 const SHOW = arg("show").split(",").filter(Boolean);
 const DRY = process.argv.includes("--dry") || SHOW.length > 0;
@@ -55,7 +61,7 @@ if (!LANGLE || !FREEDICT) {
   process.exit(2);
 }
 
-const MAX_GROUPS = 5; // of one part of speech
+const MAX_GROUPS = 5; // of one part of speech, from a dictionary that does not number them as the card does
 const MAX_TERMS = 4; // of one register, in one group
 const MAX_TERM_CHARS = 44;
 const MAX_HINT_CHARS = 64;
@@ -73,6 +79,18 @@ for (const [word, row] of readWholeDictionary(path.join(ROOT, "dictionary/en-2")
 // Split at the commas that are not inside brackets.
 const splitTerms = (text) => String(text || "").split(/[,;](?![^(]*\))/);
 
+// Obscene words and slurs, which the sources have for "love" and "rear" as much as for
+// what one would expect. The word beside them says the same and can be read aloud.
+const COARSE = /(?:^|[\s(-])(?:चोद|चुद|चूत|चूची|गांड(?!ीव)|गाँड|लंड(?!न)|लुंड|लौड़|रंडी|रण्डी|भोसड़|भड़ुआ|कालू)|मादरचोद|बकचोद|हरामज|हब्शी|हब्शन|हबशी|हबसी|नीग्रो|^(?:बुर|मूत|मूतना)$/;
+const MISSPELT = [["बिज्ञान", "विज्ञान"], ["ब्याकरण", "व्याकरण"], ["व्यहवार", "व्यवहार"]];
+
+// What the sources have against a word and is not what it means.
+const WRONG = new Map(Object.entries({
+  fear: ["भद्दा दिखनेवाला व्यक्ति"], defeat: ["जीतना"], princess: ["रानी", "महारानी"], river: ["शैलजा"], motion: ["चलना"], weakness: ["शौक"], fell: ["गिराना"], mass: ["क्रीस्त याग"],
+  slavonic: ["ऊरोप में दासवृत्ति करनेवाले लोगों की भाषा"]
+}));
+const notWrong = (word) => (term) => !WRONG.get(word)?.includes(term);
+
 function cleanTerm(raw) {
   const term = raw
     .replace(/[~_]/g, " ")
@@ -87,9 +105,10 @@ function cleanTerm(raw) {
   if (!/^[\u0900-\u0963\u0970-\u097F][\u0900-\u0963\u0970-\u097F\s()\-/!]*$/.test(term)) return "";
   // A lone vowel sign at the start, or two in a row: broken by the same.
   if (/^[\u093e-\u094d\u0900-\u0903]/.test(term) || /[\u093e-\u094c]{2}/.test(term)) return "";
+  if (COARSE.test(term)) return "";
   if (term.length > MAX_TERM_CHARS || term.replace(/[^\u0904-\u0939]/g, "").length < 1) return "";
   const open = (term.match(/\(/g) || []).length;
-  return open === (term.match(/\)/g) || []).length ? term : "";
+  return open === (term.match(/\)/g) || []).length ? MISSPELT.reduce((text, [wrong, right]) => text.replaceAll(wrong, right), term) : "";
 }
 
 // अंग्रेज़ी and अंग्रेजी, सम्बन्ध and संबंध, प्रकाश-संश्लेषण and प्रकाश संश्लेषण: one word.
@@ -119,7 +138,7 @@ for (const file of ["dict-1.json", "dict-2.json", "dict-3.json", "capital.json"]
     const byAi = ([, , gloss]) => source !== HINDI_ENTRIES && !gloss;
     for (const [to, mine] of [[fromWiktionary, senses.filter((s) => !byAi(s))], [fromAi, senses.filter(byAi)]]) {
       const groups = mine.map(([pos, text, gloss]) => ({
-        pos: POS[pos] || "", terms: splitTerms(text.replace(/^Hindi:/, "")).map(cleanTerm).filter(Boolean), hint: readHint(gloss), gloss: String(gloss || ""), sense: 0
+        pos: POS[pos] || "", terms: splitTerms(text.replace(/^Hindi:/, "")).map(cleanTerm).filter(Boolean).filter(notWrong(word)), hint: readHint(gloss), gloss: String(gloss || ""), sense: 0
       })).filter((g) => g.terms.length);
       // "march" and "March" both: a month looked up is not a walk.
       if (groups.length) to.set(word, [...(to.get(word) || []), ...groups]);
@@ -140,7 +159,7 @@ const fromShabdanjali = new Map();
     const entry = text.subarray(number(at), number(at) + number(length)).toString("utf8");
     const pos = POS[/<([^>]*)>/.exec(entry.split("\n")[0])?.[1]] || "";
     const groups = entry.split(/^\s*\d+\.\s*/m).slice(1).map((part) => ({
-      pos, terms: splitTerms(part.split("\n")[0]).map(cleanTerm).filter(Boolean), hint: "", gloss: "", sense: 0,
+      pos, terms: splitTerms(part.split("\n")[0]).map(cleanTerm).filter(Boolean).filter(notWrong(word)), hint: "", gloss: "", sense: 0,
       examples: [...part.matchAll(/"([^"]{6,})"/g)].map((m) => m[1])
     })).filter((g) => g.terms.length);
     if (groups.length) fromShabdanjali.set(word, [...(fromShabdanjali.get(word) || []), ...groups]);
@@ -216,28 +235,96 @@ for (const word of new Set([...fromWiktionary.keys(), ...fromShabdanjali.keys(),
   const groups = people.length ? packed(word, people, "") : packed(word, fromAi.get(word), "ai");
   if (groups.length) hindi.set(word, groups);
 }
+
+// ── Written here ───────────────────────────────────────────────────────────
+// A line of tools/hindi-written/ is for one meaning, and says what its formal Hindi
+// is: whatever stood there goes. The everyday words stay, being a dictionary's.
+const WRITTEN = path.join(ROOT, "tools/hindi-written");
+const written = []; // { word, sense, formal, everyday }
+for (const file of readdirSync(WRITTEN).filter((name) => name.endsWith(".txt")).sort()) {
+  readFileSync(path.join(WRITTEN, file), "utf8").split("\n").forEach((line, i) => {
+    if (!line.trim() || line.startsWith("#")) return;
+    const [, word, sense, formal = "", everyday = ""] = /^([a-z0-9][^:]*?) (\d+): ([^|]*)(?:\| (.*))?$/.exec(line) || [];
+    const terms = [formal, everyday].map((text) => splitTerms(text).filter((term) => term.trim()));
+    const clean = terms.map((list) => list.map(cleanTerm).filter(Boolean));
+    const wrong = !word ? "is not `word number: formal | everyday`"
+      : clean.flat().length !== terms.flat().length || !clean.flat().length ? "has something that is not a Hindi word"
+        : Number(sense) ? !english.get(word)?.[sense - 1] && "is for a meaning the dictionary does not have"
+          : english.get(word)?.length && "has no number, and the word has numbered meanings";
+    if (wrong) { console.error(`build-hindi: ${file}:${i + 1} ${wrong}: ${line}`); process.exit(1); }
+    written.push({ word, sense: Number(sense), formal: clean[0], everyday: clean[1] });
+  });
+}
+
+// Where a line for this meaning goes: after those for the meanings before it.
+function place(groups, group) {
+  const at = groups.findIndex((g) => g.pos === group.pos && (!g.sense || g.sense > group.sense));
+  const last = groups.findLastIndex((g) => g.pos === group.pos);
+  groups.splice(at !== -1 ? at : last !== -1 ? last + 1 : groups.length, 0, group);
+}
+
+const byAi = (note) => /^(?:f:)?ai/.test(note);
+const writtenFor = new Map(); // word → the senses written for
+for (const { word, sense, formal, everyday } of written) {
+  const groups = hindi.get(word) || [];
+  const pos = sense ? english.get(word)[sense - 1].pos : "";
+  const known = new Set(groups.filter((g) => !byAi(g.note)).flatMap((g) => [...g.formal, ...g.everyday]).map(sameWordKey));
+  const old = groups.find((g) => g.pos === pos && g.sense === sense);
+  const mine = new Set([...formal, ...everyday].map(sameWordKey));
+  const theirs = (old && !byAi(old.note) ? [...old.everyday, ...(formal.length ? [] : old.formal)] : []).filter((term) => !formal.some((f) => sameWordKey(f) === sameWordKey(term)));
+  const fromPeople = [...formal, ...(theirs.length ? [] : everyday)].every((term) => known.has(sameWordKey(term)));
+  const group = { pos, formal, everyday: theirs.length ? theirs : everyday, hint: old?.hint || "", sense, note: fromPeople ? "" : theirs.length ? "f:ai" : "ai" };
+  // The same words said again, for no meaning in particular, say nothing more. An AI's
+  // guesses for the word at large are not wanted beside its words for the meaning.
+  const rest = groups.filter((g) => g !== old && !(g.pos === pos && !g.sense && byAi(g.note))).map((g) => (g.sense || g.pos !== pos ? g : {
+    ...g, formal: g.formal.filter((term) => !mine.has(sameWordKey(term))), everyday: g.everyday.filter((term) => !mine.has(sameWordKey(term)))
+  })).filter((g) => g.formal.length || g.everyday.length);
+  place(rest, group);
+  hindi.set(word, rest);
+  if (!writtenFor.has(word)) writtenFor.set(word, new Set());
+  writtenFor.get(word).add(sense);
+}
 const direct = new Set(hindi.keys());
 
 // ── Borrowed ───────────────────────────────────────────────────────────────
-const borrowedNote = (group, from) => `${group.note === "ai" ? "ai" : ""}=${from}`;
-
 // From a word that means the same: WordNet lists them together under one meaning,
 // so the meaning has to be the same one, and the Hindi has to be known to be for it.
-function fromSynonym(word) {
-  const groups = [];
-  english.get(word).forEach((sense, i) => {
-    for (const other of sense.synonyms) {
-      const from = other.toLowerCase();
-      if (!direct.has(from) || from === word) continue;
-      const at = (english.get(from) || []).findIndex((s) => s.pos === sense.pos && s.gloss === sense.gloss) + 1;
-      const hit = at && hindi.get(from).find((g) => g.sense === at);
-      if (!hit) continue;
-      groups.push({ ...hit, sense: i + 1, hint: "", note: borrowedNote(hit, from) });
-      return;
-    }
-  });
-  return groups;
+// A dictionary's goes before an AI's; an AI's is for the meaning, and so for every
+// word that has it, which is why those do not say what word they are from.
+const meaningKey = (sense) => `${sense.pos}|${sense.gloss}`;
+const formalFor = new Map(); // meaning → { from, group }
+for (const word of direct) {
+  const senses = english.get(word) || [];
+  for (const group of hindi.get(word)) {
+    const sense = senses[group.sense - 1];
+    if (!sense || !group.formal.length) continue;
+    const had = formalFor.get(meaningKey(sense));
+    if (!had || (byAi(had.group.note) && !byAi(group.note))) formalFor.set(meaningKey(sense), { from: word, group });
+  }
 }
+
+let bySynonym = 0;
+for (const [word, senses] of english) {
+  const groups = [...(hindi.get(word) || [])];
+  const had = groups.length;
+  let filled = 0;
+  senses.forEach((sense, i) => {
+    const at = groups.findIndex((g) => g.pos === sense.pos && g.sense === i + 1);
+    const found = formalFor.get(meaningKey(sense));
+    if (!found || groups[at]?.formal.length) return;
+    const { from, group } = found;
+    const note = byAi(group.note) ? "ai" : `=${from}`;
+    if (at !== -1) {
+      const formal = group.formal.filter((term) => !groups[at].everyday.some((e) => sameWordKey(e) === sameWordKey(term)));
+      if (!formal.length) return;
+      groups[at] = { ...groups[at], formal, note: groups[at].note ? note : `f:${note}` };
+    } else place(groups, { pos: sense.pos, formal: group.formal, everyday: note === "ai" && !group.note.startsWith("ai") ? [] : group.everyday, hint: "", sense: i + 1, note });
+    filled++;
+  });
+  if (filled) hindi.set(word, groups);
+  if (filled && !had) bySynonym++;
+}
+const borrowedNote = (group, from) => (byAi(group.note) ? "ai" : "") + `=${from}`;
 
 // From the word it is made of: "frustrated" has an entry of its own in WordNet, as
 // an adjective, and Hindi only as "frustrate". The card says which word it is from.
@@ -251,20 +338,13 @@ function rootsOf(word) {
   return roots.filter((root) => root.length > 3);
 }
 
-let bySynonym = 0;
 let byRoot = 0;
 for (const word of english.keys()) {
-  if (direct.has(word)) continue;
-  let groups = fromSynonym(word);
-  if (groups.length) bySynonym++;
-  else if (!word.includes(" ")) {
-    const root = rootsOf(word).find((r) => direct.has(r));
-    if (root) {
-      groups = hindi.get(root).slice(0, 3).map((g) => ({ ...g, sense: 0, note: borrowedNote(g, root) }));
-      byRoot++;
-    }
-  }
-  if (groups.length) hindi.set(word, groups.slice(0, MAX_GROUPS));
+  if (hindi.has(word) || word.includes(" ")) continue;
+  const root = rootsOf(word).find((r) => direct.has(r));
+  if (!root) continue;
+  hindi.set(word, hindi.get(root).slice(0, 3).map((g) => ({ ...g, sense: 0, note: borrowedNote(g, root) })));
+  byRoot++;
 }
 
 // ── Written out ────────────────────────────────────────────────────────────
@@ -284,6 +364,6 @@ const made = writeDictionary(OUT, { edition: EDITION, words: hindi.size, rows: n
 
 const all = [...hindi.values()];
 const single = [...english.keys()].filter((w) => !w.includes(" "));
-console.log(`${hindi.size} words: ${direct.size} their own (${all.filter((g) => g[0].note === "ai").length} by an AI), ${bySynonym} by a synonym, ${byRoot} by the word they come from`);
+console.log(`${hindi.size} words: ${direct.size} their own (${written.length} meanings of ${writtenFor.size} words from tools/hindi-written), ${bySynonym} by a word that means the same, ${byRoot} by the word they come from`);
 console.log(`${all.filter((g) => g.some((x) => x.formal.length)).length} with a formal word; ${single.filter((w) => hindi.has(w)).length} of the ${single.length} single words in the English dictionary`);
 console.log(`${made.files} files, ${(made.bytes / 1048576).toFixed(1)} MB, ${(made.packed / 1048576).toFixed(1)} MB packed`);

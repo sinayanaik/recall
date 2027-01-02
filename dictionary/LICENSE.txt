@@ -1,4 +1,4 @@
-There are two dictionaries here: the English in en-2/ and the Hindi in hi-2/, whose
+There are two dictionaries here: the English in en-2/ and the Hindi in hi-3/, whose
 sources and licence are at the end of this file.
 
 The dictionary in en-2/ was made by tools/build-dictionary.mjs from the two works
@@ -87,22 +87,25 @@ THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ================================================================================
-The Hindi in hi-2/
+The Hindi in hi-3/
 ================================================================================
 
-The dictionary in hi-2/ was made by tools/build-hindi.mjs from the two works below.
-It is a selection from them in another format: names and long phrases are left out,
-terms that arrived broken are dropped, formal and everyday words are told apart by
-tools/hindi-register.mjs, each meaning is matched to one of WordNet's where it can
-be, and words neither work has are given a synonym's or their base word's, marked
-as such. Words written by an AI are marked as well.
+The dictionary in hi-3/ was made by tools/build-hindi.mjs from the two works below and
+from the lists in tools/hindi-written/, which were written for this app by an AI.
+Of the two works it is a selection in another format: names and long phrases are left
+out, terms that arrived broken and obscene ones are dropped, formal and everyday words
+are told apart by tools/hindi-register.mjs, each meaning is matched to one of WordNet's
+where it can be, and words with no Hindi of their own are given a synonym's or their
+base word's, marked as such. Words written by an AI are marked as well.
 
 Each work allows its use under the GNU General Public License, version 3: the first
 because CC BY-SA 4.0 names that licence as one its adaptations may be given under,
 the second because it is offered under version 2 "or any later version". The files
-in hi-2/, which are made of both, are therefore offered under the GNU General Public
-License, version 3. Its text is in GPL-3.txt, beside this file. What they are made
-from and with, named here and at the top of tools/build-hindi.mjs, is their source.
+in hi-3/, which are made of both, are therefore offered under the GNU General Public
+License, version 3, and so are the lists in tools/hindi-written/ and
+tools/hindi-sanskrit-words.txt, which they are made with. Its text is in GPL-3.txt,
+beside this file. What they are made from and with, named here and at the top of
+tools/build-hindi.mjs, is their source.
 
 @langle/en-hi 2027.101.0 (https://www.npmjs.com/package/@langle/en-hi)
 Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)
@@ -119,3 +122,10 @@ FreeDict English-Hindi dictionary (https://freedict.org/), from Shabdanjali,
 Language Technologies Research Centre, IIIT Hyderabad
 Copyright 2000-2018 FreeDict contributors
 GNU General Public License, version 2 or (at your option) any later version
+
+L. R. Vaidya, The Standard Sanskrit-English Dictionary (Bombay, 1889), as digitised
+for the Cologne Digital Sanskrit Dictionaries, University of Cologne
+(https://www.sanskrit-lexicon.uni-koeln.de/)
+GNU General Public License, version 3
+  Nothing of it is shown. Its headwords decided which words are Sanskrit and so count
+  as formal: tools/hindi-sanskrit-words.txt is the list that came of it.

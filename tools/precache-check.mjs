@@ -111,10 +111,16 @@ if (!existsSync(vendorLockPath)) {
   for (const tag of bootSheets) problems.push(`index.html loads a render-blocking third-party stylesheet: ${tag} — vendor it instead`);
 }
 
+// Every module on DISK, not only the ones an import reaches: that is what the
+// deploy workflow goes by, and the two disagreeing is how a release was merged
+// and then refused. src/dictionary/download-worker.js is started with
+// new Worker(), so no import leads to it, and this check could not see that it
+// had no <link rel="modulepreload"> — the deploy did, after the merge.
 const modules = reachableModules();
-for (const rel of modules) {
+const onDisk = walk("src").filter((f) => f.endsWith(".js"));
+for (const rel of onDisk) {
   if (!sw.includes(`${rel}?v=`)) {
-    problems.push(`${rel} is imported by the app but NOT precached in sw.js — it would fail to load offline`);
+    problems.push(`${rel} is part of the app but NOT precached in sw.js — it would fail to load offline`);
   }
 }
 
@@ -124,7 +130,7 @@ for (const rel of modules) {
 // load that is dozens of sequential round trips. The deploy workflow enforces
 // this and FAILS THE BUILD without it, which is how four new modules got as far
 // as a push before anyone noticed. Checked here too, so it is caught locally.
-for (const rel of modules) {
+for (const rel of onDisk) {
   if (rel === "src/main.js") continue;
   if (!html.includes(`modulepreload" href="${rel}?v=`)) {
     problems.push(`${rel} has no <link rel="modulepreload"> in index.html — the deploy workflow rejects this`);

@@ -95,8 +95,8 @@ const CDN_CACHE_NAME = "recall-cdn-v1";
 // by the dictionary's own edition, so a new edition is a new cache and the old
 // one goes in the next sweep.
 const DICTIONARY_CACHE_NAME = "recall-dictionary-en-2";
-// The Hindi beside it (dictionary/hi-2/, src/dictionary/hindi.js), kept the same way.
-const HINDI_CACHE_NAME = "recall-dictionary-hi-2";
+// The Hindi beside it (dictionary/hi-3/, src/dictionary/hindi.js), kept the same way.
+const HINDI_CACHE_NAME = "recall-dictionary-hi-3";
 
 // A .recall file shared to the installed app from the system share sheet
 // (manifest.webmanifest → share_target). The share arrives as a POST, which a

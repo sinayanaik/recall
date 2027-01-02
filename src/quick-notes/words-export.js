@@ -3,13 +3,21 @@
 //
 // A row is what one word comes to, whatever it is being written as:
 //   { word, pos, hindi, sayHindi, sayEnglish, symbols, meaning, sentence, files, mastered, saved }
-// `hindi` is { formal, everyday, ai, from } or null and `sentence` { before, word, after }
-// or null. What was not asked for is empty in it, so no format has to ask again.
+// `hindi` is { formal, everyday, ai, from, formalOnly } or null and `sentence`
+// { before, word, after } or null. What was not asked for is empty in it, so no format has to ask again.
 
 import { escapeHtml } from "../core/text.js?v=__BUILD__";
-import { escapeWordText } from "./words.js?v=__BUILD__";
+import { escapeWordText, hindiNote } from "./words.js?v=__BUILD__";
 
-const hindiNote = (hindi) => [hindi?.ai && "AI", hindi?.from && `from ${hindi.from}`].filter(Boolean).join(", ");
+// The formal words and the everyday ones, with "(AI)" after the ones it is about.
+function hindiParts(hindi, { formal, everyday, note }) {
+  const said = hindiNote(hindi) && note(`(${hindiNote(hindi)})`);
+  return [
+    hindi.formal && `${formal(hindi.formal)}${hindi.formalOnly ? ` ${said}` : ""}`,
+    hindi.everyday && (hindi.formal ? `Everyday: ${everyday(hindi.everyday)}` : formal(hindi.everyday)),
+    !hindi.formalOnly && said
+  ].filter(Boolean).join(" · ");
+}
 const sentenceText = (sentence) => (sentence ? `${sentence.before}${sentence.word}${sentence.after}` : "");
 const saidParts = (row) => [row.sayHindi, row.sayEnglish, row.symbols && `/${row.symbols}/`].filter(Boolean);
 
@@ -20,7 +28,7 @@ const CSV_COLUMNS = [
   ["Part of speech", (row) => row.pos],
   ["Hindi", (row) => row.hindi?.formal, "hindi"],
   ["Hindi (everyday)", (row) => row.hindi?.everyday, "hindi"],
-  ["Hindi note", (row) => hindiNote(row.hindi), "hindi"],
+  ["Hindi note", (row) => [hindiNote(row.hindi), row.hindi?.formalOnly && "not the everyday words"].filter(Boolean).join("; "), "hindi"],
   ["Say it (Hindi)", (row) => row.sayHindi, "hindiSound"],
   ["Say it (English)", (row) => row.sayEnglish, "englishSound"],
   ["Phonetic symbols", (row) => row.symbols, "symbols"],
@@ -54,11 +62,7 @@ export function wordsMarkdown(rows, title) {
   const blocks = rows.map((row) => [
     `## ${escapeWordText(row.word)}`,
     [row.pos && `*${escapeWordText(row.pos)}*`, ...saidParts(row).map(escapeWordText)].filter(Boolean).join(" · "),
-    row.hindi && [
-      row.hindi.formal && `**${escapeWordText(row.hindi.formal)}**`,
-      row.hindi.everyday && `${row.hindi.formal ? "Everyday: " : ""}${escapeWordText(row.hindi.everyday)}`,
-      hindiNote(row.hindi) && `(${escapeWordText(hindiNote(row.hindi))})`
-    ].filter(Boolean).join(" · "),
+    row.hindi && hindiParts(row.hindi, { formal: (text) => `**${escapeWordText(text)}**`, everyday: escapeWordText, note: escapeWordText }),
     escapeWordText(row.meaning),
     row.sentence && `> ${escapeWordText(row.sentence.before)}${/\s$/.test(row.sentence.before) ? " " : ""}${row.sentence.word ? `**${escapeWordText(row.sentence.word)}**` : ""}${/^\s/.test(row.sentence.after) ? " " : ""}${escapeWordText(row.sentence.after)}`,
     row.files.length ? `— ${row.files.map(escapeWordText).join(", ")}` : ""
@@ -70,14 +74,12 @@ export function wordsMarkdown(rows, title) {
 
 const sentenceMarked = (sentence) => (sentence ? `${escapeHtml(sentence.before)}${sentence.word ? `<b>${escapeHtml(sentence.word)}</b>` : ""}${escapeHtml(sentence.after)}` : "");
 
-function hindiHtml(hindi, tag = "b") {
-  if (!hindi) return "";
-  const note = hindiNote(hindi);
-  return [
-    hindi.formal && `<${tag} lang="hi">${escapeHtml(hindi.formal)}</${tag}>`,
-    hindi.everyday && (hindi.formal ? `Everyday: <span lang="hi">${escapeHtml(hindi.everyday)}</span>` : `<${tag} lang="hi">${escapeHtml(hindi.everyday)}</${tag}>`),
-    note && `<small>(${escapeHtml(note)})</small>`
-  ].filter(Boolean).join(" · ");
+function hindiHtml(hindi) {
+  return hindi ? hindiParts(hindi, {
+    formal: (text) => `<b lang="hi">${escapeHtml(text)}</b>`,
+    everyday: (text) => `<span lang="hi">${escapeHtml(text)}</span>`,
+    note: (text) => `<small>${escapeHtml(text)}</small>`
+  }) : "";
 }
 
 // Anki's own text format: two fields, for the note type it comes with, and a tag for

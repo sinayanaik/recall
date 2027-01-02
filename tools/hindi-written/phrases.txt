@@ -1,0 +1,2900 @@
+# Hindi written by an AI for common phrases. See README.md here.
+# One line for each meaning: the word, the number of its meaning in dictionary/en-2, the formal words, and after | the everyday ones.
+
+a bit 1: किंचित्, अल्पमात्र
+a capella 1: वाद्यरहित (गायन)
+a cappella 1: वाद्यरहित (गायन)
+a couple of 1: कतिपय, द्वित्र
+a few 1: कतिपय, अल्पसंख्यक
+a fortiori 1: कैमुतिक न्याय से, सुतरां
+a la mode 1: प्रचलनानुसारी
+a little 1: किंचित्, अल्प
+a posteriori 1: अनुभवाश्रित, कार्यात्-कारणीय
+a priori 1: प्रागनुभविक, पूर्वसिद्ध
+a trifle 1: किंचित्
+abound in 1: प्रचुर मात्रा में होना
+about-face 1: पृष्ठाभिमुख होना
+above all 1: सर्वोपरि
+above-mentioned 1: उपर्युक्त, पूर्वोक्त
+above-named 1: पूर्वोक्त
+absolute temperature 1: परम ताप
+absorption spectrum 1: अवशोषण-वर्णक्रम
+academic program 1: शैक्षणिक कार्यक्रम
+accustomed to 1: अभ्यस्त
+acid-fast 1: अम्ल-स्थायी
+acid-forming 1: अम्लजनक
+acid-loving 1: अम्लरागी
+across the board 1: सर्वव्यापी रूप से
+across the country 1: राष्ट्रव्यापी रूप से
+across the nation 1: राष्ट्रव्यापी रूप से
+act as 1: के रूप में कार्य करना, भूमिका-निर्वहण करना
+act involuntarily 1: अनैच्छिक क्रिया करना
+act superior 1: प्रभुत्व प्रदर्शित करना
+act up 1: दुराचरण करना
+activation energy 1: सक्रियण-ऊर्जा
+ad campaign 1: विज्ञापन-अभियान
+ad hominem 1: व्यक्तिलक्षित
+ad interim 1: अंतरिम रूप से
+ad nauseam 1: विरक्ति-पर्यंत
+ad val 1: मूल्यानुसार
+ad valorem 1: मूल्यानुसार
+ad-lib 3: तात्कालिक कथन
+add on 1: योजित करना
+add to 1: वृद्धि करना
+adequate to 1: समर्थ, सक्षम
+adult education 1: प्रौढ़शिक्षा
+advertising agency 1: विज्ञापन-अभिकरण
+advertising campaign 1: विज्ञापन-अभियान
+african-american 2: अफ़्रीकी-अमेरिकीय
+after a fashion 1: कथंचित्, यत्किंचित्
+after all 1: अंततः, अंततोगत्वा
+after hours 1: कार्यकालोत्तर
+after-hours 1: कार्यकालोत्तर
+after-school 1: विद्यालयकालोत्तर
+again and again 1: पुनः पुनः, वारंवार
+against the clock 1: समय-सीमा के विरुद्ध
+against the wind 1: प्रतिवात दिशा में
+against time 1: समय-सीमा के विरुद्ध
+age group 1: आयुवर्ग, वयोवर्ग
+age-old 1: चिरंतन, युगप्राचीन
+age-related 1: वयःसंबंधी
+ahead of time 1: समयपूर्व
+air hole 2: वायु-छिद्र
+air-breathing 1: वायुश्वासी
+air-condition 1: वातानुकूलित करना
+air-cool 1: वातानुकूलित करना
+air-dried 1: वायुशुष्कित
+air-drop 1: आकाश से पातन करना, विमान से निपातित करना
+air-filled 1: वायुपूरित
+air-to-air 1: वायु-से-वायु, नभ-से-नभ
+air-to-ground 1: नभ-से-भू
+air-to-surface 1: नभ-से-भू
+alcohol-dependent 1: मद्यव्यसनी
+alcohol-soluble 1: मद्यसार-विलेय
+all along 1: आद्योपांत, आरंभ से ही
+all at once 1: युगपत् | एक साथ
+all day long 1: संपूर्ण दिन, आदिनांत
+all in all 1: समग्रतः, सर्वथा विचार करने पर
+all the time 1: निरंतर, सर्वदा
+all the way 1: अंतपर्यंत, संपूर्णतः
+all together 1: युगपत्, सम्मिलित रूप से
+all too 1: अत्यधिक, अतिशय
+all-devouring 1: सर्वभक्षी
+all-metal 1: सर्वधात्विक
+all-or-none 1: पूर्ण-अथवा-शून्य
+all-or-nothing 1: पूर्ण-अथवा-शून्य
+all-victorious 1: सर्वविजयी
+all-weather 1: सर्वऋतु
+ally with 1: संधिबद्ध होना
+almond-eyed 1: वातादाक्ष
+also known as 1: अपरनाम, उपनाम
+amended return 1: संशोधित कर-विवरणी
+amicus curiae 1: न्यायमित्र
+and how 1: निश्चय ही
+and so forth 1: इत्यादि
+and then some 1: | एवं उससे भी अधिक
+anglo-catholicism 1: आंग्ल-कैथोलिक मत
+anglo-jewish 1: आंग्ल-यहूदी
+ankle-deep 1: गुल्फ-पर्यंत गहन
+answer for 1: उत्तरदायी होना
+ante up 1: ऋणशोधन करना
+anti-catholicism 1: कैथोलिक-विरोधवाद
+apartment building 1: बहुगृह-भवन
+apartment house 1: बहुगृह-भवन
+apple tree 1: सेववृक्ष
+application form 1: आवेदन-पत्र
+armed service 1: सशस्त्र सेवा
+around the clock 1: अहर्निश, अहोरात्र
+arse about 1: आलस्य करना
+arse around 1: आलस्य करना
+art school 1: कला-विद्यालय
+art student 1: कला-छात्र
+art teacher 1: कला-शिक्षक
+as a group 1: सामूहिक रूप से
+as it is 1: यथास्थिति
+as it were 1: यथा | मानो
+as usual 1: यथापूर्व, सामान्यतः
+as we say 1: यथोच्यते, लोकोक्ति-अनुसार
+ask for it 1: आपत्ति को आमंत्रित करना
+ask for trouble 1: आपत्ति को आमंत्रित करना
+ask in 1: प्रवेशार्थ आमंत्रित करना
+ask out 1: | प्रणय-भेंट हेतु आमंत्रित करना
+ask over 1: गृह पर आमंत्रित करना
+ask round 1: गृह पर आमंत्रित करना
+assert oneself 1: आत्मस्थापन करना
+associate professor 1: सह-प्राध्यापक
+at a time 1: एक समय में, युगपत्
+at all 1: लेशमात्र, किंचिन्मात्र
+at all costs 1: येन केन प्रकारेण, सर्वथा
+at any cost 1: येन केन प्रकारेण, सर्वथा
+at any expense 1: येन केन प्रकारेण, सर्वथा
+at arm's length 1: किंचित् दूरी पर
+at best 1: अधिकाधिक, सर्वोत्तम स्थिति में
+at bottom 1: मूलतः, वस्तुतः
+at close range 1: अत्यंत निकट से
+at first blush 1: प्रथमदृष्ट्या
+at first hand 1: प्रत्यक्षतः, मूल स्रोत से
+at heart 1: अंततः, हृदय से
+at home 1: स्वगृह-स्वागत
+at leisure 1: अवकाशपूर्वक
+at loggerheads 1: विवादरत
+at present 1: संप्रति, वर्तमान में
+at stake 1: संकट में, विचारणीय
+at the best 1: अधिकाधिक
+at the least 1: न्यूनतम, न्यूनातिन्यून
+at the most 1: अधिकतम, अधिकाधिक
+at the ready 1: सन्नद्ध, उद्यत
+at the worst 1: निकृष्टतम स्थिति में
+at variance 1: असंगत, मतभेदयुक्त
+at will 1: स्वेच्छानुसार, यथेच्छ
+at work 1: कार्यरत
+at worst 1: निकृष्टतम स्थिति में
+at-bat 1: कंदुक-प्रहार अवसर
+atom-bomb 1: परमाणु-विस्फोटक से आक्रमण करना
+attend to 1: ध्यान देना, परिचर्या करना
+auction off 1: घोष-विक्रय करना
+auto mechanics 1: स्वचलयान-यांत्रिकी
+automobile industry 1: स्वचलयान-उद्योग
+autumn-blooming 1: शरत्पुष्पी
+autumn-flowering 1: शरत्पुष्पी
+average cost 1: माध्य व्यय
+average out 1: माध्य-गणना करना | औसत निकालना
+award-winning 1: पुरस्कृत
+baby-faced 1: शिशुमुख
+baby-like 1: शिशुवत्
+baby-wise 1: शिशुवत्
+back and forth 1: इतस्ततः
+back away 1: पश्चगमन करना, प्रतिबद्धता से विमुख होना
+back down 1: पश्चगमन करना
+back out 1: पश्चगमनपूर्वक निष्क्रमण करना
+back porch 1: पश्च-अलिंद
+back tooth 1: चर्वणक दंत
+backward and forward 1: इतस्ततः
+bad guy 1: खलजन, प्रतिपक्षी
+bag of tricks 1: युक्ति-संग्रह
+bail out 1: प्रतिभूति पर मुक्त कराना
+balance of payments 1: शोधन-संतुलन
+balance sheet 1: स्थितिविवरण, तुलनपत्र
+bale out 1: नौका से जल-निष्कासन करना
+ball game 1: कंदुकक्रीड़ा
+band together 1: संगठित होना, संघबद्ध होना
+bandy about 1: अगंभीर चर्चा करना
+bank account 1: वित्तकोष-लेखा
+bargain-priced 1: अल्पमूल्य
+barge in 1: अनिमंत्रित प्रवेश करना
+barometric pressure 1: वायुमंडलीय दाब
+barter away 1: वस्तु-विनिमय करना
+bas relief 1: निम्न उत्कीर्णन
+bath towel 1: स्नान-प्रोंछन
+battle flag 1: युद्धध्वज
+battle line 1: युद्धरेखा
+battle-scarred 1: युद्धव्रणित
+be active 1: सक्रिय रहना
+be adrift 1: निरुद्देश्य प्रवाहित होना
+be at pains 1: परिश्रमपूर्वक प्रयत्न करना
+be due 1: फलस्वरूप होना
+be full 1: तृप्त होना
+be on 1: प्रसारण में उपस्थित होना
+be quiet 1: मौन रहना
+be well 1: स्वस्थ रहना
+bear down on 1: अभिमुख वेग से अग्रसर होना
+bear out 1: समर्थन करना, पुष्टि करना
+bear up 1: धैर्यपूर्वक सहन करना
+bear witness 1: साक्ष्य देना
+beat a retreat 1: शीघ्र पलायन करना
+beat back 1: प्रतिहत करना
+beat in 1: अभ्यास से शिक्षित करना
+beaver away 1: परिश्रमपूर्वक कार्य करना
+bed down 1: शयनार्थ गमन करना
+bed linen 1: शय्यावस्त्र
+beefed-up 1: सुदृढ़ीकृत
+beg off 1: मुक्ति-याचना करना
+behind-the-scenes 1: नेपथ्यगत, गुप्त
+believe in 1: विश्वास रखना, आस्था रखना
+bell the cat 1: साहसिक कार्य करना
+bell-shaped 1: घंटाकार
+belly out 1: स्फीत होना
+belong to 1: अधीन होना, संबद्ध होना
+belt down 1: निःशेष पान करना
+belt out 1: उच्च स्वर से गायन करना
+belt up 1: मौन होना
+bend over backwards 1: अतिशय प्रयत्न करना
+bent on 1: कृतसंकल्प
+best friend 1: परममित्र, घनिष्ठ मित्र
+best of all 1: सर्वोत्तम रूप से
+best-known 1: सर्वप्रसिद्ध
+best-selling 1: सर्वाधिक विक्रीत
+betake oneself 1: गमन करना
+better off 1: अधिक संपन्न, सुखतर स्थिति में
+better-known 1: अधिक प्रसिद्ध
+beyond control 1: नियंत्रणातीत
+beyond measure 1: अपरिमित रूप से
+big shot 1: महाजन, प्रभावशाली जन
+big-bellied 1: लंबोदर, महोदर
+big-boned 1: विशालास्थि
+big-shouldered 1: विशालस्कंध
+big-ticket 1: बहुमूल्य
+bill of health 1: स्वास्थ्य-प्रमाणपत्र
+binomial distribution 1: द्विपद बंटन
+bit part 1: लघु भूमिका
+bite off 1: दंतच्छेदन करना
+bite out 1: कठोरतापूर्वक उच्चारित करना
+bitter end 1: कटु अंत
+black out 1: विलुप्त करना, निष्प्रकाश करना
+black-haired 1: कृष्णकेश
+blacken out 1: पूर्णतः तमसावृत करना
+blare out 1: उच्चघोष करना
+blast off 1: प्रचंड वेग से प्रक्षेपित करना
+blat out 1: उच्चघोष करना
+blaze away 1: ओजपूर्वक अभिनय करना
+blaze out 1: प्रज्वलित-वेग से गमन करना
+blazon out 1: सार्वजनिक उद्घोषणा करना
+block off 1: मार्ग अवरुद्ध करना
+block out 3: प्रकाश-निवारण करना
+block out 4: स्थूल रूपरेखा देना
+block up 1: मार्गावरोध करना
+blood relative 1: रक्तसंबंधी, सगोत्र
+blood-and-guts 1: अतिहिंसात्मक
+blood-filled 1: रक्तपूरित
+blow a fuse 1: अत्यंत क्रुद्ध होना
+blow off 1: विस्फोट से विच्छिन्न होना
+blow one's stack 1: अत्यंत क्रुद्ध होना
+blow out 1: दग्ध होकर अनुपयोगी होना
+blue air 1: नीलाकाश
+blue-black 1: नील-कृष्ण
+blue-eyed 1: प्रिय, नीलनेत्र
+blue-ribbon 1: विशिष्ट-योग्यताचयनित
+bluff out 1: छलपूर्वक वंचित करना
+board of trustees 1: न्यासी-मंडल
+bob up 1: उद्भूत होना
+bodily function 1: शारीरिक क्रिया
+body guard 1: अंगरक्षा करना
+body length 1: शरीर-दैर्घ्य
+body part 1: शरीरांग
+body servant 1: निजी परिचारक
+body weight 1: शरीर-भार
+boil down 1: सार-रूप होना
+bolt down 1: निःशेष पान करना
+bolt out 1: सहसा वेगपूर्वक निर्गमन करना
+book up 1: पूर्णतः आरक्षित करना
+boost up 1: ऊर्ध्व-नोदन करना
+border patrolman 1: सीमा-प्रहरी
+bottom out 1: निम्नतम स्तर पर पहुँचना
+bottom-up 1: अधस्तल-ऊर्ध्वगामी, विशेष से सामान्योन्मुख
+bounce back 1: स्वास्थ्यलाभ करना
+bound up 1: घनिष्ठतः संबद्ध
+bow out 1: दायित्व से निवृत्त होना
+box in 1: परिसीमित करना, अवरुद्ध करना
+boy scout 1: बालचर
+brace up 1: आलंबन से सुदृढ़ करना
+bracket out 1: कोष्ठकबद्ध करना
+branch out 1: कार्यक्षेत्र-विस्तार करना, शाखा-विस्तार करना
+brand-new 1: अभिनव, सर्वथा नूतन
+brave out 1: साहसपूर्वक सामना करना
+break bread 1: सहभोजन करना
+break in 1: अनधिकार प्रवेश करना
+break into 1: सहसा आरंभ करना
+break off 1: मध्य में विच्छिन्न करना
+break someone's heart 1: हृदय विदीर्ण करना
+break with 1: संबंध-विच्छेद करना
+breakfast table 1: प्रातराश-पटल
+breast-deep 1: वक्षपर्यंत
+breast-high 1: वक्षपर्यंत
+brick in 1: इष्टका-भित्ति से आवृत करना
+brick over 1: इष्टका-भित्ति से आवृत करना
+brick up 1: इष्टका-भित्ति से आवृत करना
+bride-gift 1: वधू-उपहार
+bridge over 1: अंतरिम व्यवस्था करना
+bright blue 1: उज्ज्वल नील
+brim over 1: परिप्लावित होना
+bring around 1: मतानुकूल करना
+bring back 1: प्रत्यावर्तित करना, प्रत्यानयन करना
+bring forward 1: अग्रसर करना
+bring home 1: हृदयंगम कराना
+bring oneself 1: आत्म-प्रेरित करना
+bring round 1: मतानुकूल करना
+bring through 1: संकट से उत्तीर्ण कराना
+bring to 1: चेतना प्राप्त करना
+bring to bear 1: प्रयुक्त करना
+bristle at 1: क्रोध प्रकट करना
+broad-mindedly 1: उदारतापूर्वक
+broadcasting company 1: प्रसारण-संस्था
+broadly speaking 1: सामान्यतः, स्थूलतः
+bronchial artery 1: श्वसनी-धमनी
+brother-in-law 1: देवर, श्याल, भगिनीपति
+brown-nose 1: चाटुकारिता करना
+brush down 1: भर्त्सना करना
+brush fire 1: दावानल
+brush on 1: कूर्चिका से लेपन करना
+buck up 1: धैर्य धारण करना
+buckwheat tree 1: वृक्ष-विशेष
+budget for 1: आयव्ययक में प्रावधान करना
+bull's eye 1: लक्ष्यकेंद्र
+bump into 1: संघट्टित होना
+bunch together 1: पुंजीभूत होना
+bunch up 1: पुंजीभूत होना
+bundle off 1: त्वरित प्रेषित करना
+bundle up 1: गुच्छबद्ध करना
+bundled-up 1: उष्णवस्त्रावृत
+bunk off 1: अनुमतिरहित अनुपस्थित रहना
+buoy up 1: प्रफुल्लित होना
+burn off 1: ऊर्जा व्यय करना
+burn up 1: पूर्णतः दग्ध होना
+burnet bloodwort 1: शाकीय पादप-विशेष
+burr-headed 1: ह्रस्वकेश
+burst in on 1: सहसा प्रवेश करना
+burst out 1: सहसा उद्गार प्रकट करना
+burst upon 1: सहसा प्रवेश करना
+business activity 1: व्यावसायिक क्रियाकलाप
+business executive 1: व्यवसाय-अधिकारी
+business relationship 1: व्यावसायिक संबंध
+butt in 1: वार्ता में हस्तक्षेप करना
+butter up 1: चाटुकारिता करना
+button-down 2: कीलकबद्ध-कंठपट्ट
+buy back 1: पुनःक्रय करना
+buy it 1: मृत्यु को प्राप्त होना
+buy off 1: उत्कोच से वशीभूत करना
+buy out 1: स्वामित्व क्रय करना
+buy time 1: कालहरण करना
+buy up 1: स्वामित्व क्रय करना
+by all means 1: अवश्यमेव, निश्चय ही
+by far 1: अत्यधिक अंतर से
+by hand 1: हस्त से, हस्तकृत रूप से
+by inches 1: शनैः शनैः, अंगुलिमात्र
+by machine 1: यंत्र द्वारा
+by no means 1: कदापि नहीं
+by rights 1: न्यायतः, अधिकारतः
+by small degrees 1: शनैः शनैः
+by the day 1: प्रतिदिन
+by the piece 1: प्रतिनग, एकैकशः
+cage in 1: पंजरबद्ध करना
+calendar year 1: पंचांग-वर्ष
+call at 1: पोताश्रय में प्रवेश करना
+call attention 1: ध्यान आकृष्ट करना
+call in 1: आहूत करना
+call it quits 1: कार्य समाप्त करना
+call off 1: स्थगित करना, निरस्त करना
+call one's bluff 1: प्रमाणार्थ आह्वान करना | प्रमाण की चुनौती देना
+call the shots 1: निर्णयाधिकार रखना
+call the tune 1: निर्णयाधिकार रखना
+call to order 1: सभारंभ करना
+camp down 1: शिविर स्थापित करना
+cancel out 1: निष्प्रभाव करना
+cap off 1: समापन करना
+cap-a-pie 1: आपादमस्तक
+capital gain 1: मूलधन-लाभ
+capital loss 1: मूलधन-हानि
+care a hang 1: उपेक्षा करना
+care for 1: रुचि रखना, सेवा-शुश्रूषा करना
+carpet bomb 1: व्यापक विस्फोटकवर्षण करना
+carry forward 1: अग्रेनयन करना
+carry over 1: अग्रेनयन करना
+carry the can 1: अप्रिय परिणाम स्वीकार करना
+carry to term 1: गर्भ पूर्णकाल तक धारण करना
+carry weight 1: प्रभाव रखना
+cart off 1: शकट से अपवहन करना
+carve out 1: परिश्रमपूर्वक निर्मित करना
+case history 1: रोगवृत्त, इतिवृत्त
+cash in 1: मुद्रा में परिवर्तित करना
+cash in on 1: लाभ उठाना, अवसर-लाभ लेना
+cash on delivery 1: प्रदान पर मूल्य-ग्रहण
+cast anchor 1: नौबंध-निक्षेप करना | लंगर निक्षिप्त करना
+cast around 1: व्यग्रतापूर्वक अन्वेषण करना
+cast iron 1: संचक-लौह
+catch a glimpse 1: क्षणिक दर्शन करना
+catch a wink 1: अल्पनिद्रा लेना
+catch cold 1: प्रतिश्यायग्रस्त होना
+catch it 1: दंडित होना, भर्त्सित होना
+catch one's breath 1: क्षणिक विश्राम करना
+catch out 1: त्रुटि में निगृहीत करना
+catch up 1: समकक्ष पहुँचना, विलंबित कार्य पूर्ण करना
+caught up 1: अनिच्छया संलिप्त
+cause to sleep 1: निद्रित करना
+cell-free 1: कोशिकाहीन
+center punch 1: केंद्र-छिद्र करना
+central city 1: केंद्रीय नगर
+central heating 1: केंद्रीय तापन
+ceteris paribus 1: अन्य स्थितियाँ समान रहने पर
+chain up 1: शृंखलाबद्ध करना
+chain-smoke 1: निरंतर धूम्रपान करना
+chalk out 1: रूपरेखा बनाना, आलेखित करना
+chalk up 1: ऋण-संचय करना
+chamber music 1: कक्ष-संगीत
+change form 1: रूपांतरित होना
+change hands 1: हस्तांतरित होना
+change owners 1: हस्तांतरित होना
+change shape 1: रूपांतरित होना
+check in 1: आगमन-सूचना देना, आगमन पंजीकृत करना
+check mark 1: परीक्षण-चिह्न
+check off 1: परीक्षण-चिह्नित करना
+checkered lily 1: कंद-पादप विशेष
+cheek by jowl 1: अत्यंत निकट
+cheer up 1: प्रसन्न करना, उत्साहित करना
+chemical formula 1: रासायनिक सूत्र
+chemistry laboratory 1: रसायन-प्रयोगशाला
+chew over 1: गहन विचार करना
+chicken out 1: भयवश पश्चात्पद होना
+child welfare service 1: बालकल्याण-सेवा
+chime in 1: वार्ता में हस्तक्षेप करना
+chip away 1: क्रमशः क्षीण करना
+chip away at 1: क्रमशः क्षीण करना
+chip off 1: खंडशः विच्छिन्न करना
+chock-a-block 1: परिपूर्णतः, निरंतराल
+choke back 1: अवरुद्ध करना, दमन करना
+choke down 1: दमन करना
+chop down 1: कर्तन कर पातित करना
+chop up 1: खंड-खंड करना
+church bell 1: ख्रीस्तालय-घंटा
+church service 1: ईशप्रार्थना-सभा
+church tower 1: ख्रीस्तालय-शिखर
+church-state 1: धर्मराज्य
+churn out 1: यंत्रवत् उत्पादन करना
+circle around 1: परिक्रमा करना
+circle round 1: परिक्रमा करना
+city council 1: नगर-परिषद्
+city university 1: नगर-विश्वविद्यालय
+civic center 1: नागरिक केंद्र
+civil authority 1: नागरिक प्राधिकारी
+civil law 1: नागरिक विधि
+civil service 1: लोकसेवा
+clamp down 1: दमन करना, कठोर नियंत्रण करना
+clap together 1: त्वरित निर्मित करना
+clap up 1: त्वरित निर्मित करना
+clean slate 1: नव आरंभ
+clean-shaven 1: मुंडितश्मश्रु
+clear away 1: अपसारित करना
+clear the air 1: मनोमालिन्य दूर करना
+clear the throat 1: कंठ-शोधन करना
+clear-cut 2: वृक्षरहित, छिन्नवन
+clear-cut 3: सुस्पष्ट, विशद
+click off 1: त्वरित संपन्न करना
+climb down 1: अवरोहण करना
+climb up 1: आरोहण करना
+cling to 1: संसक्त रहना, आसक्त रहना
+clock off 1: प्रस्थान पंजीकृत करना
+clock out 1: प्रस्थान पंजीकृत करना
+close off 1: प्रवाह अवरुद्ध करना
+close-packed 1: सघन-संपुंजित
+closed circuit 1: संवृत परिपथ
+closing off 1: पृथक्करण, अवरोधन
+clue in 1: संकेत देना
+co-author 1: सहलेखन करना
+co-occur with 1: सहघटित होना
+co-opt 1: सहयोजित करना
+co-opt 2: समाविष्ट कर वश में करना
+co-opt 3: सहयोजित करना
+cobble together 1: त्वरित संयोजित करना
+cobble up 1: त्वरित संयोजित करना
+cocktail party 1: मद्य-गोष्ठी
+cold sober 1: पूर्णतः अप्रमत्त
+cold weather 1: शीत ऋतु
+cold-shoulder 1: उपेक्षा करना
+college girl 1: महाविद्यालय-छात्रा
+college student 1: महाविद्यालय-छात्र
+collocate with 1: सहप्रयुक्त होना
+color bearer 1: ध्वजवाहक
+color scheme 1: वर्ण-योजना
+combat mission 1: युद्ध-अभियान
+come after 1: परवर्ती होना, अनुगमन करना
+come before 1: पूर्ववर्ती होना
+come by 1: अनौपचारिक आगमन करना
+come close 1: प्रायः सफल होना, समीप आना
+come forth 1: निर्गत होना
+come home 1: हृदयंगम होना
+come in for 1: पात्र होना, भाजन होना
+come in handy 1: उपयोगी सिद्ध होना
+come into 1: अकस्मात् प्राप्त करना
+come into being 1: अस्तित्व में आना, उद्भूत होना
+come of age 1: वयःप्राप्त होना
+come out 1: प्रकट होना, प्रकाशित होना
+come over 1: अभिप्राय-संप्रेषण करना
+come through 1: पार होना, वेधन करना
+come to grips 1: समस्या-समाधान में प्रवृत्त होना | दृढ़तापूर्वक सामना करना
+come to life 1: सजीव होना
+come to light 1: प्रकाश में आना, प्रकट होना
+come together 1: सम्मिलित होना
+come up to 1: समीप आकर संबोधित करना
+come upon 1: अकस्मात् प्राप्त करना
+commercial art 1: व्यावसायिक कला
+committee member 1: समिति-सदस्य
+common law 1: सामान्य विधि
+common man 1: सामान्यजन, साधारणजन
+common sense 1: सहजबुद्धि, सामान्यबुद्धि
+communication system 1: संचार-तंत्र
+community college 1: सामुदायिक महाविद्यालय
+comparable to 1: तुल्य, समकक्ष
+comparable with 1: तुलनीय
+comparative literature 1: तुलनात्मक साहित्य
+concert hall 1: संगीत-सभागार
+condensed milk 1: संघनित दुग्ध
+conditioned reaction 1: अनुबंधित अनुक्रिया
+conditioned reflex 1: अनुबंधित प्रतिवर्त
+conditioned response 1: अनुबंधित अनुक्रिया
+conditioned stimulus 1: अनुबंधित उद्दीपक
+conference room 1: सम्मेलन-कक्ष
+confine to 1: परिसीमित करना
+conk out 1: निष्क्रिय होना
+connective tissue 1: संयोजी ऊतक
+connive at 1: मौन स्वीकृति देना
+conscientious objector 1: अंतःकरणप्रेरित युद्ध-विरोधी
+consulting firm 1: परामर्श-संस्था
+contract out 1: बाह्य अनुबंध पर देना
+control tower 1: नियंत्रण-स्तंभ
+cooccur with 1: सहघटित होना
+coop in 1: परिरुद्ध करना
+coop up 1: परिरुद्ध करना
+cop out 1: भयवश दायित्व-परिहार करना
+copy out 1: प्रतिलिपि करना
+cordon off 1: परिवेष्टित करना
+core out 1: अंतर्भाग निष्कासित करना
+corpus delicti 1: अपराध-तत्त्व, अपराध-प्रमाण
+correspondence course 1: पत्राचार-पाठ्यक्रम
+corrugated iron 1: तरंगित लौह
+cortico-hypothalamic 1: प्रांतस्था-अधश्चेतकीय
+cost accountant 1: लागत-लेखाकार, व्यय-लेखाकार
+cost analysis 1: व्यय-विश्लेषण
+cost-plus 1: लागत-अधिलाभ आधारित, व्यय-अधिलाभाधारित
+cotton up 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+cough up 1: अनिच्छापूर्वक देना
+count down 1: विपरीत-गणना करना
+count out 1: पराजित घोषित करना
+counter-drill 1: विपरीत दिशा में वेधन करना
+country doctor 1: ग्राम-चिकित्सक
+couple on 1: युग्मित करना
+couple up 1: युग्मित करना
+court favor 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+court favour 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+court order 1: न्यायालय-आदेश
+court-martial 2: सैन्य-न्यायिक विचारण
+court-martial 3: सैन्य-न्यायालय में अभियोग चलाना
+cover for 1: रक्षार्थ मिथ्या कारण देना
+cover up 1: आच्छादित करना, गोपन करना
+cover-up 1: तथ्य-गोपन
+cozy up 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+crack down 1: दमन करना, कठोर कार्यवाही करना
+crack up 1: मानसिक रूप से भग्न होना
+crash land 1: आपात्कालीन अवतरण करना
+crash-dive 1: द्रुत अधोगमन करना
+credit system 1: ऋण-पद्धति | साख-पद्धति
+creep in 1: गुप्त रूप से प्रविष्ट होना
+creep up 1: मंद-गुप्त गति से अग्रसर होना
+crew member 1: यानदल-सदस्य
+criminal law 1: दंड-विधि, आपराधिक विधि
+crop up 1: अकस्मात् उपस्थित होना
+cross examine 1: प्रतिपरीक्षण करना
+cross off 1: सूची से निरस्त करना
+cross question 1: प्रतिपरीक्षण करना
+cross-check 1: प्रतिपरीक्षण से सत्यापित करना
+cross-country 2: ग्रामप्रांतर के पार
+cross-examination 1: प्रतिपरीक्षण
+cross-fertilise 1: परनिषेचित होना
+cross-fertilize 1: परनिषेचित होना
+cross-legged 1: पद्मासन-सदृश, स्वस्तिकासन में
+cross-purpose 1: विपरीत उद्देश्य
+cross-reference 1: प्रतिनिर्देश, परस्पर-संदर्भ
+cross-section 1: अनुप्रस्थ-परिच्छेदीय
+cross-sectional 1: अनुप्रस्थ-काटीय, अनुप्रस्थ-परिच्छेदीय
+crowd out 1: बहिष्कृत करना
+crowd together 1: एकत्र संकुलित होना
+cry out for 1: अत्यंत अपेक्षा रखना
+cu ft 1: घनपाद
+cubic foot 1: घनपाद | घनफुट
+cull out 1: चयन करना
+cult of personality 1: व्यक्तिपूजा
+cultivated crab apple 1: फलवृक्ष-विशेष
+cup of tea 1: रुचिकर कार्य
+curl up 1: कुंडलित होना, संकुचित होना
+curry favor 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+curry favour 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+curtain call 1: यवनिका-आह्वान
+curtain off 1: यवनिका से पृथक् करना
+curtain raiser 1: पूर्वरंग
+custom-make 1: यथादेश निर्मित करना
+cut away 1: दृश्य-परिवर्तन करना
+cut corners 1: अल्पश्रम-मार्ग ग्रहण करना
+cut out 1: अपसारित करना, उच्छेदन करना
+cut short 1: असमय समाप्त करना, संक्षिप्त करना
+cut to ribbons 1: पूर्णतः पराजित करना
+cutting-edge 1: अग्रणी, अद्यतन
+dancing school 1: नृत्यशाला, नृत्य-विद्यालय
+danger line 1: संकट-रेखा
+dark-blue 1: गाढ़नील
+dark-haired 1: कृष्णकेश
+dash down 1: त्वरित लेखन करना
+dash off 1: त्वरित लेखन करना
+data processing 1: दत्तांश-संसाधन
+date back 1: पूर्वकालीन होना
+date from 1: पूर्वकालीन होना
+daughter-in-law 1: पुत्रवधू, स्नुषा
+day camp 1: दिवा-शिविर
+day off 1: अवकाश-दिवस
+day school 1: दिवा-विद्यालय
+de novo 1: नवतः, पुनरारंभ से
+de-access 1: विक्रय द्वारा निस्तारित करना
+de-energise 1: ऊर्जाहीन करना
+de-energize 1: ऊर्जाहीन करना
+de-escalate 1: तीव्रता घटाना | तनाव-शमन करना
+dead ahead 1: ठीक सम्मुख
+dead body 1: शव, मृतदेह
+dead letter 1: अप्रवर्तित विधि
+deadly sin 1: महापातक
+declare oneself 1: विवाह-प्रस्ताव रखना
+deed over 1: विलेख द्वारा हस्तांतरित करना
+deep-eyed 1: कोटरनेत्र
+deep-fat-fry 1: स्नेह-भर्जन करना
+deep-fry 1: स्नेह-भर्जन करना
+deep-six 1: परित्याग करना
+default on 1: ऋण-व्यतिक्रम करना | ऋणशोधन में चूकना
+defense policy 1: रक्षा-नीति
+defense program 1: रक्षा-कार्यक्रम
+degree of freedom 1: स्वातंत्र्य-कोटि
+deja vu 1: पूर्वानुभूति-भ्रम
+deliver the goods 1: अपेक्षित फल सिद्ध करना
+demon-ridden 1: प्रेतग्रस्त
+depend on 1: निर्भर होना, आश्रित होना
+depend upon 1: निर्भर होना, आश्रित होना
+dependent on 1: आश्रित, निर्भर
+detective story 1: गुप्तचर-कथा
+dictionary entry 1: कोश-प्रविष्टि
+die away 1: क्षीण होना, मंद पड़ना
+die down 1: क्षीण होना
+die hard 1: चिरस्थायी रहना
+die off 1: विलुप्त होना
+differential equation 1: अवकल समीकरण
+dig in 1: खात में स्थित होना
+dig into 1: गहन परीक्षण करना
+dig out 1: उत्खनन करना
+dig up 1: उत्खनन करना
+dine in 1: गृहभोजन करना
+dine out 1: बहिर्भोजन करना
+ding-dong 1: घंटानाद
+dip into 1: अंशतः पठन करना
+direct evidence 1: प्रत्यक्ष प्रमाण, प्रत्यक्ष साक्ष्य
+direct loan 1: प्रत्यक्ष ऋण
+dish the dirt 1: परनिंदा करना
+dish up 1: परिवेषण करना | भोजन परोसना
+dispose of 1: निस्तारण करना
+distilled water 1: आसुत जल
+distribution cost 1: वितरण-व्यय
+district manager 1: मंडल-प्रबंधक
+diurnal variation 1: दैनिक परिवर्तन
+diversionary attack 1: ध्यानापवर्तक आक्रमण
+divine law 1: दैवी विधि
+divvy up 1: अंश-विभाजन करना
+do drugs 1: मादक-द्रव्य सेवन करना
+do good 1: हितकर होना, उपकार करना
+do in 1: वध करना
+do justice 1: न्याय करना, यथोचित प्रदर्शन करना
+do one's best 1: यथाशक्ति प्रयत्न करना
+do the dishes 1: पात्र-प्रक्षालन करना
+do the honors 1: आतिथ्य करना
+do up 1: अलंकृत कर आवेष्टित करना
+do well 1: हितकर आचरण करना, उन्नति करना
+do well by 1: सम्मानपूर्वक व्यवहार करना
+do-it-yourself 1: स्वयंकृत
+doctor up 1: अपमिश्रित करना
+doled out 1: अल्पांशतः वितरित
+doll up 1: शृंगार करना
+domestic animal 1: पालित पशु
+done with 1: निवृत्त, कृतकार्य
+double cross 1: विश्वासघात करना
+double entendre 1: श्लेषोक्ति, द्वयर्थोक्ति
+double over 1: द्विगुणित-नत होना
+double quick 1: द्विगुण वेग से
+double standard 1: द्वैध मानदंड
+double-breasted 1: द्विवक्षावरणी
+double-check 1: पुनःपरीक्षण करना
+double-crosser 1: विश्वासघाती
+double-crossing 1: विश्वासघात
+double-glaze 1: द्विकाचीकरण करना
+drag out 1: अनावश्यक विलंबित करना, दीर्घीकृत करना
+drag up 1: अप्रिय अतीत का उल्लेख करना
+drainage ditch 1: जलनिकास-खात
+draw in 1: अंतराकर्षण करना
+draw off 1: आकर्षणपूर्वक अपसारित करना, निस्रावित करना
+draw rein 1: वल्गा-नियंत्रण करना
+draw the line 1: सीमा-निर्धारण करना
+draw together 1: एकता में आबद्ध करना
+draw up 1: पंक्तिबद्ध करना, आलेखित करना
+drawing power 1: आकर्षण-शक्ति
+drawing room 1: अतिथिकक्ष, स्वागतकक्ष
+dream up 1: कल्पना करना, परिकल्पित करना
+dredge up 1: अप्रिय अतीत का उल्लेख करना
+dressing gown 1: अंतर्गृह-परिधान
+dressing room 1: वेशकक्ष, नेपथ्य
+drift apart 1: क्रमशः विलग होना
+drift away 1: क्रमशः विलग होना
+drill in 1: अभ्यास से शिक्षित करना
+drink down 1: निःशेष पान करना
+drink up 1: निःशेष पान करना
+drinking water 1: पेयजल
+drip-dry 1: आर्द्रावस्था में लंबित कर शुष्क करना
+drip-dry 2: अनायास-शुष्क | टपक-शुष्क वस्त्रीय
+drip-dry 3: अवलि-शुष्क | इस्त्री-अनपेक्षी
+drive away 1: अपसारित करना
+drive home 1: सुस्पष्ट प्रतिपादित करना
+drive in 1: धावांक अर्जित करना
+drive off 1: अपसारित करना
+drive up 1: यान से समीप आना
+driving force 1: प्रेरक शक्ति
+drone on 1: एकस्वर में भाषण करना
+drop a line 1: पत्र लिखना, पत्राचार करना
+drop anchor 1: नौबंध-निक्षेप करना
+drop by 1: अनौपचारिक आगमन करना
+drop in 1: अनौपचारिक आगमन करना
+drop out 1: परित्याग करना
+drown out 1: अश्राव्य करना, आच्छादित करना
+dry clean 1: निर्जल-प्रक्षालन करना
+dust cloud 1: धूलि-मेघ
+dwell on 1: दीर्घ चिंतन करना
+e-commerce 1: विद्युदाणविक वाणिज्य
+early days 1: प्रारंभिक काल
+ease off 1: शिथिल होना
+ease up 1: स्थान देना
+east side 1: पूर्व-पार्श्व
+easy chair 1: सुखासंदी, सुखासन
+easy money 1: अनायास-धन
+eat away 1: अपरदन करना
+eat in 1: गृहभोजन करना
+eat on 1: निरंतर चिंतित करना
+eat out 1: बहिर्भोजन करना
+economic policy 1: आर्थिक नीति
+economic value 1: आर्थिक मूल्य
+edge up 1: शनैः शनैः प्रवेश करना
+edit out 1: संपादन से अपसारित करना
+egg on 1: उत्प्रेरित करना
+eke out 1: न्यूनता-पूर्ति करना
+election day 1: निर्वाचन-दिवस
+electric chair 1: विद्युत्-मृत्यु आसंदी
+electric heater 1: विद्युत्-तापक
+electrical shock 1: विद्युत्-आघात
+electron microscopic 1: इलेक्ट्रॉन-सूक्ष्मदर्शीय
+electronic device 1: विद्युदणुक युक्ति
+electronic equipment 1: विद्युदणुक उपकरण
+embark on 1: शुभारंभ करना
+emission spectrum 1: उत्सर्जन-वर्णक्रम
+emotional arousal 1: भावोद्दीपन
+emotional disturbance 1: भावात्मक विकार
+emotional state 1: भावात्मक अवस्था
+empty-handed 2: रिक्तहस्त
+en clair 1: सरल भाषा में
+en famille 1: कुटुंबसहित, अनौपचारिक रूप से
+enabling act 1: अधिकारप्रद अधिनियम
+enabling legislation 1: अधिकारप्रद विधान
+endothermic reaction 1: ऊष्माशोषी अभिक्रिया
+enfant terrible 1: निर्भीक विलक्षण-जन
+enlisted man 1: अनायुक्त सैनिक
+equal to 1: समर्थ, तुल्य
+espionage agent 1: गुप्तचर
+et al. 1: एवं अन्य, इत्यादि
+et alibi 1: एवं अन्यत्र
+even a little 1: किंचिन्मात्र भी
+even as 1: तत्काल ही | उसी क्षण
+ever so 1: अत्यंत
+ever-present 1: सर्वदा विद्यमान
+every inch 1: सर्वांशतः
+every last 1: प्रत्येक
+every so often 1: यदा-कदा, समय-समय पर
+every year 1: प्रतिवर्ष
+ex cathedra 1: पदाधिकारपूर्वक
+ex tempore 1: तत्क्षण, पूर्वसिद्धता के विना
+ex-boyfriend 1: पूर्व प्रेमी
+ex-gambler 1: पूर्व द्यूतकार
+ex-husband 1: पूर्वपति
+ex-mayor 1: पूर्व नगरप्रमुख
+excel at 1: प्रवीण होना
+executive branch 1: कार्यपालिका
+executive secretary 1: कार्यकारी सचिव
+expense account 1: व्यय-लेखा
+exponential function 1: घातीय फलन
+express emotion 1: भावाभिव्यक्ति करना
+extend oneself 1: अतिशय परिश्रम करना
+extend to 1: पर्यंत विस्तृत होना
+eye-deceiving 1: दृष्टिभ्रामक
+face powder 1: मुखचूर्ण
+face saving 1: प्रतिष्ठारक्षा
+face the music 1: अप्रिय परिणाम स्वीकार करना
+face-saving 1: प्रतिष्ठारक्षक
+face-to-face 1: सम्मुख, प्रत्यक्ष
+face-to-face 3: सम्मुख, प्रत्यक्ष
+factory worker 1: उद्योगकर्मी
+fail-safe 1: विफलता-रक्षी यंत्रविन्यास
+fail-safe 2: अमोघ, विफलतारहित
+fail-safe 3: विफलता-निरापद
+fall all over 1: अतिशय अनुराग प्रकट करना
+fall asleep 1: निद्रामग्न होना
+fall away 1: क्षीण होना
+fall behind 1: पश्चगामी होना
+fall down 1: भूपतित होना
+fall for 1: मोहित होना, अनुरक्त होना
+fall from grace 1: पुनः पतन होना
+fall in love 1: प्रेमासक्त होना, अनुरक्त होना
+fall off 1: विच्छिन्न होकर पतित होना
+fall open 1: स्वतः अनावृत होना
+fall over 1: भूपतित होना
+fall short 1: अपेक्षा से न्यून रहना
+fall short of 1: अपेक्षा से न्यून रहना
+family business 1: पारिवारिक व्यवसाय
+fancy-free 1: निर्द्वंद्व, चिंतामुक्त
+fantasy life 1: कल्पना-जीवन
+far and near 1: सर्वत्र, दूर-समीप
+far and wide 1: सर्वत्र
+farm building 1: कृषि-भवन
+farm out 1: बाह्य अनुबंध पर देना
+fast-growing 1: द्रुतवर्धी
+fast-paced 1: द्रुतगतिक
+father-in-law 1: श्वशुर
+feast one's eyes 1: नेत्र-तृप्ति करना
+feather one's nest 1: पदलाभ से धनार्जन करना
+federal court 1: संघीय न्यायालय
+federal department 1: संघीय विभाग
+federal government 1: संघीय शासन
+feed on 1: पोषण प्राप्त करना, आहार करना
+feed upon 1: पोषण प्राप्त करना
+feel for 1: सहानुभूति रखना
+feel out 1: मनोभाव ज्ञात करना
+fend for 1: पक्ष-समर्थन करना, रक्षण करना
+ferret out 1: सूक्ष्म अन्वेषण से प्रकट करना
+fess up 1: अपराध स्वीकार करना
+fibrous tissue 1: तंतुमय ऊतक
+field of operation 1: कार्यक्षेत्र
+field sport 1: क्षेत्रीय क्रीड़ा
+field-test 1: क्षेत्र-परीक्षण करना
+fig tree 1: उदुंबर-वृक्ष
+file in 1: पंक्तिबद्ध प्रवेश करना
+file out 1: पंक्तिबद्ध बहिर्गमन करना
+fill the bill 1: अपेक्षा-पूर्ति करना
+filling station 1: इंधन-पूर्तिकेंद्र | ईंधन-केंद्र
+filter paper 1: निस्यंदक पत्र
+final period 1: अंतिम कालखंड
+find fault 1: छिद्रान्वेषण करना, दोषारोपण करना
+find oneself 1: आत्म-साक्षात्कार करना
+fingerprint expert 1: अंगुलिमुद्रा-विशेषज्ञ
+finish off 1: पूर्णतः समाप्त करना
+fire and brimstone 1: नरकाग्नि-दंड
+fire company 1: अग्निशमन-दल
+fire up 1: उत्तेजित करना
+firm up 1: सुदृढ़ करना
+first and last 1: सर्वतोभावेन
+first class 1: प्रथम श्रेणी
+first half 1: पूर्वार्ध
+first step 1: प्रथम चरण
+first-rate 2: उत्तमतः | भली-भाँति
+fishing boat 1: मत्स्य-नौका
+fishing rod 1: मत्स्यदंड
+fishing tackle 1: मत्स्य-आखेट उपकरण
+fit the bill 1: अपेक्षा-पूर्ति करना
+fix up 1: व्यवस्था करना
+flag of truce 1: संधिध्वज
+flame up 1: प्रज्वलित होना
+flare up 1: सहसा प्रज्वलित होना
+flat-footed 1: समतलपाद
+flatten out 1: समतल होना
+flight of stairs 1: सोपानपंक्ति
+fling off 1: त्वरित लेखन करना
+flip one's lid 1: अत्यंत क्रुद्ध होना
+flip one's wig 1: अत्यंत क्रुद्ध होना
+flip over 1: विपर्यस्त करना
+flood in 1: बहुसंख्या में आगमन होना
+flood out 1: कार्यभार से आप्लावित करना
+floor covering 1: कुट्टिम-आच्छादन
+floor plan 1: तल-मानचित्र
+flow away 1: प्रवाहित होकर दूर जाना
+flow from 1: परिणामस्वरूप उद्भूत होना
+flow off 1: प्रवाहित होकर दूर जाना
+flow out 1: निस्रुत होना, बहिर्वहन होना
+flow rate 1: प्रवाह-दर
+flower garden 1: पुष्पवाटिका
+fly by 1: उड्डयनपूर्वक अतिक्रमण करना
+fly on 1: | उड्डयन जारी रखना
+fly open 1: सहसा अनावृत होना
+fog up 1: कुहराच्छन्न होना
+fold up 1: पुटीकृत करना
+folk poet 1: लोककवि
+folk writer 1: लोकसाहित्यकार
+follow suit 1: अनुसरण करना, अनुकरण करना
+follow up on 1: अग्रेतर कार्यवाही करना
+follow-up 3: अनुवर्ती परीक्षण
+food for thought 1: विचार-सामग्री
+fool around 1: परिहास-क्रीड़ा करना
+fool away 1: अपव्यय करना
+foot up 1: योगफल निकालना
+football team 1: पादकंदुक-दल
+for a song 1: अत्यल्प मूल्य पर
+for any price 1: कथमपि
+for anything 1: कथमपि
+for dear life 1: प्राणपण से
+for fun 1: विनोदार्थ
+for good 1: सर्वदा हेतु, स्थायी रूप से
+for instance 1: उदाहरणार्थ, यथा
+for keeps 1: स्थायी रूप से
+for one 1: उदाहरणार्थ
+for sale 1: विक्रयार्थ
+for short 1: संक्षेप में
+for the moment 1: संप्रति, तात्कालिक रूप से
+foray into 1: आक्रमणपूर्वक प्रवेश करना
+force-feed 1: बलात् भोजन कराना
+force-land 1: बलात् अवतरण करना
+form of government 1: शासन-पद्धति
+formal logic 1: आकारिक तर्कशास्त्र
+fort up 1: दुर्गस्थ होना
+forty-five 1: लघु हस्त-आग्नेयास्त्र
+forward-moving 1: अग्रगामी
+foster home 1: पालन-गृह
+foster parent 1: पालक जन, पोषक अभिभावक
+four times 1: चतुर्गुण
+fourth dimension 1: चतुर्थ विमा
+frame up 1: संघटित कर निर्मित करना
+free burning 1: अविरत (विद्युत्-चाप)
+free radical 1: मुक्त मूलक
+free rein 1: पूर्ण स्वतंत्रता
+free trader 1: मुक्त-व्यापार समर्थक
+free-associate 1: मुक्त साहचर्य करना
+free-swimming 1: स्वच्छंद-तरणशील
+freedom of thought 1: विचार-स्वातंत्र्य
+freeze down 1: हिमीभूत होना
+freeze out 1: हिमीभूत होना
+freeze-dry 1: हिम-शुष्कन करना
+freight car 1: भारवाहक यानकक्ष
+french-fry 1: स्नेह-भर्जन करना
+fringe benefit 1: आनुषंगिक लाभ
+fritter away 1: अपव्यय करना
+frivol away 1: अपव्यय करना
+from nowhere 1: अकस्मात्, सहसा
+from scratch 1: शून्य से, मूलतः
+from the heart 1: हृदय से, निष्कपट भाव से
+from way back 1: चिरकाल से
+front door 1: मुख्यद्वार, अग्रद्वार
+front porch 1: अग्र-अलिंद
+front yard 1: गृहाग्र प्रांगण
+frost over 1: हिमाच्छादित होना
+frown upon 1: अनुचित मानना, अप्रसन्नता प्रकट करना
+fruit tree 1: फलवृक्ष
+full complement 1: पूर्ण संख्या
+full-blown 2: पूर्णलक्षणयुक्त
+full-clad 1: परिपूर्ण
+full-time 1: पूर्णकालिक
+full-time 2: पूर्णकालिक रूप से
+fund-raising drive 1: निधि-संग्रह अभियान
+funeral parlor 1: अंत्येष्टि-कक्ष
+gain vigor 1: शक्तिलाभ करना
+gambling house 1: द्यूतगृह
+game bird 1: आखेट-पक्षी
+gang up 1: संगठित होकर विरोध करना
+gang-rape 1: सामूहिक बलात्कार करना
+garbage down 1: शीघ्र भक्षण करना
+gas chamber 1: विषवायु-कक्ष
+gather in 1: पुटीकृत करना
+gather up 1: एकत्र कर उत्थापित करना
+general election 1: महानिर्वाचन, साधारण निर्वाचन
+general manager 1: महाप्रबंधक
+geographical area 1: भौगोलिक क्षेत्र
+get a look 1: क्षणिक दर्शन करना
+get about 1: विचरण करना
+get ahead 1: उन्नति करना, अग्रणी होना
+get along with 1: सौहार्दपूर्ण संबंध रखना
+get around 1: प्रसिद्ध होना, प्रचारित होना
+get around to 1: अंततः संपन्न करना
+get back 1: पुनः प्राप्त करना
+get hold 1: प्राप्त करना
+get in touch 1: संपर्क स्थापित करना
+get off 1: यान से अवतरण करना
+get one's lumps 1: स्वकर्मफल भोगना
+get stuck 1: अवरुद्ध होना
+get the best 1: अभिभूत करना
+get the goods 1: गोपनीय दोष ज्ञात करना
+get the hang 1: निपुण होना
+get the jump 1: अग्रता प्राप्त करना
+get used to 1: अभ्यस्त होना
+get worse 1: विकृततर होना, रोग-वृद्धि होना
+gild the lily 1: अनावश्यक अलंकरण करना
+give and take 1: पारस्परिक आदान-प्रदान करना
+give ear 1: ध्यानपूर्वक श्रवण करना
+give forth 1: उत्सर्जित करना
+give or take 1: किंचित् न्यूनाधिक
+give rise 1: उत्पन्न करना, जन्म देना
+give the bounce 1: सहसा संबंध-विच्छेद करना
+give the eye 1: समालोचनात्मक दृष्टि डालना
+give the gate 1: सहसा संबंध-विच्छेद करना
+give tongue to 1: वाणी प्रदान करना
+give vent 1: अभिव्यक्त करना, उद्गार प्रकट करना
+giving up 1: आत्मसमर्पण, परित्याग
+glam up 1: शृंगार करना
+glance over 1: त्वरित अवलोकन करना
+glide-bomb 1: विसर्पण-विस्फोटकपात करना
+globe-trot 1: विश्वभ्रमण करना
+gloss over 1: दोष-आच्छादन करना
+gnaw at 1: क्रमशः क्षीण करना
+go about 1: कार्य में प्रवृत्त होना
+go ahead 1: अग्रसर होना
+go all out 1: पूर्ण शक्ति से प्रयत्न करना
+go back 1: प्रत्यावर्तन करना
+go back 2: प्रत्यावर्तन करना
+go back on 1: प्रतिज्ञाभंग करना
+go bad 1: निष्क्रिय होना, विकृत होना
+go ballistic 1: अत्यंत क्रुद्ध होना
+go by 1: समीप से गमन करना, अतिक्रमण करना
+go deep 1: गहन प्रभाव रखना
+go for 1: प्रयोज्य होना
+go for broke 1: सर्वस्व-पण करना
+go forward 1: अग्रगमन करना, अग्रसर होना
+go home 1: गृह लौटना, गृहगमन करना
+go in 1: प्रवेश करना
+go off half-cocked 1: अविचारित कार्य करना
+go past 1: अतिक्रमण करना
+go steady 1: स्थिर प्रणय-संबंध रखना
+go to bed 1: शयनार्थ गमन करना
+go to pieces 1: मानसिक संतुलन-भंग होना
+go to pot 1: विनष्ट होना
+go to sleep 1: शयन करना
+go to war 1: युद्धारंभ करना
+go under 1: निमज्जित होना, नष्ट होना
+go with 1: संगति रखना, सहवर्ती होना
+go wrong 1: विफल होना
+gobble up 1: शीघ्र भक्षण करना
+gold leaf 1: स्वर्णपत्र
+good enough 1: पर्याप्त उत्तम
+good for you 1: स्वास्थ्यप्रद, स्वास्थ्यवर्धक
+good guy 1: सज्जन, स्वपक्षीय
+good humor 1: प्रसन्नचित्तता
+good nature 1: सौम्य स्वभाव
+good part 1: श्रेष्ठांश
+good person 1: सज्जन
+good-naturedly 1: सौम्यतापूर्वक, सद्भाव से
+government office 1: शासकीय कार्यालय
+grade-constructed 1: भूतल-निर्मित
+graduate school 1: स्नातकोत्तर विद्यालय
+grand jury 1: महापंच-मंडल
+grant-in-aid 1: सहायता-अनुदान
+grape arbor 1: द्राक्षामंडप
+grass over 1: तृणाच्छादित करना
+gravitational field 1: गुरुत्वीय क्षेत्र
+great grandmother 1: प्रपितामही, प्रमातामही
+greco-roman 1: यूनानी-रोमीय
+green algae 1: हरित शैवाल
+grind down 1: अत्याचारपूर्वक शासन करना
+grind out 1: यंत्रवत् उत्पादन करना
+grope for 1: स्पर्श से अन्वेषण करना
+ground level 1: भूतल
+ground water 1: भूजल
+group action 1: सामूहिक कार्यवाही
+group participation 1: सामूहिक सहभागिता
+grow over 1: अतिवर्धित होकर आच्छादित करना
+growing season 1: वर्धन-ऋतु
+growth rate 1: वृद्धि-दर
+grub out 1: उत्खनन करना
+grub up 1: उत्खनन करना
+guard duty 1: प्रहरी-कर्तव्य
+guide on 1: मार्गदर्शक रूप में प्रयुक्त करना
+guided missile 1: निर्देशित प्रक्षेपास्त्र
+guilt pang 1: अपराधबोध-वेदना
+guinea pig 2: अपुच्छ पालित कृंतक
+gumbo-limbo 1: रक्तनिर्यास उष्णदेशीय वृक्ष
+gun down 1: अग्न्यस्त्र से वध करना
+ha-ha 2: प्रच्छन्न सीमा-खात
+half life 1: अर्धायु
+half mile 1: अर्धमील
+half-cock 1: अप्रस्तुति-जन्य संभ्रम
+half-heartedly 1: अनुत्साहपूर्वक, अनिच्छापूर्वक
+half-hour 1: अर्धहोरा
+half-price 1: अर्धमूल्य पर
+half-time 1: अर्धकालिक
+hammer in 1: अभ्यास से शिक्षित करना
+hand and foot 1: सर्वतोभावेन
+hand down 1: वंशानुक्रम से प्रदान करना
+hand grenade 1: हस्तक्षिप्त विस्फोटक
+hand in hand 1: परस्पर संयुक्त रूप से
+hand out 1: वितरित करना
+hand over 1: हस्तांतरित करना, समर्पित करना
+hand over fist 1: अतिद्रुत गति से
+hand to hand 1: निकट-युद्ध में
+hand to mouth 1: न्यूनतम जीविका पर
+hand tool 1: हस्त-उपकरण
+hand-pick 1: स्वयं सावधानीपूर्वक चयन करना
+hand-to-hand 1: निकटवर्ती, बाहुयुद्धीय
+hands down 1: अनायास
+hands-on 1: व्यावहारिक, सक्रिय-सहभागी
+hang out 1: कालयापन करना
+hang up 1: दूरभाष-वार्ता समाप्त करना
+happen upon 1: संयोगवश प्राप्त करना
+hard put 1: संकटग्रस्त
+hard time 1: संकटकाल
+hard times 1: संकटकाल, दुष्काल
+hard worker 1: परिश्रमी
+hard-fought 1: कठिन-संघर्षपूर्ण
+hard-pressed 1: संकटग्रस्त
+hardly a 1: अत्यल्प, विरल
+hark back 1: पूर्वप्रसंग पर लौटना
+harsh on 1: कठोर आलोचना करना
+has-been 1: विगतयश व्यक्ति
+hash over 1: पुनः विमर्श करना
+haul up 1: यान रोकना, स्थगित होना
+have a ball 1: आनंदोपभोग करना
+have a fit 1: अत्यंत क्रुद्ध होना
+have a go 1: प्रयास करना
+have a look 1: अवलोकन करना, दृष्टिपात करना
+have down 1: पारंगत होना
+have in mind 1: अभिप्रेत होना
+have it coming 1: योग्य फल का पात्र होना
+have kittens 1: अत्यंत क्रुद्ध होना
+have the distinction 1: विशिष्टता रखना
+have young 1: प्रसव करना
+hawk nose 1: शुकनासिका
+head covering 1: शिरोवस्त्र
+head home 1: गृहाभिमुख होना
+head over heels 1: अतिशीघ्रता से, पूर्णतः
+head start 1: आरंभिक अग्रता
+head-on 1: सम्मुख, प्रत्यक्षतः
+heads-up 1: पूर्वचेतावनी, पूर्वसूचना
+heads-up 2: सतर्क, सजग
+health problem 1: स्वास्थ्य-समस्या
+heap up 1: राशीकृत करना
+hear out 1: धैर्यपूर्वक श्रवण करना
+hearing officer 1: श्रवणाधिकारी
+heave up 1: उत्थापित करना
+heavy-armed 1: स्थूलबाहु
+heavy-duty 1: गुरुकार्यक्षम
+hedge in 1: परिवेष्टित करना
+heels over head 1: अतिशीघ्रता से
+heft up 1: उत्थापित करना
+hell-for-leather 1: प्रचंड वेग से
+hell-rooster 1: उग्र योद्धा
+help oneself 1: आत्मसंयम करना
+help out 1: सहायता करना
+helter-skelter 2: अस्तव्यस्त | हड़बड़ीपूर्ण
+helter-skelter 3: अव्यवस्थित रूप से
+hem and haw 1: संकोचपूर्वक बोलना
+hero worshipper 1: वीरपूजक
+hi-fi 1: उच्च-तद्रूपता ध्वनियंत्र
+hide out 1: गुप्तवास करना
+hiding place 1: गुप्तस्थान
+high and low 1: सर्वत्र
+high explosive 1: उच्च विस्फोटक
+high fidelity 1: उच्च-तद्रूपता
+high finance 1: उच्च वित्त
+high quality 1: उत्कृष्टता, उच्च गुणवत्ता
+high sea 1: महासमुद्र
+high temperature 1: उच्च ताप
+high time 1: उपयुक्त अवसर
+high-backed 1: उच्चपृष्ठ
+high-ceilinged 1: उच्चछदीय
+high-handedly 1: स्वेच्छाचारपूर्वक
+high-level 2: उच्चस्थ, उच्चतलीय
+high-mindedly 1: उदात्ततापूर्वक
+high-pitched 1: तारस्वर, उच्चस्वर
+high-resolution 1: उच्च-विभेदनीय
+high-speed 1: उच्चगति, द्रुतगामी
+high-spiritedness 1: ओजस्विता, उल्लास
+high-stepped 1: उच्चपदन्यासी
+high-sudsing 1: अतिफेनिल
+high-tech 1: उच्च-प्रौद्योगिकीय
+hind leg 1: पश्चपाद
+hip-hop 2: लयवाचन-संगीत शैली
+hit it up 1: मदोन्मत्त होना
+hit the books 1: अध्ययन करना
+hit the ceiling 1: अत्यंत क्रुद्ध होना
+hit the deck 1: सहसा भूशायी होना
+hit the dirt 1: सहसा भूशायी होना
+hit the jackpot 1: दैवयोग से सफल होना
+hit the roof 1: अत्यंत क्रुद्ध होना
+hit-and-run 1: आघात-पलायनीय
+hit-and-run 2: आघात कर पलायनकारी
+hitch up 1: ऊर्ध्वाकर्षण करना
+hither and thither 1: इतस्ततः
+hive off 1: पृथक् करना
+hold down 1: नियंत्रित रखना, अवमंदित रखना
+hold firm 1: दृढ़मत रहना
+hold one's own 1: स्वस्थिति बनाए रखना
+hold still for 1: सहन करना
+hold sway 1: आधिपत्य रखना, शासन करना
+hold the line 1: मूल्य स्थिर रखना
+hole out 1: गर्त में कंदुक पहुँचाना, कंदुक-गर्तपात करना
+holler out 1: उच्च स्वर से आह्वान करना
+hollow out 1: अंतर्भाग निष्कासित करना
+home economics 1: गृहविज्ञान
+home in 1: लक्ष्याभिमुख करना
+home run 1: पूर्णधाव-प्रहार
+home-school 1: गृहशिक्षण करना
+hoof it 1: पदयात्रा करना
+hop up 1: शक्ति-वृद्धि करना
+horizontal bar 1: क्षैतिज दंड
+horn in 1: अनधिकार जिज्ञासा करना
+horror-stricken 1: भयाक्रांत
+horse race 1: अश्वधावन-स्पर्धा
+horse-trade 1: कुशल विनिमय-वार्ता करना
+hot up 1: तप्त होना
+hot war 1: सक्रिय युद्ध
+human death 1: मानव-मृत्यु
+human waste 1: मानव-मल
+hunch over 1: कुब्जवत् नत होना
+hunting ground 1: आखेट-क्षेत्र
+hydrogen atom 1: उदजन-परमाणु
+hydrogen bond 1: उदजन-आबंध
+hydrostatic head 1: द्रवस्थैतिक दाब
+hype up 1: उत्तेजित होना
+ice over 1: हिमाच्छादित होना
+ice up 1: हिमाच्छादित होना
+ice water 1: हिमजल
+ideal gas 1: आदर्श वायु
+if not 1: अन्यथा, यदि नहीं
+ill health 1: अस्वास्थ्य, रुग्णता
+ill-equipped 1: अल्पसाधनसंपन्न
+immigrant class 1: आप्रवासी वर्ग
+implicit in 1: अंतर्निहित
+impulse-buy 1: आवेगवश क्रय करना
+in a flash 1: क्षणमात्र में
+in a way 1: एक दृष्टि से
+in absentia 1: अनुपस्थिति में
+in all 1: समग्रतः
+in apposition 1: समानाधिकरण रूप से
+in arrears 1: ऋणशेष में
+in case 1: यदि कदाचित्
+in circles 1: निष्फल परिक्रमण में
+in common 1: समान रूप से | साझे रूप में
+in common with 1: के समान
+in concert 1: सहयोगपूर्वक
+in due course 1: यथासमय, यथाकाल
+in effect 1: वस्तुतः, फलतः
+in essence 1: तत्त्वतः, सारतः
+in evidence 1: प्रत्यक्ष, दृष्टिगोचर
+in extremis 1: मरणासन्न अवस्था में
+in fiscal matters 1: वित्तीय विषयों में
+in for 1: अवश्यंभावी रूप से प्राप्तकर्ता
+in full 1: पूर्णतः, संपूर्ण रूप से
+in full action 1: पूर्ण वेग से
+in full swing 1: पूर्ण वेग से
+in fun 1: विनोदार्थ
+in great confusion 1: अव्यवस्थित त्वरा से
+in height 1: ऊर्ध्वमान में
+in large quantities 1: प्रचुर परिमाण में
+in line 1: क्रमागत
+in loco parentis 1: माता-पिता के स्थान पर, अभिभावक-रूप में
+in name 1: नाममात्र से
+in no time 1: अविलंब
+in operation 1: क्रियाशील, प्रवर्तित
+in other words 1: अन्य शब्दों में, अर्थात्
+in particular 1: विशेषतः, विशेष रूप से
+in person 1: व्यक्तिगत रूप से | स्वयं
+in place 1: यथास्थान
+in return 1: प्रतिदान में, विनिमय में
+in sight 1: दृष्टिगोचर, आसन्न
+in someone's way 1: मार्ग में बाधक
+in stages 1: चरणशः
+in stock 1: संगृहीत, उपलब्ध
+in stride 1: अविचलित भाव से
+in tandem 1: एकानुगत रूप से, सह-क्रम में
+in the air 1: सर्वचर्चित रूप से
+in the bargain 1: अतिरिक्त रूप से
+in the flesh 1: सशरीर, प्रत्यक्ष
+in the lead 1: अग्रस्थ
+in the lurch 1: संकटापन्न अवस्था में
+in the meantime 1: इस मध्य, मध्यावधि में
+in the midst 1: मध्य में
+in the south 1: दक्षिण दिशा में
+in the way 1: मार्ग में बाधक
+in time 1: यथासमय, कालांतर में
+in truth 1: वस्तुतः, यथार्थतः
+in turn 1: क्रमशः, यथाक्रम
+in use 1: प्रयुक्त, उपयोगरत
+in utero 1: गर्भाशय में
+in vacuo 1: निर्वात में, संदर्भ-निरपेक्ष
+in vitro 1: परखनलीय, कृत्रिम-परिवेशीय
+in vivo 1: सजीव देह में
+in-fighting 1: आंतरिक कलह
+in-law 1: वैवाहिक संबंधी
+in-person 1: सशरीर, वैयक्तिक
+income tax 1: आयकर
+income tax return 1: आयकर-विवरणी
+incubation period 1: उद्भवन-काल
+indo-european 2: भारोपीय भाषा-परिवार
+industrial park 1: औद्योगिक क्षेत्र
+infrared spectrum 1: अवरक्त वर्णक्रम
+inhere in 1: अंतर्निहित होना
+inner city 1: अंतर्नगर
+inside job 1: अंतरंगकृत अपराध
+inside track 1: अनुकूल स्थिति
+instrument panel 1: उपकरण-फलक
+insurance claim 1: प्रत्याभूति-अभियाचन
+insurance premium 1: प्रत्याभूति-शुल्क
+inter alia 1: अन्यान्य के साथ, अन्यों के मध्य
+interest rate 1: कुसीद-दर
+interfacial tension 1: | अंतरापृष्ठीय तनाव
+interior design 1: अंतःसज्जा
+internal combustion 1: अंतर्दहन
+internal revenue 1: आंतरिक राजस्व
+inverse function 1: प्रतिलोम फलन
+ion exchange 1: आयन-विनिमय
+ipso facto 1: तथ्यतः स्वयमेव, स्वतः
+iron curtain 1: लौह-यवनिका
+iron trap 1: लौहपाश
+issue forth 1: निर्गत होना
+ivory tower 1: कल्पना-लोक
+jack up 1: उत्थापक यंत्र से उठाना, यंत्रतः उत्थापित करना
+join battle 1: युद्ध में प्रवृत्त होना
+join forces 1: संयुक्त प्रयास करना
+joint resolution 1: संयुक्त प्रस्ताव
+jolly along 1: प्रसन्न करना
+jolly up 1: प्रसन्न करना
+jot down 1: संक्षेप में लिपिबद्ध करना
+jump off 1: सफलतापूर्वक आरंभ करना
+jump out 1: सुस्पष्ट दृष्टिगोचर होना
+just as 1: यथैव | उसी क्षण
+just in time 1: अंतिम क्षण में, यथासमय
+just now 1: अधुनैव, सद्यः
+just so 1: यथावत्
+just then 1: तत्क्षण
+jut out 1: बहिर्गत होना, प्रलंबित होना
+kauri copal 1: | प्राकृतिक राल-विशेष
+kauri gum 1: | प्राकृतिक राल-विशेष
+kauri resin 1: | प्राकृतिक राल-विशेष
+keel over 1: मूर्च्छित होकर पतित होना
+keep abreast 1: अद्यतन रहना
+keep apart 1: पृथक् रखना
+keep going 1: निरंतर प्रवर्तमान रहना | अविरत जारी रहना
+keep guard 1: प्रहरी-कार्य करना
+keep in 1: अंतर्गृह रखना
+keep in line 1: अनुशासन में रखना
+keep note 1: स्मरण रखना
+keep on 1: यथापद रखना
+keep pace 1: समगति रहना
+keep quiet 1: गोपनीयता रखना
+keep step 1: समगति रहना
+keep tabs on 1: निरीक्षण रखना
+keep to oneself 1: एकांतप्रिय रहना
+keep track 1: अवगत रहना
+keep up 1: गति बनाए रखना, समगति रहना
+kick back 1: उत्कोच देना
+kick one's heels 1: निरुद्देश्य प्रतीक्षा करना
+kick upstairs 1: नाममात्र पदोन्नति देना
+kill off 1: सामूहिक संहार करना
+kill oneself 1: अतिश्रम करना
+kinetic energy 1: गतिज ऊर्जा
+kit out 1: उपकरण-सज्जित करना
+kit up 1: उपकरण-सज्जित करना
+kitchen sink 1: पाकशाला-प्रक्षालनपात्र
+knee-deep 1: जानुपर्यंत
+knight-errant 1: भ्रमणशील वीरयोद्धा
+knock against 1: संघट्टित होना
+knock cold 1: मूर्च्छित करना
+knock out 1: स्पर्धा से निष्कासित करना, पराजित करना
+knock over 1: अधोमुख करना, पातित करना
+know apart 1: विभेद करना | भेद पहचानना
+know the score 1: वस्तुस्थिति से अवगत होना
+knuckle under 1: अनिच्छापूर्वक वशीभूत होना
+labor market 1: श्रम-विपणि
+labor movement 1: श्रमिक-आंदोलन
+lace into 1: प्रचंड प्रहार करना
+laid up 1: रुग्णशय्यागत
+laissez faire 1: अहस्तक्षेप-नीति
+lam into 1: प्रचंड प्रहार करना
+land reform 1: भूमि-सुधार
+large order 1: दुष्कर कार्य
+lash together 1: रज्जुबद्ध करना
+last mentioned 1: अंतिमोक्त
+last not least 1: अंततः किंतु महत्त्वपूर्ण
+last-minute 1: अंतिमक्षणीय
+latch on 1: ग्रहण करना
+latin-american 1: दक्षिण-मध्य अमेरिकी
+laugh loudly 1: अट्टहास करना
+laugh off 1: हास्यपूर्वक उपेक्षा करना
+law degree 1: विधि-उपाधि
+law enforcement 1: विधि-प्रवर्तन
+law of nature 1: प्रकृति-नियम
+law school 1: विधि-महाविद्यालय
+law-breaking 1: विधि-उल्लंघन
+lay aside 1: भविष्यार्थ संचित करना
+lay down 1: विहित करना, निर्धारित करना
+lay hands on 1: हस्तगत करना
+lay into 1: प्रचंड प्रहार करना
+lay up 1: शय्याग्रस्त करना
+lead up 1: मार्ग प्रशस्त करना, सूत्रपात करना
+leading man 1: नायक
+leak out 1: गोपनीयता भंग होना, प्रकट होना
+lean against 1: आश्रय लेना
+lean on 1: आश्रय लेना, अवलंबन करना
+learned reaction 1: अधिगत प्रतिक्रिया
+least of all 1: न्यूनतम रूप से, विशेषतः नहीं
+leave alone 1: अबाधित रहने देना
+leave behind 1: परित्याग कर प्रस्थान करना
+lech after 1: कामासक्त होना
+left hand 1: वामहस्त
+left ventricle 1: वाम निलय
+left-hand 1: वामहस्तीय, वामपार्श्वीय
+left-hand 2: वामस्थ, वामपार्श्वीय
+left-handed 1: वामहस्त, वामहस्तीय
+left-handed 2: अवैध, अनौपचारिक
+leg it 1: पदयात्रा करना
+legal holiday 1: राजकीय अवकाश
+legal system 1: विधि-व्यवस्था
+lemon tree 1: जंबीर-वृक्ष
+lend oneself 1: उपयुक्त होना
+lending institution 1: ऋणदायी संस्था
+let alone 1: का तो प्रश्न ही नहीं | दूरे रहे
+let drive 1: प्रक्षेपण करना
+let in 1: प्रवेश देना
+let it go 1: उपेक्षा करना
+let off 1: मुक्त करना, क्षमा करना
+let up 1: मंद पड़ना, शिथिल होना
+lethal dose 1: घातक मात्रा
+letter writer 1: पत्रलेखक
+letting down 1: अवतारण
+level off 1: समतल होना, स्थिर होना
+license number 1: अनुज्ञप्ति-संख्या
+licensing fee 1: अनुज्ञप्ति-शुल्क
+lickety cut 1: अविलंब
+lickety split 1: अविलंब
+lie around 1: निष्क्रिय पड़े रहना, आलस्य करना
+lie awake 1: अनिद्र शयन करना
+lie dormant 1: सुप्त रहना
+lie down 1: शयन करना
+lie low 1: अलक्षित रहना
+lieutenant governor 1: उपराज्यपाल
+life cycle 1: जीवनचक्र
+life eternal 1: अनंत जीवन, शाश्वत जीवन
+life principle 1: जीवनतत्त्व, प्राणतत्त्व
+lift out 1: उत्थापनपूर्वक निष्कासित करना
+lift up 1: उत्थापित करना
+light brown 1: लघु कपिश, मंदकपिश
+light up 1: प्रज्वलित होना, आलोकित होना
+light-duty 1: लघुकार्यक्षम
+light-footed 1: लघुपद, क्षिप्रपद
+light-heartedly 1: प्रसन्नचित्त से
+like blue murder 1: प्रचंड वेग से
+like clockwork 1: यंत्रवत् नियमित रूप से
+like hell 1: प्रचंड रूप से
+like mad 1: उन्मत्तवत्
+like sin 1: प्रचंड रूप से
+like the devil 1: अत्यंत वेग से, प्रचंड रूप से
+like thunder 1: प्रचंड रूप से
+like-minded 1: समानविचारी, समानमति
+line one's pockets 1: अनुचित धनार्जन करना
+linear algebra 1: रैखिक बीजगणित
+linear operator 1: रैखिक संकारक
+linguistic unit 1: भाषिक एकक
+linsey-woolsey 1: क्षौम-ऊर्णा मिश्रवस्त्र
+liquid air 1: द्रव वायु
+liquid nitrogen 1: द्रव भूयाति
+literary study 1: साहित्य-अध्ययन
+literary work 1: साहित्यिक कृति
+little by little 1: शनैः शनैः
+little sister 1: अनुजा
+live in 1: कार्यगृह में निवास करना
+live it up 1: आनंदोपभोग करना
+live on 1: जीवित रहना
+live out 1: जीवन व्यतीत करना
+live together 1: सहवास करना
+live up to 1: अपेक्षानुरूप सिद्ध होना
+liven up 1: सजीव करना
+liver fluke 1: यकृत्-पर्णकृमि
+livery stable 1: भाटक-अश्वशाला
+living arrangement 1: आवास-व्यवस्था
+load down 1: भारारोपण करना
+load up 1: भारारोपण करना
+local government 1: स्थानीय शासन
+lock away 1: सुरक्षित रूप से अवरुद्ध करना
+lock in 1: अवरुद्ध करना
+lock out 1: कर्मचारी-प्रवेश निषिद्ध करना
+lock up 1: कारारुद्ध करना, तालाबद्ध करना
+log cabin 1: काष्ठ-कुटीर
+log in 1: प्रवेशाभिलेख करना, संगणक में प्रवेश करना
+log off 1: संगणक से निर्गमन करना
+log on 1: संगणक में प्रवेश करना
+log out 1: संगणक से निर्गमन करना
+log-in 1: संगणक में प्रवेश करना
+long ago 1: चिरकाल पूर्व, प्राचीनकाल में
+long bone 1: दीर्घास्थि
+long haul 1: दीर्घयात्रा
+long shot 1: अल्पसंभाव्य प्रयास
+long since 1: चिरकाल पूर्व
+long-acting 1: दीर्घप्रभावी
+long-distance 2: दीर्घदूरीय
+long-legged 1: दीर्घजंघ
+long-range 1: दीर्घकालिक, दूरगामी
+long-range 2: दूरगामी, दूरमारक
+long-shanked 1: दीर्घजंघ
+long-windedly 1: अतिविस्तारपूर्वक
+look around 1: चतुर्दिक् अवलोकन करना
+look away 1: दृष्टि हटाना, दृष्टि-परिहार करना
+look backward 1: पश्चावलोकन करना
+look down on 1: तिरस्कार करना, हेय दृष्टि से देखना
+look forward 1: उत्कंठापूर्वक प्रतीक्षा करना
+look like 1: सदृश प्रतीत होना
+look on 1: अवलोकन करना, निरीक्षण करना
+look to 1: अभिमुख होना, प्रत्याशा रखना
+loose end 1: अपूर्ण कार्य
+loose-jointed 1: शिथिलसंधि
+loosely knit 1: शिथिलसंबद्ध
+lop off 1: कर्तनपूर्वक विच्छिन्न करना
+lop-eared 1: लंबकर्ण
+lose it 1: आत्मनियंत्रण खोना
+lose one's temper 1: अत्यंत क्रुद्ध होना
+lose sight of 1: | दृष्टि से ओझल होने देना
+losing streak 1: पराजय-शृंखला
+loud-voiced 1: उच्चस्वर, घोषस्वर
+lounge about 1: आलस्यपूर्वक कालयापन करना
+love lyric 1: प्रेमगीत
+low temperature 1: निम्न ताप
+low-ceilinged 1: निम्नछदीय
+low-class 1: निम्नवर्गीय
+low-grade 1: निकृष्ट, निम्नकोटीय
+low-level 3: निम्नस्तरीय
+low-lying 1: निम्नवर्ती
+low-pitched 1: मंद्रस्वर
+low-spiritedness 1: विषाद, खिन्नता
+low-sudsing 1: अल्पफेनिल
+low-tech 1: निम्न-प्रौद्योगिकीय
+low-toned 1: मंदस्वर
+lower-class 1: निम्नवर्गीय
+lower-middle-class 1: निम्नमध्यवर्गीय
+luck into 1: सौभाग्यवश प्राप्त करना
+luck it 1: भाग्याश्रित रहना
+luck out 1: दैवयोग से सफल होना
+luck through 1: भाग्याश्रित रहना
+lust after 1: कामासक्त होना
+lyric poem 1: गीतिकाव्य
+machine gun 1: यंत्रचालित भुशुंडी
+machine shop 1: यंत्रशाला
+magazine article 1: पत्रिका-लेख
+magical power 1: मायाशक्ति
+magnetic attraction 1: चुंबकीय आकर्षण
+magnetic force 1: चुंबकीय बल
+magnetic needle 1: चुंबकीय सूचिका
+magnetic resonance 1: चुंबकीय अनुनाद
+magnifying glass 1: आवर्धक काच
+mail out 1: पत्रप्रेषण करना
+main drag 1: मुख्य मार्ग
+major axis 1: दीर्घ अक्ष
+make a face 1: मुखविकार करना
+make a motion 1: औपचारिक प्रस्ताव करना
+make as if 1: अभिनय करना
+make believe 1: मिथ्या अभिनय करना
+make good 1: प्रतिज्ञा-पूर्ति करना, क्षतिपूर्ति करना
+make hay 1: अवसर-लाभ लेना
+make it 1: सफल होना, जीवित रहना
+make peace 1: शांति स्थापित करना, संधि करना
+make pure 1: शोधन करना
+make way 1: मार्ग प्रदान करना
+make-up 2: संरचना, संघटन
+man and wife 1: दंपति
+man hour 1: जन-होरा
+man of letters 1: साहित्यकार, विद्वान्
+man-to-man 1: प्रत्यक्षतः, निष्कपट रूप से
+management personnel 1: प्रबंधन-कर्मी
+managing editor 1: प्रबंध-संपादक
+manual labor 1: शारीरिक श्रम
+many a 1: अनेक
+many another 1: अनेक अन्य
+marginal cost 1: सीमांत व्यय
+mark down 1: मूल्य-न्यूनन करना
+mark off 1: सीमांकित करना
+mark up 1: मूल्य-वर्धन करना
+market price 1: विपणि-मूल्य
+market value 1: विपणि-मूल्य
+marriage bed 1: परिणय-शय्या
+marriage contract 1: विवाह-अनुबंध
+married couple 1: दंपति
+mass culture 1: जन-संस्कृति
+mass-produce 1: विपुलोत्पादन करना
+mass-spectrometric 1: द्रव्यमान-स्पेक्ट्रममितीय
+master bedroom 1: मुख्य शयनकक्ष
+master's degree 1: स्नातकोत्तर उपाधि, निष्णात उपाधि
+matter of course 1: स्वाभाविक परिणति
+matter to 1: महत्त्व रखना
+max out 1: अधिकतम सीमा पर पहुँचना
+medical aid 1: चिकित्सा-सहायता
+medical care 1: चिकित्सा-परिचर्या
+medical man 1: चिकित्सक
+medical practice 1: चिकित्सा-व्यवसाय
+medical report 1: चिकित्सा-प्रतिवेदन
+medical school 1: चिकित्सा-महाविद्यालय
+meet up with 1: | पूर्वनिश्चित भेंट करना
+megaton bomb 1: परमाणु-विस्फोटक
+melt off 1: शरीरभार घटाना, कृश होना
+memory image 1: स्मृति-बिंब
+memory picture 1: स्मृति-चित्र
+mental institution 1: मानसिक चिकित्सालय
+mental picture 1: मानस-चित्र
+merry-go-round 1: अनंत कार्य-चक्र
+merry-go-round 2: घूर्णी काष्ठाश्व-चक्र, चक्रदोला
+mess hall 1: सैनिक भोजनशाला
+messenger boy 1: संदेशवाहक बालक
+meted out 1: अंशतः वितरित
+meteorological conditions 1: वायुमंडलीय स्थितियाँ
+mid-thirties 1: मध्य-त्रिंशत् वयोवर्ष
+middle-aged 1: मध्यवयस्क, प्रौढ़
+middle-class 1: मध्यवर्गीय
+middle-level 1: मध्यस्तरीय
+middle-of-the-road 2: मध्यमार्गी
+might-have-been 1: असंघटित संभाव्य घटना
+mild-mannered 1: मृदुस्वभाव, सौम्य
+military force 1: सैन्यबल
+military service 1: सैन्य-सेवा
+military unit 1: सैन्य-दल
+military vehicle 1: सैन्य-यान
+mind's eye 1: मनश्चक्षु, अंतर्दृष्टि
+mineral oil 1: खनिज तैल
+misty-eyed 1: सजलनयन
+mix in 1: सम्मिश्रित करना
+mix up 1: अस्तव्यस्त करना, भ्रमित करना
+mix-up 1: अभिज्ञान-भ्रांति
+mock up 1: प्रतिरूप निर्मित करना
+modern man 1: आधुनिक मानव
+modern times 1: आधुनिक काल
+modern world 1: आधुनिक विश्व
+molecular weight 1: अणुभार
+money order 1: धनादेश
+month by month 1: प्रतिमास
+moon about 1: उदासीन विचरण करना
+moon on 1: निरुद्देश्य कालयापन करना
+moon-splashed 1: चंद्रिका-प्लावित
+mope around 1: उदासीन विचरण करना
+moral principle 1: नैतिक सिद्धांत
+morale builder 1: मनोबलवर्धक
+most-valuable 1: सर्वाधिक मूल्यवान्
+mother-in-law 1: श्वश्रू
+mother-naked 1: पूर्णनग्न, दिगंबर
+move around 1: परिक्रमण करना, विचरण करना
+move in 1: गृहप्रवेश करना
+move in on 1: अतिक्रमणपूर्वक अग्रसर होना
+move into 1: प्रवेश करना
+move out 1: निष्कासित करना
+move over 1: स्थान देना
+movie house 1: चलचित्र-गृह
+movie star 1: चलचित्र-तारक
+movie theater 1: चलचित्र-गृह
+much as 1: तद्वत्, समान रूप से
+mud-beplastered 1: पंकलिप्त
+multiple sclerosis 1: बहुल काठिन्य
+multiple-choice 1: बहुविकल्पीय
+muscle fiber 1: पेशी-तंतु
+muscle into 1: बलात् प्रवेश करना
+muscle tone 1: पेशी-तान
+muscular dystrophy 1: पेशीय दुष्पोषण
+music lover 1: संगीतप्रेमी
+muster up 1: एकत्र करना
+mutatis mutandis 1: आवश्यक परिवर्तनों सहित
+mutual affection 1: परस्पर अनुराग
+mutually exclusive 1: परस्पर अपवर्जी
+myocardial infarction 1: हृद्पेशी-रोधगलन
+nail down 1: सुनिश्चित करना
+namby-pamby 1: निस्तेज भावुक व्यक्ति
+narrow down 1: परिसीमित करना
+narrow escape 1: कष्टसाध्य रक्षा, अल्पांतर-रक्षा
+narrow-mindedly 1: संकीर्णतापूर्वक
+nasal cavity 1: नासागुहा
+national income 1: राष्ट्रीय आय
+natural gas 1: प्राकृतिक वायु
+natural order 1: प्राकृतिक व्यवस्था
+natural phenomenon 1: प्राकृतिक घटना
+naval blockade 1: नौसैनिक अवरोध
+negative charge 1: ऋणात्मक आवेश
+nervous breakdown 1: मानसिक भग्नता
+nesting place 1: नीडस्थल
+new deal 1: नव आर्थिक नीति
+new edition 1: नव संस्करण
+news item 1: समाचार-खंड
+newspaper columnist 1: समाचारपत्र-स्तंभकार
+newspaper critic 1: समाचारपत्र-समालोचक
+next door 1: निकटवर्ती गृह में, प्रतिवेश में
+night-sight 1: रात्रिदृष्टि
+no longer 1: इतःपर नहीं | अब से नहीं
+no-brainer 1: अनायास-निर्णेय विषय
+no-go 1: अक्रियाशील, निरुद्ध
+no-nonsense 1: व्यावहारिक, गंभीर
+no-show 1: अनागत आरक्षक
+non-catholic 1: अकैथोलिक धर्मावलंबी
+non-discrimination 1: भेदभावहीनता, अविभेद
+non-negotiable 1: अपरक्राम्य, अविक्रेय
+non-paying 1: अशुल्कदायी
+non-poisonous 2: निर्विष, खाद्योपयुक्त
+non-verbally 1: अशाब्दिक रूप से
+non-zero 1: शून्येतर
+normal distribution 1: प्रसामान्य बंटन
+north-east 1: उत्तर-पूर्व दिशा में, ईशान दिशा में
+north-west 1: उत्तर-पश्चिम दिशा में, वायव्य दिशा में
+nose out 1: गंध से अन्वेषण करना
+not to mention 1: किमुत | का तो कहना ही क्या
+nucleic acid 1: केंद्रकीय अम्ल
+objet d'art 1: कलावस्तु
+obsessive-compulsive 1: मनोग्रस्ति-बाध्यतात्मक
+occipital lobe 1: पश्चकपाल पालि
+odds-on 1: अधिसंभाव्य-सफल
+of a sudden 1: अकस्मात्, सहसा
+of age 1: वयःप्राप्त, वयस्क
+off and on 1: अनियमित रूप से, यदा-कदा
+off the cuff 1: पूर्वविचार के विना, तत्क्षण
+off the record 1: अप्रकाश्य रूप से
+off-day 1: प्रतिकूल दिवस
+off-hand 1: पूर्वविचार के विना, तत्क्षण
+off-line 2: जालतंत्र-असंबद्ध
+oil painting 1: तैलचित्र
+oil well 1: तैलकूप
+old country 1: मूलदेश, जन्मभूमि
+old wives' tale 1: लोकप्रवाद, अंधविश्वास-कथा
+old woman 1: वृद्धा, स्थविरा
+on all fours 1: हस्त-जानु पर, चतुष्पदवत्
+on camera 1: छायांकन-परिधि में
+on faith 1: विश्वासपूर्वक
+on one hand 1: एक पक्ष से
+on request 1: अनुरोध पर
+on the average 1: माध्यतः, सामान्यतः
+on the contrary 1: प्रत्युत, इसके विपरीत
+on the hook 1: संकटग्रस्त
+on the way 1: मार्ग में
+on the wing 1: उड्डयनरत अवस्था में
+on trial 1: परीक्षणाधीन, विचाराधीन
+on-line 3: प्रगतिरत, संचालनरत
+on-site 1: कार्यस्थलीय
+on-the-scene 1: घटनास्थलीय
+on-the-spot 1: घटनास्थलीय, तात्कालिक
+one after another 1: एकैकशः, एक के पश्चात् एक
+one percent 1: एक प्रतिशत
+one-eighth 1: अष्टमांश
+one-eyed 1: एकाक्ष, एकनेत्र
+one-fifth 1: पंचमांश
+one-man 1: एकपुरुषीय
+one-off 1: एकमात्र घटना
+one-on-one 2: एकल-प्रतिरक्षी
+one-on-one 3: प्रत्यक्षतः दो व्यक्तियों के मध्य
+one-sided 2: एकपक्षीय
+one-tenth 1: दशमांश
+one-thousandth 1: सहस्रांश
+one-upmanship 1: स्पर्धात्मक श्रेष्ठता-प्रदर्शन
+one-way 1: एकदिशीय
+only if 1: केवल यदि
+only too 1: अत्यधिक
+only when 1: | केवल तभी
+open fire 1: अग्निवर्षण आरंभ करना
+open house 1: मुक्त आतिथ्य
+open-source 1: मुक्तस्रोत
+operate on 1: शल्यक्रिया करना
+operating budget 1: परिचालन-आयव्ययक
+operating capital 1: परिचालन-मूलधन
+operating cost 1: परिचालन-व्यय
+operating procedure 1: कार्यविधि
+opt out 1: असहभागिता का चयन करना
+original sin 1: मूल पाप
+originate in 1: उद्भूत होना
+osmotic pressure 1: परासरण-दाब
+out loud 1: उच्च स्वर से
+out of 1: हेतुवश, कारणवश
+out of hand 1: अनियंत्रित रूप से
+out of view 1: | दृष्टि से ओझल
+out of wedlock 1: अविवाहित अवस्था में
+out to 1: कृतसंकल्प
+out-and-out 1: पूर्ण, सर्वथा
+out-of-school 1: विद्यालयेतर
+out-of-the-way 1: असाधारण, दुर्गम
+out-of-town 1: बाह्यनगरीय
+outdoor man 1: वनविहारी
+outside door 1: बहिर्द्वार
+outside marriage 1: विवाहेतर रूप से
+over and over 1: पुनः पुनः
+over here 1: अत्र, इस स्थान पर
+over-correct 1: अतिसंशोधन करना
+overexert oneself 1: अतिश्रम करना
+own up 1: अपराध स्वीकार करना
+pack on 1: भार-वृद्धि करना
+pack together 1: संपुंजित करना
+paid vacation 1: सवेतन अवकाश
+paint a picture 1: चित्रण करना
+paint the lily 1: अनावश्यक अलंकरण करना
+palm off 1: छलपूर्वक विक्रय करना
+pane of glass 1: काच-फलक
+panel discussion 1: परिसंवाद, परिचर्चा
+paper bag 1: पत्र-कोष, पत्रस्यूत
+papier-mache 1: संपीडित पत्र-कल्क
+par excellence 1: सर्वोत्कृष्ट
+parade ground 1: संचलन-क्षेत्र
+pari passu 1: समगति से, समानुपात में
+parking area 1: यान-विरामस्थल
+parking lot 1: यान-विरामस्थल
+parking space 1: यान-विरामस्थल
+part with 1: परित्याग करना
+partition off 1: विभाजित करना
+pass by 1: समीप से गमन करना
+pass up 1: अस्वीकार करना
+patch up 1: संधान करना, जीर्णोद्धार करना
+patent medicine 1: एकस्वाधिकृत औषध
+patent right 1: एकस्व-अधिकार
+patron saint 1: संरक्षक संत
+paving stone 1: कुट्टिम-शिला
+pay back 1: प्रत्युपकार करना, प्रतिफल देना
+pay cut 1: वेतन-न्यूनन
+pay for 1: आतिथ्य करना | मूल्य चुकाना
+pay off 1: लाभप्रद होना
+pay rate 1: वेतन-दर
+peace-loving 1: शांतिप्रिय
+peck at 1: चंचुवत् अल्पाहार करना
+peer group 1: समवयस्क-समूह
+peer review 1: समकक्ष-समीक्षा करना
+peg down 1: कीलबद्ध करना, शंकुबद्ध करना
+pelvic girdle 1: श्रोणि-मेखला
+pen up 1: पशुशाला में रुद्ध करना
+penny-pinch 1: मितव्यय करना
+pension off 1: सेवानिवृत्त करना
+per se 1: स्वतः, स्वभावतः
+percussive instrument 1: आघातवाद्य
+perfect gas 1: आदर्श वायु
+persist in 1: निरत रहना | आग्रहपूर्वक जारी रखना
+peter out 1: क्रमशः क्षीण होना
+phase in 1: चरणशः आरंभ करना
+phase out 1: चरणशः समाप्त करना
+phone booth 1: दूरभाष-कक्ष
+photochemical reaction 1: प्रकाशरासायनिक अभिक्रिया
+physical ability 1: शारीरिक सामर्थ्य
+physical phenomenon 1: भौतिक घटना
+physical property 1: भौतिक गुणधर्म
+physical science 1: भौतिक विज्ञान
+pick apart 1: छिद्रान्वेषण करना
+pick off 1: एकैकशः लक्ष्यवेध करना
+pick over 1: चयन कर पृथक् करना
+picture book 1: चित्रपुस्तिका
+picture palace 1: चलचित्र-गृह
+piddle away 1: कालक्षय करना
+piece of paper 1: पत्रखंड
+pilot program 1: प्रायोगिक परियोजना, प्रायोगिक कार्यक्रम
+pin down 1: सुनिश्चित करना, स्पष्ट निर्धारण करना
+pin on 1: दोषारोपण करना
+pin up 1: कीलित करना, शंकु से संलग्न करना
+ping-pong 1: पटल-कंदुक क्रीड़ा
+pipe in 1: नलिका द्वारा आपूर्ति करना
+pipe up 1: गायन-वादन आरंभ करना
+pitch into 1: प्रचंड प्रहार करना
+place down 1: निक्षिप्त करना, स्थापित करना
+place of business 1: व्यवसाय-स्थल
+place upright 1: ऊर्ध्वस्थ स्थापित करना
+plank down 1: भारपूर्वक पातित करना
+plant tissue 1: पादप-ऊतक
+plaster cast 1: अस्थिबंध-लेप
+plaster over 1: लेपन करना
+plaster saint 1: निर्दोष-मान्य जन
+play along 1: सहयोग का अभिनय करना
+play back 1: पुनःश्रवण कराना, पुनःप्रसारण करना
+play hooky 1: अनुमतिरहित अनुपस्थित रहना
+play off 1: परस्पर विरोधी बनाना
+play possum 1: मृतवत् अभिनय करना
+plonk down 1: भारपूर्वक पातित करना
+plow ahead 1: दृढ़तापूर्वक अग्रसर होना
+plug in 1: विद्युत्-संयोजित करना
+plumb line 1: लंबसूत्र
+plump down 1: भारपूर्वक पातित करना
+point system 1: अंक-पद्धति
+point the way 1: मार्गनिर्देश करना
+point up 1: विशेष बल देना, रेखांकित करना
+pointing out 1: निर्देशन
+poke out 1: बहिर्गत होना
+police captain 1: आरक्षक-नायक
+police car 1: आरक्षक-यान
+police chief 1: आरक्षक-प्रमुख
+police department 1: आरक्षक-विभाग
+police headquarters 1: आरक्षक-मुख्यालय
+police investigation 1: आपराधिक अन्वेषण
+policy maker 1: नीति-निर्माता
+polish up 1: परिष्कृत करना
+political arena 1: राजनीतिक रंगभूमि
+political platform 1: राजनीतिक घोषणापत्र
+political system 1: राजनीतिक व्यवस्था
+political unit 1: राजनीतिक इकाई
+pontoon bridge 1: नौका-सेतु
+pony up 1: अनिच्छापूर्वक देना
+pooh-bah 1: दंभी उच्चाधिकारी
+poop out 1: शक्तिहीन होना
+pop in 1: क्षणिक प्रवेश करना
+pop the question 1: विवाह-प्रस्ताव रखना
+pop up 1: अकस्मात् प्रकट होना
+popular music 1: लोकप्रिय संगीत
+popularity contest 1: लोकप्रियता-स्पर्धा
+population shift 1: जनसंख्या-स्थानांतरण
+portion out 1: अंश-विभाजन करना
+post office 1: पत्रालय
+post-haste 1: अतिशीघ्र
+post-paid 1: पूर्वदत्त-प्रेषणशुल्क
+postmaster general 1: महापत्रपाल
+pour down 1: निःशेष पान करना
+pour forth 1: प्रवाहित करना, निस्रावित करना
+power company 1: विद्युत्-संस्था
+power tool 1: विद्युत्-उपकरण
+prayer meeting 1: प्रार्थना-सभा
+pre-eminently 1: सर्वोत्कृष्ट रूप से
+preconceived notion 1: पूर्वाग्रह
+prep school 1: पूर्वप्रवेश-विद्यालय
+preparatory school 1: पूर्वप्रवेश-विद्यालय
+prepare for 1: मानसिक रूप से सन्नद्ध होना
+press corps 1: पत्रकार-समूह
+press down 1: निपीडित करना
+press down on 1: निपीडन करना
+press home 1: आग्रहपूर्वक प्रतिपादित करना
+press on 1: अग्रसर रहना
+pressure-cook 1: वाष्पदाब में पाक करना
+pretty much 1: प्रायः, अधिकांशतः
+pretty up 1: शृंगार करना
+preventive medicine 1: निवारक चिकित्सा
+price competition 1: मूल्य-प्रतिस्पर्धा
+price cutting 1: मूल्य-न्यूनन
+prick up 1: कर्ण उन्नत करना
+pride oneself 1: गर्व करना
+primary election 1: प्राथमिक निर्वाचन
+print shop 1: मुद्रणालय
+printing ink 1: मुद्रण-मसि
+prison camp 1: बंदी-शिविर
+prison house 1: कारागार
+private property 1: निजी संपत्ति, वैयक्तिक संपत्ति
+private school 1: स्वायत्त विद्यालय
+prize money 1: पुरस्कार-राशि
+pro rata 1: यथानुपात
+pro tem 1: तात्कालिक, अस्थायी
+profit margin 1: लाभांतर
+profit sharing 1: लाभ-सहभाजन
+profit-maximizing 1: लाभ-अधिकतमकारी
+progress to 1: लक्ष्य-प्राप्ति करना
+prop up 1: आलंबन देना
+property settlement 1: संपत्ति-विभाजन
+prose poem 1: गद्यकाव्य
+proud of 1: गर्वित
+prove oneself 1: योग्यता सिद्ध करना
+proving ground 1: परीक्षण-स्थल
+psych up 1: उत्साहित करना
+psychoactive drug 1: मनःप्रभावी औषध
+psychosomatic disorder 1: मनोदैहिक विकार
+public law 1: लोक-विधि
+public opinion 1: जनमत, लोकमत
+public press 1: लोक-समाचारपत्र
+public school 1: सार्वजनिक विद्यालय
+public square 1: चतुष्पथ, सार्वजनिक चत्वर
+public transit 1: सार्वजनिक परिवहन
+public-spirited 1: लोकहितैषी
+puff out 1: स्फीत करना, स्फीत होना
+puff up 1: स्फीत करना
+pug-nosed 1: चिपिटनास
+pull a face 1: मुखविकार करना
+pull along 1: आकर्षित करना
+pull one's weight 1: स्वांश का कार्य करना
+pull over 1: मार्ग-पार्श्व में यान रोकना, मार्ग-पार्श्व में स्थगित करना
+pull the plug 1: स्थगित करना, निरस्त करना
+pull up short 1: सहसा स्थगित होना
+pull up stakes 1: स्थान-परित्याग करना
+pulmonary artery 1: फुप्फुस-धमनी
+pulmonary vein 1: फुप्फुस-शिरा
+punch in 1: आगमन पंजीकृत करना
+punch out 1: प्रस्थान पंजीकृत करना
+purchasing agent 1: क्रय-अभिकर्ता
+push down 1: अधोनोदन करना
+push forward 1: बलात् अग्रसर होना
+push through 1: भेदन कर निर्गत होना
+push up 1: ऊर्ध्व-नोदन करना
+put aside 1: परित्याग करना
+put back 1: यथास्थान पुनःस्थापित करना
+put out feelers 1: प्रारंभिक अनुसंधान करना
+put right 1: सम्यक् करना, संशोधित करना
+put through 1: संपन्न करना
+put to death 1: मृत्युदंड देना
+put to sleep 1: शयन कराना, निद्रित करना
+put to work 1: कार्य में नियोजित करना
+put together 1: संयोजित करना, संघटित करना
+put under 1: संवेदनाहरण करना
+putter around 1: निरुद्देश्य विचरण करना
+puzzle over 1: समाधानार्थ चिंतन करना
+quail at 1: भयभीत होना
+quarter mile 1: पादमील
+quarter-century 1: पंचविंशतिवर्ष
+quest after 1: अन्वेषण करना
+quest for 1: अन्वेषण करना
+queue up 1: पंक्तिबद्ध होना
+quick march 1: द्रुत संचलन
+quick-frozen 1: द्रुत-हिमीकृत
+quite a 1: असाधारण
+quite an 1: असाधारण
+race problem 1: प्रजातीय समस्या
+rack up 1: संचित करना
+radio emission 1: आकाशतरंग-उत्सर्जन
+radio radiation 1: आकाशतरंग-विकिरण
+radio wave 1: आकाशतरंग
+radius of curvature 1: वक्रता-त्रिज्या
+railroad station 1: लौहपथयान-स्थानक
+railroad terminal 1: लौहपथयान-स्थानक
+railroad train 1: लौहपथयान
+railway station 1: लौहपथयान-स्थानक
+rain buckets 1: प्रचंड वर्षा होना
+rain cloud 1: वर्षामेघ, जलधर
+raise hell 1: प्रचंड विरोध करना
+raise the roof 1: अत्यंत क्रुद्ध होना
+raise up 1: पुनर्व्यवस्थित करना
+rake in 1: विपुल धनार्जन करना
+rallying point 1: संगम-बिंदु
+ram home 1: आग्रहपूर्वक प्रतिपादित करना
+ramp up 1: सुदृढ़ करना
+range in 1: लक्ष्याभिमुख करना
+ransom money 1: निष्क्रय-धन
+rat-a-tat 1: द्रुत आघात-ध्वनि
+rate of growth 1: वृद्धि-दर
+rate of pay 1: वेतन-दर
+ration out 1: परिमित वितरण करना
+rationalise away 1: युक्तिसंगत व्याख्या करना
+rationalize away 1: युक्तिसंगत व्याख्या करना
+rattle down 1: द्रुत पाठ करना
+rattle off 1: द्रुत पाठ करना
+rattle on 1: निरंतर प्रलाप करना
+raving mad 1: उन्मत्त
+raw deal 1: अन्यायपूर्ण व्यवहार
+raw material 1: अपक्व सामग्री
+razor-sharp 1: अतितीक्ष्ण
+re-address 1: संबोधन-परिवर्तन करना
+re-afforest 1: पुनर्वनरोपण करना
+re-argue 1: पुनः तर्क करना
+re-arm 1: पुनःशस्त्रीकरण करना
+re-assume 1: पुनःग्रहण करना
+re-create 1: पुनःसृजन करना
+re-created 1: पुनःसृजित
+re-creation 1: पुनःसृजन
+re-emphasise 1: पुनः बल देना
+re-enter 1: पुनःप्रवेश करना
+re-examine 1: पुनःपरीक्षण करना
+re-explore 1: पुनरन्वेषण करना
+re-formed 1: पुनर्गठित
+re-incorporate 1: पुनःसमाविष्ट करना
+re-introduction 1: पुनःप्रस्तावना, पुनःप्रवर्तन
+reach into 1: पर्यंत विस्तृत होना
+reach out 1: हस्त प्रसारित करना, संपर्क-प्रयास करना
+reading room 1: वाचनालय
+real life 1: वास्तविक जीवन
+real thing 1: यथार्थ वस्तु
+rear window 1: पृष्ठ-वातायन
+reception room 1: स्वागतकक्ष
+recording studio 1: ध्वन्यंकन-कक्ष
+red clay 1: रक्तमृत्तिका
+red herring 1: ध्यानापवर्तक विषय
+red-eye 1: रात्रि-विमानयात्रा करना
+red-handed 2: अपराध करते हुए, प्रत्यक्ष अपराधावस्था में
+red-rimmed 1: रक्तप्रांत, आरक्तपर्यंत
+reform movement 1: सुधार-आंदोलन
+regression line 1: समाश्रयण-रेखा
+rehabilitation program 1: पुनर्वास-कार्यक्रम
+relative frequency 1: सापेक्ष आवृत्ति
+relative humidity 1: आपेक्षिक आर्द्रता
+rely on 1: विश्वास करना, निर्भर रहना
+rely upon 1: विश्वास करना, निर्भर रहना
+remain firm 1: अविचल रहना | अडिग रहना
+renal artery 1: वृक्क-धमनी
+renege on 1: प्रतिज्ञाभंग करना
+renegue on 1: प्रतिज्ञाभंग करना
+rent out 1: भाटक पर देना
+report out 1: संशोधित विधेयक लौटाना
+repulsive force 1: प्रतिकर्षण-बल
+respiratory tract 1: श्वसन-मार्ग
+return address 1: प्रेषक-संकेत
+rheumatic fever 1: आमवातिक ज्वर
+rib cage 1: पर्शुका-पंजर
+rich man 1: धनिक, श्रीमान्
+ride away 1: अश्वारूढ़ प्रस्थान करना
+ride herd 1: पशुयूथ-संचालन करना
+ride horseback 1: अश्वारोहण करना
+ride off 1: अश्वारूढ़ प्रस्थान करना
+rig up 1: अस्थायी निर्माण करना
+right hand 1: दक्षिणहस्त
+right on 1: साधु, सर्वथा सत्य
+right ventricle 1: दक्षिण निलय
+right-hand 1: दक्षिणहस्तीय, दक्षिणपार्श्वीय
+right-hand 2: दक्षिणहस्तीय
+right-hand 3: परम विश्वस्त
+right-handed 1: दक्षिणहस्त, दक्षिणहस्तीय
+ring out 1: उच्च स्वर से गुंजित होना
+ring up 1: विक्रय-अभिलेखन करना
+ring-around-the-rosy 1: बाल-मंडल-क्रीड़ा
+rinse off 1: प्रक्षालन करना
+rip up 1: विदीर्ण करना
+rise up 1: ऊर्ध्वगमन करना, उत्थित होना
+rock-and-roll 1: | रॉक-संगीत शैली
+rock-steady 1: अविचल, शैलवत् स्थिर
+roll around 1: आवर्तित होना
+roll in 1: निरंतर प्रवाहित होकर आना
+roll off 1: द्रुत पाठ करना
+roll out 1: बेल्लन से विस्तारित करना
+roll over 1: पार्श्व-परिवर्तन करना, लुंठन करना
+rolled into one 1: एकीकृत
+room temperature 1: कक्ष-ताप
+root on 1: उत्साहवर्धन करना
+root out 1: समूल उन्मूलन करना
+rope in 1: रज्जु से परिवेष्टित करना
+rope off 1: रज्जु से परिवेष्टित करना
+rope up 1: रज्जुबद्ध करना
+rough up 1: हिंसापूर्ण व्यवहार करना
+rough-hew 1: स्थूलतः तक्षण करना
+round bone 1: वर्तुलास्थि
+round down 1: निकटतम अंक में पूर्णांकित करना
+round out 1: परिपूर्ण करना
+round table 1: समकक्ष-सम्मेलन
+round up 1: एकत्र करना
+round-faced 1: वर्तुलमुख
+rub along 1: कष्टपूर्वक निर्वाह करना
+rule in 1: निर्णय द्वारा समाविष्ट करना
+ruling class 1: शासक वर्ग
+run aground 1: भूलग्न होना
+run dry 1: जलशून्य होना
+run for 1: पर्यंत प्रवर्तमान रहना
+run low 1: क्षीणप्राय होना
+run on 1: अनवरत भाषण करना
+run over 1: वाहनाघात करना | वाहन से कुचलना
+run roughshod 1: निर्मम व्यवहार करना
+run short 1: अपर्याप्त होना
+run-down 2: गतिशून्य | चाबी-समाप्त
+run-on 1: अविराम-पाद
+rural area 1: ग्रामीण क्षेत्र
+rush hour 1: संकुल-यातायात काल
+rush off 1: त्वरित प्रस्थान करना
+rush out 1: गुप्त स्थान से सहसा निर्गत होना
+safe-conduct 1: अभयपत्र
+salad burnet 1: शाकीय पादप-विशेष
+sales force 1: विक्रय-बल
+sales tax 1: विक्रय-कर
+sally forth 1: साहसपूर्वक प्रस्थान करना
+salt away 1: भविष्यार्थ संचित करना
+save up 1: धन-संचय करना
+say farewell 1: विदा ग्रहण करना
+scale up 1: समानुपात में वर्धित करना
+scare off 1: हतोत्साह करना, भयभीत कर अपसारित करना
+scent out 1: गंध से अन्वेषण करना
+school board 1: विद्यालय-परिषद्
+school superintendent 1: विद्यालय-अधीक्षक
+school system 1: विद्यालय-तंत्र
+school term 1: शैक्षणिक सत्र
+scoop out 1: उत्खनित करना
+scoop up 1: दर्वी से निष्कासित करना
+scot free 1: अदंडित, निरापद
+scrape along 1: कष्टपूर्वक निर्वाह करना
+scrape by 1: कष्टपूर्वक निर्वाह करना
+scrape up 1: कष्टपूर्वक संचित करना
+scratch along 1: कष्टपूर्वक निर्वाह करना
+scratch off 1: त्वरित लेखन करना
+scratch out 1: घर्षण से लोप करना
+screen off 1: आवरण से पृथक् करना
+scrub up 1: सम्यक् प्रक्षालन करना
+sea bass 2: अटलांटिक खाद्य-मत्स्य
+search warrant 1: अन्वेषण-आज्ञापत्र
+second cousin 1: द्वितीय-कोटि भ्रातृव्य
+second half 1: उत्तरार्ध
+second hand 1: मध्यस्थ जन
+second-rate 1: मध्यम कोटि का, द्वितीयश्रेणीय
+see double 1: द्विदृष्टि होना
+see red 1: क्रुद्ध होना
+see the light 1: सत्य-बोध होना
+seek out 1: अन्वेषण करना
+seize on 1: अंगीकार करना
+self acceptance 1: आत्म-स्वीकृति
+self-aggrandisement 1: आत्मोत्कर्ष
+self-awareness 1: आत्मबोध
+self-conceitedly 1: अहंकारपूर्वक
+self-consciousness 2: आत्मसचेतता, परदृष्टि-सजगता
+self-consistent 1: स्वसंगत, आत्मसंगत
+self-deception 1: आत्मवंचना
+self-deprecating 1: आत्म-अवमूल्यनकारी, विनम्र
+self-destruction 1: आत्मघात
+self-destruction 2: आत्मविनाश
+self-determination 2: आत्मनिर्णय
+self-effacement 1: आत्मगोपन, आत्मविलोपन
+self-enclosed 1: आत्म-परिसीमित
+self-flagellation 1: आत्मताड़न
+self-imposed 1: स्वारोपित
+self-improvement 1: आत्मोन्नति, आत्मविकास
+self-indulgence 1: विषयासक्ति, असंयम
+self-locking 1: स्वतःपाशी
+self-organisation 1: स्वसंगठन
+self-organization 1: स्वसंगठन
+self-respect 1: आत्मसम्मान
+self-righteously 1: धर्माभिमानपूर्वक
+self-torment 1: आत्मपीड़न
+self-will 1: दुराग्रह
+sell off 1: विक्रय द्वारा निस्तारित करना
+sell someone out 1: विश्वासघात करना
+semi-processed 1: अर्धसंसाधित
+semiminor axis 1: अर्ध-लघु अक्ष
+send a message 1: संदेश देना
+send around 1: अन्यों को प्रेषित करना
+send back 1: प्रत्यावर्तित करना, प्रतिप्रेषित करना
+send down 1: अस्थायी निष्कासन करना
+send for 1: आहूत करना
+send in 1: प्रेषित करना
+send on 1: अग्रप्रेषित करना
+send packing 1: बहिष्कृत करना
+send-off 1: प्रस्थान-समारोह
+sense of direction 1: दिशा-बोध
+sense of humor 1: विनोदप्रियता
+sense of purpose 1: लक्ष्य-बोध
+sense of responsibility 1: दायित्व-बोध
+sense of touch 1: स्पर्शेंद्रिय
+sense organ 1: ज्ञानेंद्रिय
+sentence structure 1: वाक्य-संरचना
+separate off 1: आवरण से पृथक् करना
+serbo-croatian 1: सर्बो-क्रोएशियाई भाषा
+serve up 1: परिवेषण करना | भोजन परोसना
+serve well 1: हितसाधन करना
+set ablaze 1: प्रज्वलित करना
+set ahead 1: अग्रसर करना
+set ashore 1: तट पर अवतरित होना
+set in 1: आरंभ होना, प्रविष्ट होना
+set on fire 1: अग्निसात् करना, प्रज्वलित करना
+set to music 1: स्वरबद्ध करना
+set upon 1: सर्वतः आक्रमण करना
+settle on 1: निश्चित करना, निर्णय करना
+sewage system 1: मलजल-निकासतंत्र
+sex activity 1: यौनक्रिया
+sexual activity 1: यौनक्रिया
+sexual arousal 1: कामोद्दीपन
+sexual relationship 1: यौन-संबंध
+shaft of light 1: प्रकाश-स्तंभ, प्रकाश-रश्मि
+shake hands 1: करमर्दन करना
+sharp tongue 1: कटुवाणी
+sheet metal 1: धातु-पत्र
+sheet of paper 1: पत्रफलक
+shine at 1: प्रवीण होना
+shine up 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+shock therapy 1: आघात-चिकित्सा
+shoe store 1: पादुका-विपणि
+shoot up 1: द्रुत वृद्धि होना
+shopping center 1: क्रयकेंद्र, विपणन-केंद्र
+shore up 1: आलंबन देना
+short and sweet 1: संक्षिप्त एवं सारगर्भित
+short bone 1: ह्रस्वास्थि
+short-range 1: अल्पकालिक, लघुपरासी
+shoulder in 1: स्कंध-बल से प्रवेश करना
+shoulder-to-shoulder 1: परस्पर संलग्न रूप से
+shout down 1: कोलाहल से मौन करना
+shovel in 1: विपुल धनार्जन करना
+show the door 1: बहिर्गमन का आदेश देना
+show up 1: उपस्थित होना, प्रकट होना
+shower down 1: प्रचंड वर्षा होना
+shrink back 1: संकुचित होना, पराङ्मुख होना
+shrug off 1: उपेक्षा करना
+shut away 1: सुरक्षित रूप से अवरुद्ध करना
+shut down 1: परिचालन-स्थगन करना
+shut off 1: प्रवाह अवरुद्ध करना
+shut one's mouth 1: गोपनीयता रखना
+shut out 1: बहिष्कृत करना, प्रवेश-निषेध करना
+shy away from 1: विमुख होना, परिहार करना
+sick pay 1: रुग्णावकाश-वेतन
+side entrance 1: पार्श्वद्वार
+sidle up 1: अनुग्रह-लाभार्थ चाटुकारिता करना
+sieve out 1: पृथक् करना
+sign away 1: स्वामित्व हस्तांतरित करना
+sign off 1: प्रसारण समाप्त करना
+sign over 1: स्वामित्व हस्तांतरित करना
+sign up 1: पंजीकरण करना, अनुबंध करना
+silent movie 1: मूक चलचित्र
+silt up 1: पंक से अवरुद्ध होना
+simple-minded 1: मंदबुद्धि, सरलमति
+sincerely yours 1: भवदीय
+sine die 1: अनिश्चित काल हेतु
+sine qua non 1: अनिवार्य पूर्वापेक्षा
+sing along 1: सहगान करना
+single-handed 2: एकाकी, असहायित
+single-handedly 1: एकाकी, असहाय रूप से
+single-spaced 1: एकांतराली
+sink in 1: हृदयंगम होना
+siphon off 1: अपवाहित करना
+sit back 1: विश्रामपूर्वक आसीन होना
+sit by 1: उदासीन रहना
+sit in 1: अतिथि-रूप में उपस्थित होना
+sit tight 1: यथास्थिति बनाए रखना
+six times 1: षड्गुण
+size of it 1: वस्तुस्थिति
+skate over 1: | सतही विवेचन करना
+sketch map 1: रेखा-मानचित्र
+skilled worker 1: कुशल कर्मी
+skim off 1: उपरितल से अपसारित करना
+skim over 1: द्रुतपठन करना | सरसरी दृष्टि से पठन करना
+skip town 1: गुप्त पलायन करना
+slack up 1: शिथिल करना
+slacken off 1: शिथिल होना
+slam on 1: वेगपूर्वक प्रयुक्त करना
+slap together 1: त्वरित निर्मित करना
+slap-bang 1: प्रत्यक्षतः, सहसा
+slave dealer 1: दास-व्यापारी
+sleep in 1: विलंब तक शयन करना
+sleep off 1: निद्रा से निवारण करना
+sleep over 1: रात्रिवास करना
+sleeping capsule 1: निद्राकारी गुटिका
+sleeping pill 1: निद्राकारी गुटिका
+slender-waisted 1: तनुमध्य, कृशकटि
+slice up 1: खंडशः कर्तन करना
+slim-waisted 1: तनुमध्य, कृशकटि
+slip away 1: गुप्त रूप से प्रस्थान करना
+slip in 1: निविष्ट करना
+slip of paper 1: पत्रखंड
+slip off 1: शीघ्र अवमोचन करना
+slip on 1: शीघ्र धारण करना
+slip one's mind 1: विस्मृत होना
+slip up 1: त्रुटि करना
+slip-on 1: बंधनहीन पादुका, सहजधार्य वस्त्र
+slough off 1: परित्याग करना
+slow-moving 1: मंदगामी, मंथर
+small businessman 1: लघु व्यवसायी
+small fortune 1: विपुल धनराशि
+small intestine 1: क्षुद्रांत्र
+small voice 1: अंतर्ध्वनि
+small-mindedly 1: संकीर्णतापूर्वक
+small-time 1: तुच्छ, नगण्य
+smash up 1: विध्वस्त करना
+smell out 1: गंध से अन्वेषण करना
+smell up 1: दुर्गंधित करना
+smoke out 1: धूम्र से निष्कासित करना
+smooth out 1: निर्बाध करना, समतल करना
+smooth over 1: दोष-आच्छादन करना, शांत करना
+snap at 1: सहसा दंतप्रहार करना
+snap back 1: शीघ्र स्वास्थ्यलाभ करना
+snap off 1: विच्छिन्न करना
+snap up 1: त्वरित ग्रहण करना
+sneak off 1: गुप्त रूप से प्रस्थान करना
+sneak out 1: गुप्त रूप से निर्गत होना
+sneak up 1: गुप्त रूप से समीप आना
+sniff out 1: गंध से अन्वेषण करना
+snip off 1: कर्तन से विच्छिन्न करना
+snuff out 1: निर्वापित करना, वध करना
+so to speak 1: यथा | मानो
+so-called 1: तथाकथित
+so-so 1: साधारण, मध्यम
+soak through 1: पूर्णतः आर्द्र होना
+sober up 1: मदमुक्त होना
+social class 1: सामाजिक वर्ग
+social contract 1: सामाजिक अनुबंध
+social control 1: सामाजिक नियंत्रण
+social event 1: सामाजिक आयोजन
+social organization 1: सामाजिक संगठन
+social relation 1: सामाजिक संबंध
+social structure 1: सामाजिक संरचना
+social system 1: सामाजिक व्यवस्था
+soft drink 1: मद्यरहित पेय, शीतल पेय
+soft-pedal 1: महत्त्व न्यून करना
+soft-soap 1: चाटुकारिता से अनुकूल करना
+soft-spoken 1: मृदुभाषी
+solar radiation 1: सौर-विकिरण
+sold-out 1: उत्कोचग्रस्त
+solid-state 1: ठोसावस्था-संबंधी, घनावस्थीय
+solid-state 2: अर्धचालक-निर्मित
+son-in-law 1: जामाता
+soon enough 1: यथासमय, अविलंब
+sore-eyed 1: नेत्ररोगी
+sotto voce 1: मंद स्वर में
+soup up 1: शक्ति-वृद्धि करना
+south side 1: दक्षिण-पार्श्व
+south-central 1: दक्षिण-मध्यवर्ती
+south-southeast 1: दक्षिण-दक्षिणपूर्व दिशा में
+south-southwest 1: दक्षिण-दक्षिणपश्चिम दिशा में
+south-west 1: दक्षिण-पश्चिम दिशा में, नैऋत्य दिशा में
+sow in 1: बीजवपन करना
+sow one's oats 1: यौवन-स्वेच्छाचार करना
+space-time 1: दिक्काल
+spare time 1: अवकाश-काल
+speak for 1: प्रतिनिधित्व करना
+specific heat 1: विशिष्ट ऊष्मा
+speed limit 1: गति-सीमा
+spiel off 1: द्रुत पाठ करना
+spill out 1: परिस्रुत होना
+spin off 1: उपोत्पाद-रूप में उत्पन्न करना
+spin out 1: दीर्घीकृत करना
+spirit away 1: गुप्त रूप से अपहरण करना
+spirit off 1: गुप्त रूप से अपहरण करना
+spiritual being 1: आध्यात्मिक सत्ता
+spit out 1: थूत्कार करना
+spit up 1: अनिच्छापूर्वक देना
+sponge off 1: | स्पंज से मार्जन करना
+sponge up 1: अवशोषित करना
+sports arena 1: क्रीड़ांगण
+sports car 1: क्रीड़ा-यान
+spot promote 1: तत्स्थल पदोन्नति करना
+spot-check 1: यादृच्छिक परीक्षण करना
+spray-dried 1: शीकर-शुष्कित
+spring training 1: वसंत-प्रशिक्षण
+spring up 1: उद्भूत होना
+square mile 1: वर्गमील
+square off 1: अंतिम निर्णय करना
+squeak by 1: कष्टपूर्वक निर्वाह करना
+squeak through 1: कष्टपूर्वक मुक्त होना
+squeeze by 1: कष्टपूर्वक निर्वाह करना
+stack up 1: राशीकृत करना
+stage direction 1: मंच-निर्देश
+stage left 1: मंच-वामपार्श्व
+stage right 1: मंच-दक्षिणपार्श्व
+stamp out 1: निर्मूल करना, उन्मूलन करना
+stand back 1: दूर स्थित रहना
+stand fast 1: दृढ़मत रहना
+stand guard 1: प्रहरी-कार्य करना, रक्षार्थ स्थित रहना
+stand out 1: विशिष्ट होना, सुस्पष्ट दृष्टिगोचर होना
+stand pat 1: दृढ़मत रहना
+stand sentinel 1: प्रहरी-कार्य करना
+stand still 1: निश्चल रहना
+stand watch 1: प्रहरी-कार्य करना
+stand-up 1: स्थितिपूर्वक, दंडायमान
+standard deviation 1: मानक विचलन
+standard of living 1: जीवन-स्तर
+standard of measurement 1: माप-मानक
+standard-bearer 1: ध्वजवाहक, अग्रणी नेता
+start up 1: प्रवर्तित करना, प्रारंभ करना
+starting point 1: आरंभ-बिंदु
+state government 1: राज्य-शासन
+state of matter 1: द्रव्यावस्था
+state prison 1: राज्य-कारागार
+state treasurer 1: राज्य-कोषाध्यक्ष
+state-of-the-art 1: अद्यतन, अधुनातन
+state-supported 1: राज्यपोषित
+station house 1: आरक्षक-स्थानक
+status quo 1: यथास्थिति
+stay at 1: अस्थायी निवास करना
+stay fresh 1: अविकृत रहना
+stay in place 1: यथास्थान रहना
+stay off 1: प्रवेश से विरत रहना
+stay on 1: स्थित रहना, अवस्थित रहना
+stay over 1: रात्रिवास करना
+stay together 1: संघटित रहना | एकजुट रहना
+stay up 1: जागरण करना
+steal away 1: गुप्त रूप से प्रस्थान करना
+steam bath 1: वाष्प-स्नानागार
+steam clean 1: वाष्प-प्रक्षालन करना
+steel trap 1: कुशाग्र बुद्धि
+steering wheel 1: यान-नियंत्रण चक्र
+step by step 1: क्रमशः, सोपानशः
+step down 1: पदत्याग करना
+step forward 1: अग्रसर होना
+step on 1: पदाघात करना, पदन्यास करना
+step out 1: क्षणिक बहिर्गमन करना
+stick by 1: निष्ठावान् रहना
+stick in 1: निविष्ट करना
+stick to 1: दृढ़तापूर्वक संलग्न रहना
+stick together 1: संघटित रहना
+stick up 1: शस्त्रबल से लुंठन करना
+stick with 1: दृढ़तापूर्वक संलग्न रहना
+stink out 1: दुर्गंधित करना
+stink up 1: दुर्गंधित करना
+stock market 1: अंशपत्र-विपणि
+stock up 1: भंडारण करना
+stone wall 1: शिला-प्राचीर
+stone-dead 1: शिलावत् निर्जीव
+stoop to 1: अवनत होना
+stop over 1: अस्थायी विराम करना
+stop up 1: अवरुद्ध करना
+storm cloud 1: झंझामेघ
+stow away 1: गुप्त यात्रा करना
+straight face 1: गंभीर मुखमुद्रा
+straighten up 1: ऋजु होना
+stream of consciousness 1: चेतना-प्रवाह
+street cleaner 1: वीथि-मार्जक
+street corner 1: वीथि-कोण
+stretcher-bearer 1: रुग्णवाहक, शिविका-वाहक
+strike a blow 1: प्रतिकूल प्रभाव डालना, आघात करना
+strike a chord 1: भावात्मक प्रतिक्रिया उत्पन्न करना
+strike back 1: प्रत्याक्रमण करना
+strike dumb 1: निर्वाक् करना
+strike home 1: मर्मस्पर्श करना
+strike up 1: वादन आरंभ करना, आरंभ करना
+string out 1: पंक्ति में विस्तारित करना
+string up 1: कंठपाश से वध करना
+stub out 1: निर्वापित करना
+stuck with 1: भारग्रस्त
+sub rosa 1: गुप्त रूप से
+subscribe to 1: सदस्यता ग्रहण करना, सहमत होना
+suck in 1: अवशोषित करना
+suck out 1: चूषण से निष्कासित करना
+sugar bowl 1: शर्करा-पात्र
+sun-dried 1: आतपशुष्क
+sure-enough 1: वास्तविक
+surface noise 1: पृष्ठीय रव
+surface tension 1: पृष्ठ-तनाव
+suspended animation 1: स्थगित चेतना
+suspension bridge 1: निलंबित सेतु
+swallow up 1: निगीर्ण करना, आत्मसात् करना
+swear in 1: शपथ ग्रहण कराना
+swear off 1: परित्याग की प्रतिज्ञा करना
+sweat gland 1: स्वेद-ग्रंथि
+sweep away 1: निर्मूल करना
+sweep off 1: भावाभिभूत करना
+sweep through 1: सरलता से सफल होना
+sweet nothings 1: प्रेमालाप
+sweet-faced 1: सौम्यवदन
+sweet-smelling 1: सुगंधित, सुरभित
+swing around 1: सहसा परावर्तित होना
+swing over 1: निर्णायक रूप से प्रभावित करना
+switch off 1: निष्क्रिय करना
+switch on 1: सक्रिय करना, प्रवर्तित करना
+swivel chair 1: घूर्णी आसंदी
+swoop up 1: सहसा उत्थापित करना
+swot up 1: गहन अध्ययन करना
+sympathize with 1: सहानुभूति रखना
+symphony orchestra 1: वाद्यवृंद
+tabula rasa 1: अलिखित मानस-पटल
+tag along 1: अनिमंत्रित अनुगमन करना
+tailor-make 1: विशेषतः निर्मित करना
+take a bow 1: अभिवादनपूर्वक प्रशंसा स्वीकार करना
+take a breather 1: क्षणिक विश्राम करना
+take a look 1: अवलोकन करना, दृष्टिपात करना
+take a powder 1: गुप्त पलायन करना
+take account 1: ध्यान में रखना
+take after 1: सदृश होना
+take charge 1: कार्यभार ग्रहण करना
+take effect 1: प्रभावी होना, प्रवृत्त होना
+take exception 1: आपत्ति करना
+take five 1: अल्पविराम लेना
+take for granted 1: स्वतःसिद्ध मानना
+take form 1: आकार ग्रहण करना
+take heart 1: धैर्य धारण करना, उत्साहित होना
+take home 1: वेतन अर्जित करना
+take in charge 1: दायित्व ग्रहण करना
+take issue 1: असहमत होना
+take kindly to 1: सहर्ष स्वीकार करना
+take leave 1: विदा ग्रहण करना
+take lying down 1: निर्विरोध सहन करना
+take note 1: ध्यान देना, संज्ञान लेना
+take notice 1: ध्यान देना, संज्ञान लेना
+take off 1: प्रस्थान करना
+take office 1: पदभार ग्रहण करना
+take one's lumps 1: स्वकर्मफल भोगना
+take orders 1: आज्ञापालन करना
+take pains 1: परिश्रमपूर्वक प्रयत्न करना
+take pride 1: गर्व करना
+take root 1: बद्धमूल होना
+take shape 1: आकार ग्रहण करना
+take sides with 1: पक्ष-समर्थन करना
+take someone's side 1: पक्ष-समर्थन करना
+take stage 1: ध्यानाकर्षण करना
+take ten 1: अल्पविराम लेना
+take the air 1: भ्रमण करना
+take the cake 1: सर्वोपरि होना
+take the field 1: युद्धार्थ प्रस्थान करना
+take the stage 1: ध्यानाकर्षण करना
+take the stand 1: न्यायालय में साक्ष्य देना
+take the veil 1: भिक्षुणी होना, संन्यासिनी होना
+take time off 1: अवकाश ग्रहण करना
+take to 1: अनुरक्त होना
+take to heart 1: गंभीरतापूर्वक ग्रहण करना
+take turns 1: पर्यायक्रम से करना
+take up 1: आरंभ करना, पुनरारंभ करना
+take up arms 1: शस्त्र ग्रहण करना
+talk about 1: चर्चा करना, विमर्श करना
+talk down 1: वचन से अवमानित करना
+talk into 1: अनुनय से सहमत करना
+talk of 1: चर्चा करना
+talk out of 1: अनुनय से निवारित करना
+talk shop 1: व्यवसाय-चर्चा करना
+talk turkey 1: स्पष्ट वार्ता करना
+tangle with 1: कलह में प्रवृत्त होना
+tapa bark 1: वल्कल-विशेष
+tape record 1: ध्वन्यंकन करना
+tape recorder 1: ध्वन्यंकन-यंत्र
+taper off 1: क्रमशः क्षीण होना
+tappa bark 1: वल्कल-विशेष
+target area 1: लक्ष्यक्षेत्र
+target language 1: लक्ष्य-भाषा
+target practice 1: लक्ष्यवेध-अभ्यास
+target-hunting 1: लक्ष्यान्वेषी
+task force 1: कार्यबल
+tax advantage 1: कर-लाभ
+tax return 1: कर-विवरणी
+teaching certificate 1: शिक्षण-प्रमाणपत्र
+tear apart 1: तीव्र आलोचना करना
+tear into 1: प्रचंड प्रहार करना
+tear up 1: विदीर्ण करना
+telephone booth 1: दूरभाष-कक्ष
+telephone number 1: दूरभाष-संख्या
+telephone pole 1: दूरभाष-स्तंभ
+telephone wire 1: दूरभाष-तंतु
+television program 1: दूरदर्शन-कार्यक्रम
+tell off 1: भर्त्सना करना
+tell on 1: गोपनीय सूचना देना, अभ्याख्यान करना
+temperature change 1: ताप-परिवर्तन
+temperature gradient 1: ताप-प्रवणता
+ten thousand 1: दशसहस्र, अयुत
+tense system 1: काल-पद्धति
+tense up 1: तनावग्रस्त होना
+terminal velocity 1: सीमांत वेग
+test tube 1: परीक्षण-नलिका
+tete a tete 1: एकांत में, निभृत रूप से
+the least bit 1: लेशमात्र
+the like 1: तत्सदृश
+then again 1: अपरंच, अन्य दृष्टि से
+think back 1: स्मरण करना
+think out 1: विवेकपूर्वक विचार करना
+think over 1: गहन विचार करना
+think twice 1: पुनर्विचार करना
+think up 1: परिकल्पित करना
+third-dimensional 1: त्रिविमीय
+third-dimensionality 1: त्रिविमीयता
+thought-image 1: मनोबिंब
+thousand-fold 1: सहस्रगुण
+thrash out 1: विमर्श से समाधान करना
+three times 1: त्रिगुण
+three-dimensional 1: त्रिविमीय, त्रिआयामी
+three-dimensional 2: त्रिविमीय, घनाकार
+three-dimensionality 1: त्रिविमीयता
+three-quarters 1: त्रिचतुर्थांश, पादोन
+through and through 1: सर्वथा, आद्यंत
+throw a fit 1: अत्यंत क्रुद्ध होना
+throw back 1: प्रतिक्षेपण करना
+throw together 1: त्वरित निर्मित करना
+thrust ahead 1: बलात् अग्रसर होना
+tick off 1: परीक्षण-चिह्नित करना
+tide over 1: अंतरिम निर्वाह कराना
+tighten one's belt 1: मितव्यय करना
+tighten up 1: कठोर नियंत्रण करना
+tightly knit 1: घनिष्ठ, सुसंगठित
+time and again 1: वारंवार, पुनः पुनः
+time machine 1: कालयंत्र
+time of arrival 1: आगमन-काल
+time of life 1: जीवनावस्था
+time off 1: अवकाश
+time-out 1: क्रीड़ा-विराम
+tip off 1: गुप्त सूचना देना
+tip-top 1: सर्वोत्तम रूप से
+tissue paper 1: तनुपत्र
+to a man 1: निरपवाद रूप से
+to advantage 1: लाभप्रद रूप से
+to and fro 1: इतस्ततः
+to begin with 1: प्रथमतः, आरंभ में
+to date 1: अद्यावधि, अद्यपर्यंत
+to order 1: आदेशानुसार
+to that effect 1: उस आशय से
+to the contrary 1: विपरीततः
+to the south 1: दक्षिण दिशा में
+toe the line 1: अनुशासन-पालन करना, आज्ञानुवर्ती रहना
+toe-to-toe 1: निकट-युद्ध में
+tone up 1: सुदृढ़ करना
+tongue twister 1: दुरुच्चार्य वाक्य
+tongue-tie 1: निर्वाक् करना
+too bad 1: खेदजनक
+too soon 1: अकाल, समयपूर्व
+tooth and nail 1: प्राणपण से, प्रचंड रूप से
+top executive 1: शीर्ष अधिकारी
+top-down 1: शीर्षाधोमुख, उपरिष्ठात्-अधोगामी
+top-secret 1: परम गोपनीय
+top-up 1: अनुपूरक राशि, परिपूर्ति
+toss back 1: प्रतिक्षेपण करना
+toss off 1: त्वरित लेखन करना
+total darkness 1: घोर अंधकार
+touch a chord 1: भावात्मक प्रतिक्रिया उत्पन्न करना
+touch down 1: भूस्पर्श करना, भूमि पर अवतरण करना
+touch off 1: सूत्रपात करना, प्रवर्तित करना
+touch up 1: परिष्कार करना
+tour de force 1: असाधारण कौशल-कृत्य
+town clerk 1: नगर-लिपिक
+town meeting 1: नगरसभा
+trade in 1: विनिमय में देना
+trade policy 1: व्यापार-नीति
+trade school 1: शिल्प-विद्यालय
+traffic light 1: यातायात-संकेतदीप
+trained worker 1: प्रशिक्षित कर्मी
+training program 1: प्रशिक्षण-कार्यक्रम
+training ship 1: प्रशिक्षण-पोत
+travel along 1: मार्गानुगमन करना
+travel to 1: यात्रार्थ गमन करना
+tread on 1: पदन्यास करना
+trente-et-quarante 1: द्विपंक्ति-पत्रक द्यूत
+trial balloon 1: जनमत-परीक्षण
+trial court 1: विचारण-न्यायालय
+trial judge 1: विचारण-न्यायाधीश
+trifle away 1: अपव्यय करना
+trip up 1: त्रुटि प्रकट करना
+trot out 1: प्रशंसार्थ प्रदर्शित करना
+trump up 1: मिथ्या कल्पित करना
+try for 1: प्रयास करना
+try on 1: धारण कर परीक्षण करना
+try-on 1: परिधान-परीक्षण
+tuck away 1: प्रचुर भक्षण करना
+tuck in 1: प्रचुर भक्षण करना
+tug-of-war 1: रज्जु-आकर्षण स्पर्धा
+tune in 1: तरंग-समायोजन करना
+tune up 1: समंजित करना
+turn a loss 1: हानि उठाना, हानिग्रस्त होना
+turn a profit 1: लाभ अर्जित करना
+turn around 1: परावर्तित होना, विपरीत दिशा में अभिमुख होना
+turn in 1: प्रवेशार्थ मार्ग परिवर्तित करना
+turn off 1: निष्क्रिय करना, विराम देना
+turn out 1: सिद्ध होना, परिणत होना
+turn the tables 1: परिस्थिति विपर्यस्त करना
+turn thumbs down 1: अस्वीकृत करना
+turn to 1: अभिमुख होना
+turn up 1: उपस्थित होना, प्रकट होना
+turning point 1: निर्णायक क्षण, संक्रांति-बिंदु
+twenty-eighth 1: अष्टाविंश
+twenty-fifth 1: पंचविंश
+twenty-first 1: एकविंश
+twenty-one 3: एकविंशति-द्यूत | इक्कीस-पत्रक द्यूत
+twenty-two 2: लघु-परिमाप अग्न्यस्त्र
+twist around 1: अर्थ-विकृति करना
+two times 1: द्विगुण
+two-dimensional 2: उपरिष्ठ, गहनताहीन
+two-thirds 1: द्वितृतीयांश
+two-time 1: प्रणय में छल करना
+two-way 2: द्विपक्षीय
+two-way 3: उभयदिशीय
+u-turn 1: आमूल दिशा-परिवर्तन, विपरीतावर्तन
+ultraviolet spectrum 1: पराबैंगनी वर्णक्रम
+under arms 1: सशस्त्र
+under fire 1: आक्रमणग्रस्त, आलोचनाग्रस्त
+under the circumstances 1: परिस्थितिवश, वर्तमान परिस्थिति में
+unemployment compensation 1: वृत्तिहीनता-प्रतिकर
+unit cell 1: एकक कोष्ठिका
+unit cost 1: एकक व्यय
+university student 1: विश्वविद्यालय-छात्र
+unknown quantity 1: अज्ञात राशि
+up and down 1: ऊर्ध्वाधः, इतस्ततः
+up here 1: अत्र, इस स्थान पर
+up-country 1: देश के अंतर्भाग में
+upper hand 1: प्रबल स्थिति, वर्चस्व
+upper-middle-class 1: उच्चमध्यवर्गीय
+urban area 1: नगरीय क्षेत्र
+value orientation 1: मूल्याभिमुखता
+value statement 1: मूल्यपरक कथन
+value-system 1: मूल्य-व्यवस्था
+vamp up 1: कल्पित करना
+vanishing point 1: लोपन-बिंदु
+vantage point 1: अनुकूल दृष्टिस्थान
+vapor pressure 1: वाष्पदाब
+vegetable patch 1: शाकवाटिका
+vending machine 1: विक्रय-यंत्र
+vertebral column 1: कशेरुका-दंड, मेरुदंड
+very fast 1: अतिद्रुत गति से
+very loudly 1: अत्युच्च स्वर में
+very much like 1: अत्यंत सदृश रूप से
+vice versa 1: विपर्ययेण, विपरीत क्रम से
+vice-presidential 1: उपराष्ट्रपतीय
+vicious cycle 1: दुश्चक्र
+vis-a-vis 1: सम्मुख, प्रत्यक्षतः
+visible light 1: दृश्य प्रकाश
+visual space 1: दृष्टि-क्षेत्र
+vocal cord 1: स्वरतंतु
+vocational program 1: व्यावसायिक कार्यक्रम
+vocational rehabilitation 1: व्यावसायिक पुनर्वास
+vocational rehabilitation program 1: व्यावसायिक पुनर्वास-कार्यक्रम
+vocational school 1: व्यावसायिक विद्यालय
+vocational training 1: व्यावसायिक प्रशिक्षण
+vote in 1: मतदान द्वारा निर्वाचित करना
+voting right 1: मताधिकार
+voting system 1: मतदान-पद्धति
+wagon wheel 1: शकट-चक्र
+waist-deep 1: कटिपर्यंत
+waist-high 1: कटिपर्यंत
+wait on 1: सेवा करना, परिचर्या करना
+waiting list 1: प्रतीक्षा-सूची
+walk about 1: भ्रमण करना, विचरण करना
+walk away 1: दूर गमन करना
+walk in 1: पदयात्रा से प्रवेश करना, प्रवेश करना
+walk of life 1: जीवनक्षेत्र, वृत्ति
+walk out 1: कार्यत्याग-आंदोलन करना, बहिर्गमन करना
+walk out of 1: विरोधस्वरूप बहिर्गमन करना
+walk over 1: सरलता से पराजित करना
+walk-in 2: स्वेच्छा से पक्षत्यागी गुप्तचर
+walk-on 1: मूक अभिनेता, गौण अभिनेता
+walking stick 1: भ्रमण-यष्टि
+wall up 1: प्राचीरबद्ध करना
+walnut tree 1: अक्षोट-वृक्ष
+wanton away 1: कालक्षय करना
+war god 1: युद्धदेव
+warm to 1: उत्साहित होना
+warm-up 1: पूर्वाभ्यास-व्यायाम
+wash off 1: प्रक्षालन से अपसारित करना
+wash one's hands 1: दायित्व से मुक्त होना
+wash out 1: वर्षा से बाधित होना
+waste of time 1: कालक्षय
+watch out 1: सतर्क रहना, सावधान रहना
+water buffalo 1: महिष
+water down 1: तनुकृत करना, क्षीण करना
+water right 1: जलाधिकार
+water sport 1: जलक्रीड़ा
+water tower 1: जल-स्तंभ
+water vapor 1: जलवाष्प
+water-cooled 1: जलशीतित
+water-repellent 1: जलरोधी, जल-प्रतिकर्षी
+water-wash 1: जल-प्रक्षालन करना
+wave off 1: उपेक्षापूर्वक अस्वीकार करना
+weak part 1: दुर्बल अंश
+weak point 1: दुर्बलता
+wear off 1: क्रमशः क्षीण होना
+wear on 1: मंद गति से व्यतीत होना
+wear the trousers 1: निर्णयाधिकार रखना
+wear thin 1: जीर्ण होना
+wedding night 1: परिणय-रात्रि
+weed out 1: अवांछित का उन्मूलन करना
+week after week 1: प्रतिसप्ताह निरंतर
+week by week 1: प्रतिसप्ताह
+weigh anchor 1: नौबंध-उत्थापन करना | लंगर उत्थापित करना
+weight-lift 1: भारोत्तोलन करना
+well out 1: प्रचुर प्रवाहित होना
+well up 1: उद्वेलित होना | उमड़ना
+well-chosen 1: सुचयनित
+well-made 1: सुनिर्मित
+well-wishing 1: शुभकामना
+west side 1: पश्चिम-पार्श्व
+western hemisphere 1: पश्चिमी गोलार्ध
+whatever may come 1: यद्भावि तद्भवतु, प्रत्येक परिस्थिति में
+while away 1: कालयापन करना
+whip hand 1: प्रबल स्थिति, वर्चस्व
+whip through 1: द्रुत गति से संपन्न करना
+whip up 1: त्वरित प्रस्तुत करना
+whisk away 1: त्वरित अपसारित करना
+whisk by 1: द्रुत गति से अतिक्रमण करना
+white flag 1: श्वेतध्वज
+white heat 1: श्वेत-तप्तता
+white man 1: श्वेतवर्णी पुरुष
+white-collar 1: बौद्धिककर्मी, कार्यालयीन
+whittle away 1: क्रमशः क्षीण करना
+whittle down 1: क्रमशः क्षीण करना
+whomp up 1: त्वरित प्रस्तुत करना
+wide-ranging 1: व्यापक, बहुविषयक
+wild dog 1: वन्यश्वान
+wild horse 1: वन्याश्व
+wild man 1: असभ्य जन
+win back 1: पुनः प्राप्त करना
+window-dress 1: बाह्य आडंबर करना
+window-shop 1: विपणि-दर्शन करना
+wine and dine 1: भव्य भोजन करना
+wink at 1: मौन स्वीकृति देना
+winnow out 1: विचार से बहिष्कृत करना
+wipe away 1: मार्जन से अपसारित करना
+wise up 1: अवगत होना
+wish well 1: शुभकामना करना
+wishful thinking 1: इच्छाप्रसूत चिंतन
+witch doctor 1: अभिचारक वैद्य
+wolf down 1: शीघ्रता से भक्षण करना
+work at 1: प्रयत्न करना
+work camp 1: श्रम-शिविर
+work in 1: समाविष्ट करना
+work off 1: परिश्रम से दूर करना
+work on 1: पर कार्य करना, प्रयत्न करना
+work over 1: प्रताड़ित करना
+work through 1: गहनतापूर्वक विचार करना
+work up 1: क्रमशः विकसित करना
+worker bee 1: श्रमिक मधुमक्षिका
+working capital 1: कार्यशील मूलधन
+world affairs 1: अंतर्राष्ट्रीय विषय
+world council 1: विश्व-परिषद्
+world premiere 1: विश्व-प्रथम प्रदर्शन
+world record 1: विश्व-कीर्तिमान
+world-shaking 1: विश्वप्रकंपक, युगांतरकारी
+world-shattering 1: युगांतरकारी
+worldly belongings 1: सांसारिक संपत्ति
+wound up 1: अति-उत्तेजित
+wrapped up 1: तल्लीन, निमग्न
+wring from 1: बलात् प्राप्त करना
+wring out 1: निष्पीडन से निष्कासित करना
+writ large 1: सुस्पष्ट
+write about 1: विषय पर लेखन करना
+write down 1: लिपिबद्ध करना
+write in code 1: कूटलेखन करना
+write of 1: विषय पर लेखन करना
+write off 1: हानि-रूप में स्वीकार करना
+write on 1: विषय पर लेखन करना
+write out 1: पूर्णतः लिपिबद्ध करना
+writing desk 1: लेखन-पेटिका
+writing paper 1: लेखनपत्र
+written language 1: लिखित भाषा
+x-ray 3: क्ष-किरण परीक्षण करना
+yack away 1: निरंतर प्रलाप करना
+yap away 1: निरंतर प्रलाप करना
+year-end 1: वर्षांत
+year-round 1: वर्षपर्यंत | बारहमासी
+yellow-brown 1: पीत-कपिश
+yellow-green 1: पीत-हरित
+yellowish brown 1: पीताभ कपिश
+yield up 1: समर्पित करना
+ylang-ylang 1: सुगंधित-पुष्पी एशियाई वृक्ष
+yokel-like 1: ग्राम्य
+you bet 1: निश्चय ही, अवश्यमेव
+zodiacal light 1: राशिचक्रीय प्रकाश
+zonk out 1: मूर्च्छित होना

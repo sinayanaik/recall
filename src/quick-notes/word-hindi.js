@@ -14,7 +14,7 @@ const LOOKUPS_AT_ONCE = 6;
 
 const lookupKey = (card, { pos, meaning }) => `${wordKey(card.question)}\n${pos}\n${meaning}`;
 
-// { formal, everyday, ai, from }; null when there is none; undefined when it has not
+// { formal, everyday, ai, from, formalOnly }; null when there is none; undefined when it has not
 // been looked up yet, which readHindiOf does.
 export function hindiOfWord(card) {
   const kept = readWordAnswer(card.answer);

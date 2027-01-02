@@ -26,18 +26,20 @@ export function sayHtml(word, ipa) {
 }
 
 // One line of Hindi: the formal words, the everyday ones after them, and what there
-// is to say about where they are from. `line` as src/dictionary/hindi.js reads it.
+// is to say about where they are from, which stands next to the words it is about.
+// `line` as src/dictionary/hindi.js reads it.
 export function hindiLineHtml(line) {
   if (!line || (!line.formal && !line.everyday)) return "";
   const note = [
-    line.ai && `<span class="dict-ai" title="Written by an AI: no dictionary here has this word. Check it before you rely on it">AI</span>`,
+    line.ai && `<span class="dict-ai" title="Written by an AI: no dictionary here has ${line.everyday && line.formalOnly ? "a formal Hindi word for this" : "this word"}. Check it before you rely on it">AI</span>`,
     line.from && `<span class="dict-borrowed">from <i>${escapeHtml(line.from)}</i></span>`
   ].filter(Boolean).join(" ");
   return [
     line.formal && `<span class="dict-hindi-formal" lang="hi">${escapeHtml(line.formal)}</span>`,
+    line.formalOnly && note,
     line.everyday && (line.formal
       ? `<span class="dict-hindi-everyday"><span class="dict-hindi-label">Everyday</span> <span lang="hi">${escapeHtml(line.everyday)}</span></span>`
       : `<span class="dict-hindi-formal is-everyday" lang="hi">${escapeHtml(line.everyday)}</span>`),
-    note
+    !line.formalOnly && note
   ].filter(Boolean).join(" ");
 }

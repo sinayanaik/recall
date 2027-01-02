@@ -1,7 +1,7 @@
 // Is a Hindi word the formal, Sanskrit one or an everyday one?
 //
 // Used by tools/build-hindi.mjs to put क्षणभंगुर before चंद रोज़ा, and by
-// tools/dictionary-check.mjs, which holds it to a list sorted by hand. Nothing
+// tools/dictionary-check.mjs, which holds it to a list sorted word by word. Nothing
 // here ships to the browser.
 //
 // ── How it can tell ────────────────────────────────────────────────────────
@@ -15,12 +15,16 @@
 // its dots (किताब, कानून), a Sanskrit one with nothing to show for it (जल, सेवा),
 // and the small words — करना, का, में — that belong to both and decide nothing.
 // The lists were drawn up by going down every undecided word of the two sources
-// in the order of how often it is used, which is why they stop where they do.
+// in the order of how often it is used, which is why they stop where they do. A fourth,
+// hindi-sanskrit-words.txt, was drawn up with a Sanskrit dictionary in hand.
 //
 // A word it does not know is called everyday. That is the safe way to be wrong:
 // an everyday word offered as Sanskrit is a mistake in someone's essay.
 
+import { readFileSync } from "node:fs";
+
 const words = (text) => new Set(text.normalize("NFC").trim().split(/\s+/));
+const IN_SANSKRIT = words(readFileSync(new URL("./hindi-sanskrit-words.txt", import.meta.url), "utf8").replace(/^#.*$/gm, ""));
 
 // Decide nothing: helpers, postpositions, pronouns, numbers.
 const NEUTRAL = words(`
@@ -33,6 +37,7 @@ const NEUTRAL = words(`
 
 // Spelt like Sanskrit, and not.
 const EVERYDAY = words(`
+नौकरानी मुस्तकबिल हैवान अमन तंदुरुस्ती संदेसा मुसन्ना वतनपरस्त संगतराश
 रिश्वत रिश्वतखोर हमबिस्तरी बेईमान बेईमानी खण्डहर खंडहर जुरासिक ब्याहना
 अक्ल अगरबत्ती अच्छा अट्ठारह अठारह अड्डा अदालत अधपका अधमरा अधिया अनुठा अनुमानना अनुमाना अभियां अमोनियम अर्ज असल अस्तबल अस्तर अस्पताल अस्मत अस्ल आता आती आरामदायक आशिक आशिकी
 आस्तीन इंजन इंजीनियर इंस्टीट्यूट इक्का इज़्ज़त इजाज़त इज्जत इत्र इश्क इश्किया इस्तिरी इस्तीफा इस्तेमाल इस्त्री इस्पात उन्नीस उपज उपर उपरी उपला उपाड़ना उस्तरा उस्ताद एंजिन
@@ -137,6 +142,7 @@ const longFormal = [...FORMAL].filter((word) => word.length >= 4);
 function wordRegister(word) {
   if (NEUTRAL.has(word)) return "";
   if (EVERYDAY.has(word)) return "everyday";
+  if (IN_SANSKRIT.has(word)) return "formal";
   const stem = bare(word);
   if (EVERYDAY.has(stem)) return "everyday";
   if (FORMAL.has(word) || FORMAL.has(stem)) return "formal";
@@ -173,7 +179,10 @@ export function isLoanOf(term, english) {
 // phrase everyday; the neutral ones are not counted.
 export function registerOf(term) {
   // What is in brackets explains the word; it is not the word.
-  const kinds = String(term || "").normalize("NFC").replace(/\([^)]*\)/g, " ").split(/[\s\-/]+/).filter(Boolean).map(wordRegister).filter(Boolean);
+  const parts = String(term || "").normalize("NFC").replace(/\([^)]*\)/g, " ").split(/[\s\-/]+/).filter(Boolean);
+  // योग्य decides nothing in a phrase, and by itself is as Sanskrit as any.
+  if (parts.length === 1 && IN_SANSKRIT.has(parts[0]) && !EVERYDAY.has(parts[0])) return "formal";
+  const kinds = parts.map(wordRegister).filter(Boolean);
   if (!kinds.length) return "everyday";
   return kinds.every((kind) => kind === "formal") ? "formal" : "everyday";
 }
