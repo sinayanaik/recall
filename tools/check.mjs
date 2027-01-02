@@ -3,6 +3,8 @@
 //   node tools/check.mjs
 //   node tools/check.mjs --quick     # skip the browser (static checks only)
 //   node tools/check.mjs --full      # ...and drive a real install/update/offline cycle
+//   node tools/check.mjs --part 2/4  # every fourth check, from the second: CI runs the
+//                                    # four parts side by side (.github/workflows/check.yml)
 //
 // This exists because running the checks individually meant one of them could
 // be skipped, and one of them was: a `git checkout` during an unrelated
@@ -1027,12 +1029,28 @@ const ONLY = (() => {
   return i !== -1 ? process.argv[i + 1] : null;
 })();
 
+// --part k/n: the checks dealt round n hands, and this is hand k. Dealt rather than cut in
+// runs because the slow ones stand together in the list. Every check is in exactly one.
+const PART = (() => {
+  const i = process.argv.indexOf("--part");
+  if (i === -1) return null;
+  const [, k, n] = (/^(\d+)\/(\d+)$/.exec(process.argv[i + 1] || "") || []).map(Number);
+  if (!(k >= 1 && k <= n)) {
+    console.error(`--part takes which of how many, as in 2/4. Got '${process.argv[i + 1] ?? ""}'.`);
+    process.exit(2);
+  }
+  return { k, n };
+})();
+
+const selected = ONLY ? checks.filter(([label]) => label.trim() === ONLY)
+  : PART ? checks.filter((_, i) => i % PART.n === PART.k - 1)
+  : checks;
+
 if (process.argv.includes("--list")) {
-  for (const [label] of checks) console.log(label.trim());
+  for (const [label] of selected) console.log(label.trim());
   process.exit(0);
 }
 
-const selected = ONLY ? checks.filter(([label]) => label.trim() === ONLY) : checks;
 if (ONLY && !selected.length) {
   console.error(`No check named '${ONLY}'. Run with --list to see the names.`);
   process.exit(2);

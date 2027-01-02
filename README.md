@@ -2240,6 +2240,7 @@ node tools/check.mjs --quick   # static checks only, no browser (~30s)
 node tools/check.mjs --full    # ...and drive a real install / offline / update
 node tools/check.mjs --list    # the names, for --only
 node tools/check.mjs --only highlight
+node tools/check.mjs --part 2/4  # one of four parts, which is how CI runs them
 ```
 
 **This also runs in CI**, on every push and every pull request

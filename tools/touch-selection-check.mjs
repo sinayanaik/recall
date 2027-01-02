@@ -781,7 +781,16 @@ async function run() {
         check(strays.length === 0, `${label}: ...and tracks the finger's column`,
           `${strays.length}/${samples.length} strayed, worst ${Math.round(worst)}px (slack ${slackPx}px)`);
 
-        const back = samples.filter((v, i) => i > 0 && v && samples[i - 1] && v.offset < samples[i - 1].offset);
+        // A tie is not a step back. Chromium hit-tests text where it paints it, with the
+        // reading surface's left edge (34.25px here) snapped to a whole pixel, and reports
+        // rects unsnapped; so the platform and offsetNear can each be right by up to half a
+        // pixel, and with the finger that near the middle of a letter they round to its two
+        // sides. Which fonts put a letter's middle under sweepX is chance: it was five
+        // "regressions" on the CI runner's and none here. Half a pixel moves one distance up
+        // and the other down, so a tie is a difference of up to one.
+        const isTie = (v, w) => Math.abs(Math.abs(v.screenX - sweepX) - Math.abs(w.screenX - sweepX)) <= 1
+          && Math.abs(v.offset - w.offset) === 1;
+        const back = samples.filter((v, i) => i > 0 && v && samples[i - 1] && v.offset < samples[i - 1].offset && !isTie(v, samples[i - 1]));
         check(back.length === 0, `${label}: ...and never runs backwards down the sweep`,
           `${back.length} regressions`);
       };

@@ -34,9 +34,17 @@ permissions:
   contents: read
 
 jobs:
+  # In four parts side by side. One after another the checks take longer than the 45
+  # minutes, and a run that is cut off there is "cancelled": it has said nothing about the
+  # change, and looks like somebody stopped it.
   check:
+    name: check (${{ matrix.part }} of 4)
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       # fetch-depth 0 and tags, both load-bearing: six checks compare against
       # the `pre-modular` TAG, and a shallow single-branch clone — which is what
@@ -59,14 +67,17 @@ jobs:
       # already looks in the right places. CHROME_PATH is set anyway, and
       # verified, so that a runner image that drops Chrome fails HERE with one
       # clear line rather than turning twenty checks into a puzzle.
+      #
+      # Chromium before Google Chrome: Google's own build ignores --load-extension, and two
+      # checks (ext-store, ext-browser) load the extensions with it.
       - name: Find Chrome
         run: |
           set -euo pipefail
           for candidate in \
-            "$(command -v google-chrome-stable || true)" \
-            "$(command -v google-chrome || true)" \
+            "$(command -v chromium || true)" \
             "$(command -v chromium-browser || true)" \
-            "$(command -v chromium || true)"; do
+            "$(command -v google-chrome-stable || true)" \
+            "$(command -v google-chrome || true)"; do
             if [ -n "$candidate" ] && [ -x "$candidate" ]; then
               echo "CHROME_PATH=$candidate" >> "$GITHUB_ENV"
               echo "Using $candidate"
@@ -93,8 +104,8 @@ jobs:
       # Everything except the release cycle. SKIP_BUDGET is pinned at 0 inside
       # tools/check.mjs, so a check that cannot run on this runner is a red
       # build rather than a silent "ok".
-      - name: node tools/check.mjs
-        run: node tools/check.mjs
+      - name: node tools/check.mjs --part ${{ matrix.part }}/4
+        run: node tools/check.mjs --part ${{ matrix.part }}/4
 
   # The release cycle drives two real service-worker installs and takes ~40s on
   # top of everything else, so it is its own job rather than a reason for the
