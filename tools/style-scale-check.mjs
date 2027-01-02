@@ -325,7 +325,15 @@ const HIDE_SIBLINGS = `async (n) => {
   xs.sort((a, b) => a - b);
   return xs[2];
 }`;
-const SIBLINGS = { small: 1500, large: 6000, maxRatio: 8, largeMs: 60 };
+//
+// How long is long depends on the machine: one at half the speed takes 74-95ms over what
+// takes 32ms here, and the CI runner was once 1ms over a fixed 60. So the same list is
+// timed in an empty page of the same browser too, and the budget is 60ms or, where that
+// page says the machine is slow, `overBlank` times what it took. Measured at full, half
+// and a third of a desktop's speed, 6,000 rows cost 3-6 times the empty page's, and with
+// the sibling rule back 13-33 times. The empty page's list is four times longer, as 7ms is
+// too little to time well.
+const SIBLINGS = { small: 1500, large: 6000, maxRatio: 8, largeMs: 60, blankRows: 24000, overBlank: 9 };
 
 const servers = [];
 let failed = 0;
@@ -368,11 +376,17 @@ try {
     const hideSmall = await page.evaluate((src, n) => (0, eval)("(" + src + ")")(n), HIDE_SIBLINGS, SIBLINGS.small);
     const hideLarge = await page.evaluate((src, n) => (0, eval)("(" + src + ")")(n), HIDE_SIBLINGS, SIBLINGS.large);
     const ratio = hideLarge / Math.max(0.5, hideSmall);
+    const blank = await browser.newPage();
+    await blank.setViewport({ width: 390, height: 844, deviceScaleFactor: 2, isMobile: true, hasTouch: true });
+    await blank.goto("about:blank");
+    const inBlank = (await blank.evaluate((src, n) => (0, eval)("(" + src + ")")(n), HIDE_SIBLINGS, SIBLINGS.blankRows)) * (SIBLINGS.large / SIBLINGS.blankRows);
+    await blank.close();
+    const budget = Math.max(SIBLINGS.largeMs, inBlank * SIBLINGS.overBlank);
     push(`hiding ${SIBLINGS.large} sibling rows costs about ${SIBLINGS.large / SIBLINGS.small}x hiding ${SIBLINGS.small}, not ${(SIBLINGS.large / SIBLINGS.small) ** 2}x`,
       ratio <= SIBLINGS.maxRatio ? true : `${ratio.toFixed(1)}x (${ms(hideSmall)} → ${ms(hideLarge)}; at most ${SIBLINGS.maxRatio}x)`,
       `${ms(hideSmall)} → ${ms(hideLarge)}`);
     push(`hiding ${SIBLINGS.large} sibling rows stays cheap`,
-      hideLarge <= SIBLINGS.largeMs ? true : `${ms(hideLarge)} (budget ${SIBLINGS.largeMs}ms)`, ms(hideLarge));
+      hideLarge <= budget ? true : `${ms(hideLarge)} (budget ${ms(budget)}; an empty page takes ${ms(inBlank)})`, `${ms(hideLarge)}, budget ${ms(budget)}; an empty page takes ${ms(inBlank)}`);
 
     const mirror = await page.evaluate((src) => (0, eval)("(" + src + ")")(), MIRROR);
     for (const [k, v] of Object.entries(mirror)) push(`chrome-state mirror: ${k}`, v ? true : "the body class does not match");
