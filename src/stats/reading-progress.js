@@ -30,7 +30,7 @@ import {
 } from "../notes/scroll-anchor.js?v=__BUILD__";
 import { formatDuration } from "./combine.js?v=__BUILD__";
 import {
-  buildWordIndex, calibrateWordsPerPx, chapterProgress, interpolateNotesWords, isReadingJump, pickChapterLevel, wordsBeforeOffset
+  buildWordIndex, calibrateWordsPerPx, chapterProgress, chaptersOfHeadings, interpolateNotesWords, isReadingJump, pickChapterLevel, wordsBeforeOffset
 } from "./reading-math.js?v=__BUILD__";
 import { readReadingStats, recordPartProgress, statsFileKey } from "./reading-stats-store.js?v=__BUILD__";
 import { chapterAt, chapterSignature, keyedChapters } from "./reading-log.js?v=__BUILD__";
@@ -74,7 +74,7 @@ function notesReadingChapters(source, index) {
   if (notesChapterCache.text === source) return notesChapterCache.chapters;
   // Each with a fingerprint of its first words, so its reading log finds it
   // again under a new heading (src/stats/reading-log.js).
-  const headings = headingIndexFor(source).map((heading) => {
+  const chapters = chaptersOfHeadings(headingIndexFor(source), (heading) => {
     const lineEnd = source.indexOf("\n", heading.start);
     const bodyStart = lineEnd === -1 ? source.length : lineEnd + 1;
     return {
@@ -84,7 +84,7 @@ function notesReadingChapters(source, index) {
       sig: chapterSignature(source.slice(bodyStart, bodyStart + 1200))
     };
   });
-  notesChapterCache = { text: source, chapters: pickChapterLevel(headings) };
+  notesChapterCache = { text: source, chapters };
   return notesChapterCache.chapters;
 }
 

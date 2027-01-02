@@ -167,6 +167,31 @@ try {
     return picked.map((c) => c.title).join(",") === "A,B" || picked.map((c) => c.title).join(",");
   });
 
+  // It reads the text under a heading, and a book has six thousand headings: every one
+  // of them was read, for the sixty that are chapters, and the page stood still meanwhile.
+  await must("a book's chapters are worked out from its chapters, not from every heading in it", () => {
+    const headings = [];
+    for (let c = 0; c < 60; c += 1) for (let h = 0; h <= 100; h += 1) headings.push({ start: headings.length * 400, level: h ? 2 : 1, title: `${c}.${h}` });
+    let asked = 0;
+    const chapters = math.chaptersOfHeadings(headings, (heading) => { asked += 1; return { ...heading, start: heading.start / 5, sig: heading.title }; });
+    return (asked === 60 && chapters.length === 60 && chapters[1].title === "1.0" && chapters[1].start === 8080 && chapters[1].sig === "1.0")
+      || `${asked} headings read for ${chapters.length} chapters`;
+  });
+
+  await must("...and they are the ones that reading every heading gave", () => {
+    let seed = 5;
+    const random = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return Math.floor((seed / 2147483648) * n); };
+    for (let t = 0; t < 400; t += 1) {
+      let at = 0;
+      const headings = Array.from({ length: random(14) }, (_, i) => ({ start: (at += 2 + random(300)), level: 1 + random(4), title: `H${i}` }));
+      const detail = (heading) => ({ ...heading, start: Math.floor(heading.start / 2), sig: `s${heading.start}` });
+      const every = JSON.stringify(math.pickChapterLevel(headings.map(detail)));
+      const now = JSON.stringify(math.chaptersOfHeadings(headings, detail));
+      if (every !== now) return `${JSON.stringify(headings)}: ${every} / ${now}`;
+    }
+    return true;
+  });
+
   await must("chapter position, chapters done and the rest of the chapter", () => {
     const chapters = [{ start: 0, title: "A" }, { start: 10, title: "B" }, { start: 25, title: "C" }];
     const mid = math.chapterProgress(chapters, 12, 12, 40);

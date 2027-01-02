@@ -21,6 +21,16 @@ export function pickChapterLevel(entries) {
   return picked.filter((entry, index) => index === 0 || entry.start > picked[index - 1].start);
 }
 
+// The chapters of a note, from its headings at every level ([{ start, level, title }],
+// start in letters): `detail(heading)` answers the chapter for one, with its start in
+// words. It reads the text under the heading, so it is asked for the chapters alone: a
+// book has sixty of those and six thousand headings, and asking for them all held the
+// page for a tenth of a second on a desktop and half a second on a phone, after the book
+// was opened and after every edit to it.
+export function chaptersOfHeadings(headings, detail) {
+  return pickChapterLevel(pickChapterLevel(headings).map(detail));
+}
+
 // Where `pos` sits among `chapters`, and how many of them `furthest` has
 // finished. A chapter is finished once the reader has reached the start of the
 // next one, or — for the last — the end of the file.
