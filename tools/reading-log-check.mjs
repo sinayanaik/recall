@@ -149,7 +149,11 @@ try {
     const b = L.hashId(["x", "y"]);
     const c = L.hashId(["x", "z"]);
     const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-    return (a === b && a !== c && uuid.test(a) && uuid.test(L.randomSessionId().replace(/-4/, "-8"))) || `${a} ${c}`;
+    // A random one is version 4. Its own shape, rather than this one with a 4 made an 8: one
+    // in sixteen has a 4 at the start of the group before as well, and that was the one changed.
+    const random = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+    const sessions = Array.from({ length: 200 }, () => L.randomSessionId());
+    return (a === b && a !== c && uuid.test(a) && sessions.every((id) => random.test(id)) && new Set(sessions).size === 200) || `${a} ${c} ${sessions.find((id) => !random.test(id)) || ""}`;
   });
 
   const ctx = (over = {}) => ({

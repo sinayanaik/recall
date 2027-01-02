@@ -113,7 +113,12 @@ const BUDGET = {
   // outright rather than hoping it shows through the frame-gap noise.
   repaintMs: 60,
   tailMs: 200,       // longest blocking task in the second after the render
-  tocOpenMs: 200,    // a cold ☰ Contents build + open on the book (~125ms; ~180ms while each row ran the HTML parser; 330ms regressed)
+  // A cold ☰ Contents build + open on the book, in times what a plain list of as many
+  // rows takes in an empty frame at the same moment. It was a fixed 200ms, and the same
+  // build takes 100ms or 179ms on one desktop from one minute to the next, and took
+  // 208ms on the CI runner. Against the plain list it is 0.8-1.1 at full and at half
+  // speed, and 1.5-2.2 with the sibling rule back (see the case).
+  tocOverPlain: 1.3,
   // The Highlights pane beside 2,000 highlights: what is in its DOM (18,000+
   // when every card was built up front; a few hundred now), and a ☰ toggle's
   // style + layout + hit test beside it, against the same toggle with it shut.
@@ -591,24 +596,65 @@ const PROBE = `async (budget, tapCases) => {
   // this book that is 6,060 rows. It is ~125ms (~180ms while every row ran the
   // HTML parser — see tocRowFor), and was ~330ms while a stylesheet
   // put [hidden] before a sibling combinator — every row's fold walked all the
-  // rows after it (see tools/style-scale-check.mjs). Median of three.
+  // rows after it (see tools/style-scale-check.mjs).
+  //
+  // How long that is depends on the machine and on what else it is doing, so a plain
+  // list of as many rows is timed beside it, in an empty frame that none of the app's
+  // stylesheets reach. The best of five of each: whatever else the machine does only
+  // ever adds.
   {
-    const opens = [];
-    for (let i = 0; i < 3; i += 1) {
+    const frame = document.createElement("iframe");
+    frame.style.cssText = "position:fixed;left:0;top:0;width:300px;height:400px;visibility:hidden;border:0";
+    document.body.append(frame);
+    const plainListMs = (rows) => {
+      const doc = frame.contentDocument;
+      const started = performance.now();
+      const list = doc.createElement("ol");
+      for (let i = 0; i < rows; i += 1) {
+        const li = doc.createElement("li");
+        li.className = "row";
+        const link = doc.createElement("a");
+        link.href = "#h" + i;
+        link.dataset.tocIndex = String(i);
+        const dot = doc.createElement("span");
+        dot.className = "dot";
+        const words = doc.createElement("span");
+        words.textContent = "Section " + i;
+        link.append(dot, words);
+        li.append(link);
+        list.append(li);
+      }
+      doc.body.append(list);
+      void doc.body.offsetHeight;
+      const took = performance.now() - started;
+      list.remove();
+      void doc.body.offsetHeight;
+      return took;
+    };
+    const rowCount = () => document.querySelectorAll("#notesTocList li").length;
+    api.openNotesToc();
+    const rows = rowCount();
+    let open = Infinity;
+    let plain = Infinity;
+    for (let i = 0; i < 5; i += 1) {
       api.closeNotesToc();
       await settle(350);
       api.markNotesTocDirty();
+      plain = Math.min(plain, plainListMs(rows));
       const started = performance.now();
       api.openNotesToc();
       void document.body.offsetHeight;
-      opens.push(performance.now() - started);
+      open = Math.min(open, performance.now() - started);
     }
     api.closeNotesToc();
+    frame.remove();
     await settle(350);
-    opens.sort((a, b) => a - b);
-    push("opening the contents on a book answers the press", opens[1] > budget.tocOpenMs
-      ? "the press took " + Math.round(opens[1]) + "ms to build and lay out the contents"
-      : true, Math.round(opens[1]) + "ms for " + document.querySelectorAll("#notesTocList li").length + " rows");
+    const measured = Math.round(open) + "ms for " + rowCount() + " rows, " + (open / plain).toFixed(2) + "x a plain list's " + Math.round(plain) + "ms";
+    push("opening the contents on a book answers the press", rows < 5000
+      ? "only " + rows + " rows — not a book's contents"
+      : open > plain * budget.tocOverPlain
+        ? measured + " (at most " + budget.tocOverPlain + "x)"
+        : true, measured);
   }
 
   // ── The TOC's active row ────────────────────────────────────────────────
